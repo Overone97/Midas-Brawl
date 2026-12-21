@@ -13,7 +13,7 @@ const CW = (2 * W) / NX, CD = (2 * D) / NZ;
 
 export class Peinture extends MiniGame {
   static meta = {
-    id: 'peinture', name: 'Peinture Dorée', family: 'collecte', world: 'plaine', duration: 60,
+    id: 'peinture', name: 'Peinture Dorée', family: 'collecte', world: 'plaine', duration: 15, // demande d'Alan : manches courtes
     rule: 'Cours partout pour peindre le sol à ta couleur : le plus de dalles gagne !',
     controls: { action: 'Éclaboussure', jump: 'Sauter' },
     tips: ['L\'éclaboussure peint tout autour de toi', 'Repasse sur les dalles des autres'],
