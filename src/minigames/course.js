@@ -1,5 +1,6 @@
 // Mini-jeu « Course du Trésor » (famille Course et collecte) : trois tours de
 // piste autour de l'île. Turbo, tonneaux dorés qui roulent, plaques d'accélération.
+import { floorMaterial, stoneMaterial, rockMaterial, radialMaterial } from '../engine/materials.js';
 import * as THREE from 'three';
 import { MiniGame } from './base.js';
 import { buildBackdrop } from '../engine/backdrop.js';
@@ -68,14 +69,14 @@ export class Course extends MiniGame {
     // Île de sable
     const sand = new THREE.Mesh(new THREE.ExtrudeGeometry(stadiumShape(R + HW + 2.4), { depth: 1.2, bevelEnabled: true, bevelSize: 0.4, bevelThickness: 0.3, bevelSegments: 2 }), new THREE.MeshStandardMaterial({ color: 0xf2cf86, roughness: 0.95 }));
     sand.rotation.x = Math.PI / 2;
-    sand.position.y = -0.02;
+    sand.position.y = -0.33; // le biseau dépasse : le dessus reste sous la piste
     sand.receiveShadow = true;
     this.group.add(sand);
     // Piste
     const outer = stadiumShape(R + HW);
     const hole = stadiumShape(R - HW);
     outer.holes.push(new THREE.Path(hole.getPoints(48)));
-    const track = new THREE.Mesh(new THREE.ShapeGeometry(outer, 48), new THREE.MeshStandardMaterial({ color: 0xd8664a, roughness: 0.75 }));
+    const track = new THREE.Mesh(new THREE.ShapeGeometry(outer, 48), floorMaterial({ a: '#d8664a', b: '#cc5a42', line: '#f2d08a', tiles: 4, rx: 0.3, ry: 0.3 }));
     track.rotation.x = -Math.PI / 2;
     track.position.y = 0.03;
     track.receiveShadow = true;

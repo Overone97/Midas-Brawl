@@ -1,10 +1,11 @@
 // Mini-jeu « Caisses en Folie » (famille Lancer) : des caisses dorées et des
 // bombes de pièces tombent du ciel. On les ramasse et on les lance sur les
 // autres. Trois coups et c'est la statue d'or.
+import { floorMaterial, stoneMaterial, rockMaterial, radialMaterial } from '../engine/materials.js';
 import * as THREE from 'three';
 import { MiniGame } from './base.js';
 import { buildBackdrop } from '../engine/backdrop.js';
-import { makeCrate, makeBomb, marbleTexture, makePillar } from './decor.js';
+import { makeCrate, makeBomb, makePillar } from './decor.js';
 import { sfx } from '../audio/audio.js';
 import { rand, angleDiff, TAU } from '../engine/util.js';
 
@@ -22,21 +23,12 @@ export class Caisses extends MiniGame {
 
   build() {
     this.bd = buildBackdrop(this.stage, 'cour', { islands: [[-19, -4, -12], [19, -3.5, -10], [-22, -5, 8], [22, -5, 7]] });
-    const tex = marbleTexture('#ffd2a6', '#f4b98e', '#c9862a', 9);
-    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(2, 1.4);
-    const floor = new THREE.Mesh(new THREE.BoxGeometry(2 * W + 1.4, 1.2, 2 * D + 1.4), [
-      new THREE.MeshStandardMaterial({ color: 0xc99a7a, roughness: 0.8 }),
-      new THREE.MeshStandardMaterial({ color: 0xc99a7a, roughness: 0.8 }),
-      new THREE.MeshStandardMaterial({ map: tex, roughness: 0.35, metalness: 0.05 }),
-      new THREE.MeshStandardMaterial({ color: 0xc99a7a }),
-      new THREE.MeshStandardMaterial({ color: 0xc99a7a, roughness: 0.8 }),
-      new THREE.MeshStandardMaterial({ color: 0xc99a7a, roughness: 0.8 }),
-    ]);
+    const side = stoneMaterial('#c99a7a', 5, 1);
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(2 * W + 1.4, 1.2, 2 * D + 1.4), [side, side, floorMaterial({ a: '#ffd2a6', b: '#f4b98e', line: '#e0a83a', tiles: 9, rx: 2, ry: 1.4 }), side, side, side]);
     floor.position.y = -0.6;
     floor.receiveShadow = true;
     this.group.add(floor);
-    const under = new THREE.Mesh(new THREE.ConeGeometry(W * 1.05, 7, 8, 2), new THREE.MeshStandardMaterial({ color: 0xb07a5a, roughness: 0.9, flatShading: true }));
+    const under = new THREE.Mesh(new THREE.ConeGeometry(W * 1.05, 7, 8, 2), rockMaterial('#b07a5a'));
     under.rotation.x = Math.PI;
     under.scale.z = D / W;
     under.position.y = -4.7;

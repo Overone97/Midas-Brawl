@@ -1,5 +1,7 @@
 // Écran de sélection : chaque joueur rejoint en appuyant sur sa touche
 // d'action, puis choisit son aventurier. Les places vides seront des bots.
+import { radialMaterial, stoneMaterial } from '../engine/materials.js';
+import { phones, qrSvg } from '../net/phones.js';
 import * as THREE from 'three';
 import { h } from './dom.js';
 import { ROSTER, SLOT_COLORS } from '../characters/roster.js';
@@ -32,7 +34,7 @@ export class SelectScreen {
     stage.root.add(this.g);
     const gold = new THREE.MeshStandardMaterial({ color: 0xffc83d, metalness: 1, roughness: 0.22 });
     const stone = new THREE.MeshStandardMaterial({ color: 0xf6e8d6, roughness: 0.5 });
-    const floor = new THREE.Mesh(new THREE.CylinderGeometry(16, 15, 0.8, 48), stone);
+    const floor = new THREE.Mesh(new THREE.CylinderGeometry(16, 15, 0.8, 64), [stoneMaterial('#c9a88a', 16, 0.5), radialMaterial({ a: '#f6e8d6', b: '#ecd8c0', line: '#e0a83a', rings: 7 }), stone]);
     floor.position.y = -1.1;
     floor.receiveShadow = true;
     this.g.add(floor);
@@ -76,6 +78,21 @@ export class SelectScreen {
     this.el.appendChild(hints([['Espace / Entrée / A', 'Rejoindre et valider'], ['◀ ▶', 'Perso'], ['▲ ▼', 'Tenue'], ['Maj / B', 'Annuler']]));
     app.ui.appendChild(this.el);
     this.renderCards();
+    // Pas assez de manettes ? Les téléphones des amis font l'affaire.
+    phones.open().then((code) => {
+      if (!code || !this.el.isConnected) return;
+      this.phoneCard = h('div', { class: 'phone-card' });
+      this.el.appendChild(this.phoneCard);
+      const draw = () => {
+        this.phoneCard.innerHTML = '';
+        const qr = h('div', { class: 'qr' });
+        qr.innerHTML = qrSvg(phones.url());
+        const n = phones.count();
+        this.phoneCard.append(qr, h('div', {}, h('b', {}, 'Ton téléphone = manette'), h('span', {}, 'Scanne avec l\'appareil photo, puis A.'), n ? h('span', {}, h('em', {}, n + ' téléphone' + (n > 1 ? 's' : '') + ' connecté' + (n > 1 ? 's' : ''))) : null));
+      };
+      draw();
+      this.offPhones = phones.onChange(draw);
+    });
   }
 
   humans() { return this.slots.filter((s) => s.dev); }
@@ -233,7 +250,7 @@ export class SelectScreen {
     });
   }
 
-  exit() {
+  exit() { this.offPhones && this.offPhones();
     this.el.remove();
     for (const s of this.slots) if (s.model) s.model.mats.forEach((m) => m.dispose());
   }

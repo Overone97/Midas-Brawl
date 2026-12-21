@@ -9,6 +9,7 @@ import { hints } from './screens.js';
 import { RealtimeChannel, realtimeConfig } from '../net/realtime.js';
 import { profile, cleanName } from '../meta/profile.js';
 import { store } from '../engine/util.js';
+import { rankOnline } from '../net/rankonline.js';
 import { sfx, music } from '../audio/audio.js';
 
 const cleanFriend = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
@@ -121,7 +122,7 @@ export class ContactsScreen {
     const me = profile.get();
     this.nameField = h('input', { class: 'ct-input', maxlength: '16', placeholder: 'Ton pseudo', autocomplete: 'off', spellcheck: 'false' });
     this.nameField.value = me.name;
-    this.nameField.addEventListener('change', () => { this.nameField.value = profile.setName(this.nameField.value); presence.beat(); });
+    this.nameField.addEventListener('change', () => { this.nameField.value = profile.setName(this.nameField.value); presence.beat(); if (rankOnline.me) rankOnline.join(0).catch(() => {}); });
     this.addField = h('input', { class: 'ct-input code', maxlength: '6', placeholder: 'CODE AMI', autocomplete: 'off', spellcheck: 'false' });
     this.addField.addEventListener('input', () => { this.addField.value = cleanFriend(this.addField.value); });
     const addBtn = h('button', { class: 'ol-copy', type: 'button' }, 'Ajouter');

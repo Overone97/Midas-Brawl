@@ -34,6 +34,7 @@ class Input {
     this.pressedThisFrame = new Set();
     this.states = { kb1: blankState(), kb2: blankState() };
     this.pads = new Map(); // index -> id string 'padN'
+    this.phones = new Map(); // 'phN' -> dernier état reçu du téléphone
     this.events = [];
     this.layout = 'qwerty';
     this.lastDevice = 'kb1';
@@ -87,10 +88,20 @@ class Input {
 
   // Appareils présents : claviers toujours, manettes branchées.
   devices() {
-    return ['kb1', 'kb2', ...[...this.pads.values()]];
+    return ['kb1', 'kb2', ...[...this.pads.values()], ...this.phones.keys()];
   }
 
-  isPad(dev) { return this.real(dev).startsWith('pad'); }
+  isPad(dev) { const d = this.real(dev); return d.startsWith('pad') || d.startsWith('ph'); }
+  isPhone(dev) { return this.real(dev).startsWith('ph'); }
+
+  // Téléphone-manette : état brut reçu par le réseau.
+  phoneUpdate(dev, raw) {
+    if (!this.states[dev]) this.states[dev] = blankState();
+    const r = this.phones.get(dev);
+    if (!r) { this.phones.set(dev, { ...raw, prevAc: raw.ac, prevJc: raw.jc, prevPc: raw.pc }); return; }
+    r.x = raw.x; r.z = raw.z; r.a = raw.a; r.j = raw.j; r.ac = raw.ac; r.jc = raw.jc; r.pc = raw.pc;
+  }
+  phoneGone(dev) { this.phones.delete(dev); delete this.states[dev]; }
 
   // En ligne, un joueur « nN » correspond à un appareil local (ou distant).
   real(dev) { return dev && dev[0] === 'n' ? (this.alias && this.alias[dev]) || 'kb1' : dev || 'kb1'; }
@@ -161,6 +172,26 @@ class Input {
     for (const [idx, dev] of this.pads) {
       if (!seen.has(idx)) { this.pads.delete(idx); delete this.states[dev]; }
     }
+    // Téléphones : les compteurs d'appuis ne perdent jamais un appui bref.
+    for (const [dev, r] of this.phones) {
+      const s = this.states[dev] || (this.states[dev] = blankState());
+      let ax = r.x || 0, az = r.z || 0;
+      const l = Math.hypot(ax, az);
+      if (l > 1) { ax /= l; az /= l; }
+      s.mx = ax; s.mz = az;
+      s.dirs.left = ax < -0.5; s.dirs.right = ax > 0.5; s.dirs.up = az < -0.5; s.dirs.down = az > 0.5;
+      s.action = !!r.a; s.jump = !!r.j;
+      s.actionPressed = r.ac !== r.prevAc;
+      s.jumpPressed = r.jc !== r.prevJc;
+      s.pausePressed = r.pc !== r.prevPc;
+      s.backPressed = false;
+      r.prevAc = r.ac; r.prevJc = r.jc; r.prevPc = r.pc;
+      if (s.actionPressed || s.jumpPressed || l > 0.5) {
+        this.lastDevice = dev;
+        if (!this.anyKey) { this.anyKey = true; this.listeners.forEach((f) => f()); }
+      }
+      this._menu(dev, s, dt, s.actionPressed, s.jumpPressed, s.pausePressed);
+    }
     this.pressedThisFrame.clear();
   }
 
@@ -185,6 +216,7 @@ class Input {
   // Étiquettes lisibles des touches pour l'écran de tutoriel et la sélection.
   label(dev, what) {
     dev = this.real(dev);
+    if (this.isPhone(dev)) return { move: 'Joystick', action: 'A', jump: 'B', back: 'B', pause: '❚❚', actionLong: 'A', jumpLong: 'B' }[what];
     if (this.isPad(dev)) return { move: 'Stick', action: 'A', jump: 'B', back: 'B', pause: 'Start', actionLong: 'A', jumpLong: 'B' }[what];
     const az = this.layout === 'azerty';
     if (dev === 'kb1') return { move: az ? 'ZQSD' : 'WASD', action: 'Espace', jump: 'Maj gauche', back: 'Échap', pause: 'Échap', actionLong: 'Espace ou F', jumpLong: 'Maj G ou G' }[what];
@@ -195,12 +227,14 @@ class Input {
     dev = this.real(dev);
     if (dev === 'kb1') return 'Clavier gauche';
     if (dev === 'kb2') return 'Clavier droit';
+    if (dev.startsWith('ph')) return 'Téléphone ' + (Number(dev.slice(2)) + 1);
     return 'Manette ' + (Number(dev.slice(3)) + 1);
   }
 
   rumble(dev, strength = 0.5, ms = 120) {
     if (dev && dev[0] === 'n') { if (!this.alias || !this.alias[dev]) return; dev = this.alias[dev]; }
     if (!dev || !this.isPad(dev)) return;
+    if (this.isPhone(dev)) { this.onPhoneRumble && this.onPhoneRumble(dev, ms); return; }
     const gp = this.readPads()[Number(dev.slice(3))];
     const act = gp && gp.vibrationActuator;
     if (act && act.playEffect) {

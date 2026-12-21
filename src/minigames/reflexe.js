@@ -1,6 +1,7 @@
 // Mini-jeu « Réflexe Doré » (famille Réflexes) : quand le gong affiche « OR ! »,
 // le premier qui appuie sur sa touche gagne la pièce. Attention aux faux
 // signaux : appuyer trop tôt bloque pour la manche.
+import { floorMaterial, stoneMaterial, rockMaterial, radialMaterial } from '../engine/materials.js';
 import * as THREE from 'three';
 import { MiniGame } from './base.js';
 import { buildBackdrop } from '../engine/backdrop.js';
@@ -22,8 +23,8 @@ export class Reflexe extends MiniGame {
   build() {
     this.bd = buildBackdrop(this.stage, 'cour');
     this.goal = this.variant ? 7 : 5;
-    const stone = new THREE.MeshStandardMaterial({ color: 0xf3e2cf, roughness: 0.5 });
-    const stagePlat = new THREE.Mesh(new THREE.BoxGeometry(14, 1, 7), stone);
+    const side = stoneMaterial('#c9a88a', 5, 0.5);
+    const stagePlat = new THREE.Mesh(new THREE.BoxGeometry(14, 1, 7), [side, side, floorMaterial({ a: '#f6e6d2', b: '#ecd6bc', line: '#e0a83a', tiles: 4, rx: 2, ry: 1 }), side, side, side]);
     stagePlat.position.set(0, -0.5, 0.5);
     stagePlat.receiveShadow = true;
     this.group.add(stagePlat);

@@ -1,7 +1,8 @@
 // Décor 3D des menus : l'île du trésor où les 8 aventuriers attendent.
 import * as THREE from 'three';
 import { buildBackdrop } from '../engine/backdrop.js';
-import { decorCrown, marbleTexture } from '../minigames/decor.js';
+import { decorCrown } from '../minigames/decor.js';
+import { radialMaterial, stoneMaterial, rockMaterial } from '../engine/materials.js';
 import { ROSTER } from '../characters/roster.js';
 import { CharacterModel } from '../characters/model.js';
 import { TAU } from '../engine/util.js';
@@ -12,11 +13,10 @@ export function buildLobby(app) {
   const bd = buildBackdrop(stage, 'menu', { islands: [[-16, -3, -12], [17, -4, -10], [-20, -5, 6], [21, -4.5, 6], [3, -6, -22]] });
   const g = new THREE.Group();
   stage.root.add(g);
-  const tex = marbleTexture('#fff3dc', '#f6e2c4', '#e0a83a', 10);
   const plat = new THREE.Mesh(new THREE.CylinderGeometry(7, 6.4, 1, 48), [
-    new THREE.MeshStandardMaterial({ color: 0xd9a87a, roughness: 0.8 }),
-    new THREE.MeshStandardMaterial({ map: tex, roughness: 0.35 }),
-    new THREE.MeshStandardMaterial({ color: 0xd9a87a }),
+    stoneMaterial('#d9a87a', 10, 1),
+    radialMaterial({ a: '#fff3dc', b: '#f3dcbc', line: '#e0a83a', rings: 6 }),
+    rockMaterial('#d9a87a'),
   ]);
   plat.position.y = -0.5;
   plat.receiveShadow = true;
@@ -24,7 +24,7 @@ export function buildLobby(app) {
   const rim = new THREE.Mesh(new THREE.TorusGeometry(7, 0.14, 10, 64), new THREE.MeshStandardMaterial({ color: 0xffc83d, metalness: 1, roughness: 0.2 }));
   rim.rotation.x = Math.PI / 2;
   g.add(rim);
-  const under = new THREE.Mesh(new THREE.ConeGeometry(6.4, 8, 9, 2), new THREE.MeshStandardMaterial({ color: 0xa8705a, roughness: 0.9, flatShading: true }));
+  const under = new THREE.Mesh(new THREE.ConeGeometry(6.4, 8, 9, 2), rockMaterial('#a8705a'));
   under.rotation.x = Math.PI;
   under.position.y = -5;
   g.add(under);

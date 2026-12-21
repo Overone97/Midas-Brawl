@@ -30,6 +30,8 @@ Pause : Échap ou Start. Sur l'écran de sélection, chaque joueur rejoint en ap
 - **Jouer en ligne** : salon à code, lien d'invitation, partie synchronisée entre amis.
 - **Classé** : rangs Bronze, Argent, Or, Platine, Diamant (3 divisions), Maître, Grand Maître, Challenger. Adversaires bots de niveau 1 à 20 selon les points. Classement local : les rivaux sont des bots, toujours marqués BOT.
 - **Amis** : pseudo et code ami, amis en ligne, invitation dans un salon (pas de discussion, rien enregistré sur un serveur).
+- **Téléphone-manette** : un QR code s'affiche à la sélection des persos ; chaque ami le scanne et son téléphone devient une manette (joystick, A, B), jusqu'à 4.
+- **Classement en ligne** : vrais joueurs du mode Classé (base Supabase partagée avec Orbiluce, objets `midas_*`, migration `orbiluce/supabase/migrations/008_midas_brawl.sql`) ; points calculés par le serveur.
 - **Boutique** : tenues en pièces d'or gagnées en jouant ; 2 tenues premium en gemmes (achat de gemmes pas encore ouvert).
 
 ## Développement
@@ -40,7 +42,7 @@ npm run build        # construit dist/index.html (un seul fichier autonome)
 npm run publish      # build + copie dans docs/ (GitHub Pages)
 ```
 
-Tests (Chromium via Playwright) : `node tools/flow.mjs` (combat de bots complet jusqu'au podium), `node tools/menus.mjs` (parcours des menus au clavier), `node tools/pad.mjs` (manette simulée), `node tools/shots.mjs` (captures des mini-jeux), `node tools/allgames.mjs` (une manche de bots par jeu), `node tools/human.mjs` (appuis clavier réels ; `?demo=<jeu>&human=1` met le joueur 1 au clavier), `node tools/online.mjs [--relay]`, `node tools/shop.mjs`, `node tools/skins.mjs` (galerie des tenues), `node tools/ranked.mjs`, `node tools/contacts.mjs` (amis et invitations via le faux serveur).
+Tests (Chromium via Playwright) : `node tools/flow.mjs` (combat de bots complet jusqu'au podium), `node tools/menus.mjs` (parcours des menus au clavier), `node tools/pad.mjs` (manette simulée), `node tools/shots.mjs` (captures des mini-jeux), `node tools/allgames.mjs` (une manche de bots par jeu), `node tools/human.mjs` (appuis clavier réels ; `?demo=<jeu>&human=1` met le joueur 1 au clavier), `node tools/online.mjs [--relay]`, `node tools/shop.mjs`, `node tools/skins.mjs` (galerie des tenues), `node tools/ranked.mjs`, `node tools/contacts.mjs` (amis et invitations via le faux serveur), `node tools/phones.mjs [--relay]` (téléphone-manette), `tools/api-mock.mjs` (faux serveur du classement, utilisé par ranked.mjs).
 
 ### Organisation du code
 

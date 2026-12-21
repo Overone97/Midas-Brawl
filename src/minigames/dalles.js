@@ -1,6 +1,7 @@
 // Mini-jeu « Dalles d'Or » (famille Pousse-pousse) : un plateau hexagonal dont
 // les dalles se changent en or puis tombent dans la mer d'or. On charge pour
 // pousser les autres dans le vide ; le dernier debout gagne.
+import { floorMaterial, stoneMaterial, rockMaterial, radialMaterial } from '../engine/materials.js';
 import * as THREE from 'three';
 import { MiniGame } from './base.js';
 import { buildBackdrop, seaHeight } from '../engine/backdrop.js';
@@ -50,8 +51,8 @@ export class Dalles extends MiniGame {
     const geo = new THREE.CylinderGeometry(S * 0.965, S * 0.9, H, 6, 1);
     geo.rotateY(Math.PI / 6);
     geo.translate(0, -H / 2, 0);
-    const top = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.42, metalness: 0.05 });
-    const side = new THREE.MeshStandardMaterial({ color: 0x9a6a5a, roughness: 0.8 });
+    const top = floorMaterial({ a: '#ffffff', b: '#ffffff', line: '#c8c0b8', tiles: 1 });
+    const side = stoneMaterial('#9a6a5a', 1, 0.6);
     this.inst = new THREE.InstancedMesh(geo, [side, top, side], this.tiles.length);
     this.inst.castShadow = true;
     this.inst.receiveShadow = true;

@@ -1,6 +1,7 @@
 // Mini-jeu « Mât de Cocagne » (famille Course et collecte) : chacun grimpe à
 // son mât d'or en alternant ses deux touches. Le premier en haut décroche la
 // couronne. Taper deux fois la même touche fait patiner.
+import { floorMaterial, stoneMaterial, rockMaterial, radialMaterial } from '../engine/materials.js';
 import * as THREE from 'three';
 import { MiniGame } from './base.js';
 import { buildBackdrop } from '../engine/backdrop.js';
@@ -23,9 +24,9 @@ export class Grimpe extends MiniGame {
     const n = this.fighters.length;
     this.px = this.fighters.map((_, i) => (i - (n - 1) / 2) * GAP);
     const base = new THREE.Mesh(new THREE.CylinderGeometry(n * GAP * 0.62 + 1.2, n * GAP * 0.62 + 1.6, 1, 40), [
-      new THREE.MeshStandardMaterial({ color: 0x8fd16a, roughness: 0.8 }),
-      new THREE.MeshStandardMaterial({ color: 0xa8e07a, roughness: 0.7 }),
-      new THREE.MeshStandardMaterial({ color: 0x7a5a3a }),
+      stoneMaterial('#7aa85a', 10, 1),
+      radialMaterial({ a: '#b4e488', b: '#9ed874', line: '#e8c050', rings: 4 }),
+      rockMaterial('#7a5a3a'),
     ]);
     base.position.y = -0.5;
     base.receiveShadow = true;

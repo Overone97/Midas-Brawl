@@ -137,7 +137,7 @@ export class Stage {
         if (c.geometry && !c.geometry.userData.shared) c.geometry.dispose();
         if (c.material && !c.userData.sharedMat) {
           const mats = Array.isArray(c.material) ? c.material : [c.material];
-          mats.forEach((m) => { if (!m.userData.shared) { if (m.map && !m.map.userData.shared) m.map.dispose(); m.dispose(); } });
+          mats.forEach((m) => { if (!m.userData.shared) { for (const k of ['map', 'normalMap', 'roughnessMap', 'emissiveMap']) if (m[k] && !m[k].userData.shared) m[k].dispose(); m.dispose(); } });
         }
       });
     };

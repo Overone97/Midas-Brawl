@@ -1,6 +1,7 @@
 // Mini-jeu « Mémoire du Roi » (famille Réflexes) : neuf dalles de couleur
 // s'affichent, puis se changent toutes en or. Le roi annonce une couleur :
 // cours sur la bonne dalle avant que les autres ne tombent dans la mer d'or.
+import { floorMaterial, stoneMaterial, rockMaterial, radialMaterial } from '../engine/materials.js';
 import * as THREE from 'three';
 import { MiniGame } from './base.js';
 import { buildBackdrop, seaHeight } from '../engine/backdrop.js';
@@ -27,8 +28,9 @@ export class Memoire extends MiniGame {
     this.tiles = [];
     const geo = new THREE.BoxGeometry(T, 1.4, T);
     for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) {
-      const top = new THREE.MeshStandardMaterial({ color: GOLD, metalness: 0.6, roughness: 0.3 });
-      const side = new THREE.MeshStandardMaterial({ color: 0x9a7a6a, roughness: 0.8 });
+      const top = floorMaterial({ a: '#ffffff', b: '#f2f2f2', line: '#ffe9a8', tiles: 2 });
+      top.color.set(GOLD);
+      const side = stoneMaterial('#9a7a6a', 1, 0.7);
       const mesh = new THREE.Mesh(geo, [side, side, top, side, side, side]);
       const x = (a - 1) * STEP, z = (b - 1) * STEP;
       mesh.position.set(x, -0.7, z);

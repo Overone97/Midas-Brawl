@@ -1,10 +1,11 @@
 // Mini-jeu « Labyrinthe à Bombes » (famille Lancer) : un labyrinthe de piliers
 // d'or et de caisses. Pose des bombes de pièces : leurs flammes partent en croix.
 // Une flamme et c'est la statue d'or. Les caisses cachent des bonus.
+import { floorMaterial, stoneMaterial, rockMaterial, radialMaterial } from '../engine/materials.js';
 import * as THREE from 'three';
 import { MiniGame } from './base.js';
 import { buildBackdrop } from '../engine/backdrop.js';
-import { makeCrate, makeBomb, SHARED_GOLD, marbleTexture } from './decor.js';
+import { makeCrate, makeBomb, SHARED_GOLD } from './decor.js';
 import { sfx } from '../audio/audio.js';
 import { rand } from '../engine/util.js';
 
@@ -29,15 +30,12 @@ export class Bombes extends MiniGame {
   build() {
     this.bd = buildBackdrop(this.stage, 'temple');
     const W = (NX * C) / 2 + 0.3, D = (NZ * C) / 2 + 0.3;
-    const tex = marbleTexture('#7ccf8a', '#6bbd79', '#4a9a5a', NX);
-    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(1, NZ / NX);
-    const side = new THREE.MeshStandardMaterial({ color: 0x8a6a5a });
-    const floor = new THREE.Mesh(new THREE.BoxGeometry(2 * W, 1, 2 * D), [side, side, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 }), side, side, side]);
+    const side = stoneMaterial('#8a6a5a', 4, 1);
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(2 * W, 1, 2 * D), [side, side, floorMaterial({ a: '#7ccf8a', b: '#6bbd79', line: '#d8b04a', tiles: NX, ry: NZ / NX }), side, side, side]);
     floor.position.y = -0.5;
     floor.receiveShadow = true;
     this.group.add(floor);
-    const under = new THREE.Mesh(new THREE.ConeGeometry(W * 1.1, 7, 8, 2), new THREE.MeshStandardMaterial({ color: 0x9a6a5a, flatShading: true }));
+    const under = new THREE.Mesh(new THREE.ConeGeometry(W * 1.1, 7, 8, 2), rockMaterial('#9a6a5a'));
     under.rotation.x = Math.PI; under.scale.z = D / W; under.position.y = -4.4;
     this.group.add(under);
     // Grille : 0 vide, 1 pilier, 2 caisse

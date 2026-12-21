@@ -1,10 +1,11 @@
 // Mini-jeu « Gardiens du Coffre » (famille But) : chaque joueur défend le coffre
 // de son côté contre des boules d'or et les renvoie vers les autres. Chaque but
 // encaissé coûte un point de vie ; à zéro, on devient statue et le côté se ferme.
+import { floorMaterial, stoneMaterial, rockMaterial, radialMaterial } from '../engine/materials.js';
 import * as THREE from 'three';
 import { MiniGame } from './base.js';
 import { buildBackdrop } from '../engine/backdrop.js';
-import { makeChest, marbleTexture, makePillar } from './decor.js';
+import { makeChest, makePillar } from './decor.js';
 import { sfx } from '../audio/audio.js';
 import { input } from '../input/input.js';
 import { rand, clamp, angleDiff, TAU } from '../engine/util.js';
@@ -31,16 +32,12 @@ export class Coffres extends MiniGame {
     this.bd = buildBackdrop(this.stage, 'temple', { islands: [[-20, -4, -10], [20, -3.5, -12], [-21, -5, 9], [21, -5, 9]] });
     this.mouth = this.variant ? 4.2 : 3.6;
     this.maxHp = 5;
-    const tex = marbleTexture('#c9b6f4', '#b39fe6', '#e8b84a', 7);
-    const floor = new THREE.Mesh(new THREE.BoxGeometry(2 * A, 1, 2 * A), [
-      new THREE.MeshStandardMaterial({ color: 0x9a7aa0 }), new THREE.MeshStandardMaterial({ color: 0x9a7aa0 }),
-      new THREE.MeshStandardMaterial({ map: tex, roughness: 0.32 }), new THREE.MeshStandardMaterial({ color: 0x9a7aa0 }),
-      new THREE.MeshStandardMaterial({ color: 0x9a7aa0 }), new THREE.MeshStandardMaterial({ color: 0x9a7aa0 }),
-    ]);
+    const side = stoneMaterial('#9a7aa0', 4, 1);
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(2 * A, 1, 2 * A), [side, side, floorMaterial({ a: '#c9b6f4', b: '#b39fe6', line: '#e8b84a', tiles: 7 }), side, side, side]);
     floor.position.y = -0.5;
     floor.receiveShadow = true;
     this.group.add(floor);
-    const under = new THREE.Mesh(new THREE.ConeGeometry(A * 1.35, 7, 4, 2), new THREE.MeshStandardMaterial({ color: 0x8a5a6a, roughness: 0.9, flatShading: true }));
+    const under = new THREE.Mesh(new THREE.ConeGeometry(A * 1.35, 7, 4, 2), rockMaterial('#8a5a6a'));
     under.rotation.set(Math.PI, Math.PI / 4, 0);
     under.position.y = -4.5;
     this.group.add(under);

@@ -1,6 +1,7 @@
 // Mini-jeu « Compte les Trésors » (famille Réflexes) : des trésors défilent
 // derrière les joueurs. Compte ceux que le roi demande, puis donne ton chiffre.
 // Le compte exact rapporte 3 points.
+import { floorMaterial, stoneMaterial, rockMaterial, radialMaterial } from '../engine/materials.js';
 import * as THREE from 'three';
 import { MiniGame } from './base.js';
 import { buildBackdrop } from '../engine/backdrop.js';
@@ -46,8 +47,8 @@ export class Compte extends MiniGame {
 
   build() {
     this.bd = buildBackdrop(this.stage, 'cour');
-    const stone = new THREE.MeshStandardMaterial({ color: 0xf3e2cf, roughness: 0.5 });
-    const plat = new THREE.Mesh(new THREE.BoxGeometry(15, 1, 4), stone);
+    const side = stoneMaterial('#c9a88a', 5, 0.5);
+    const plat = new THREE.Mesh(new THREE.BoxGeometry(15, 1, 4), [side, side, floorMaterial({ a: '#f6e6d2', b: '#ecd6bc', line: '#e0a83a', tiles: 4, rx: 4, ry: 1 }), side, side, side]);
     plat.position.set(0, -0.5, 2.6);
     plat.receiveShadow = true;
     this.group.add(plat);

@@ -35,6 +35,14 @@ export const botLevelFor = (pts) => Math.max(1, Math.min(20, 1 + Math.floor(Math
 export const ranked = {
   get pts() { return store.get('ranked', { pts: 0 }).pts; },
   get data() { return store.get('ranked', { pts: 0, played: 0, wins: 0, best: 0, history: [] }); },
+  // Le serveur fait foi quand le jeu est en ligne.
+  sync(pts) {
+    const d = this.data;
+    if (typeof pts !== 'number' || pts === d.pts) return;
+    d.pts = pts;
+    d.best = Math.max(d.best || 0, pts);
+    store.set('ranked', d);
+  },
   // Variation selon la place finale (1 à 4) et l'écart de niveau.
   apply(place) {
     const d = this.data;

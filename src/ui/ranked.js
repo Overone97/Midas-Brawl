@@ -9,6 +9,7 @@ import { TEAM_MODES } from './setup.js';
 import { SKINS, wallet } from '../meta/shop.js';
 import { ranked, rankOf, botLevelFor, leaderboard, TIERS } from '../meta/ranked.js';
 import { profile } from '../meta/profile.js';
+import { rankOnline } from '../net/rankonline.js';
 import { music } from '../audio/audio.js';
 import { store } from '../engine/util.js';
 
@@ -37,22 +38,39 @@ export class RankedScreen {
       { label: 'Retour', onSelect: () => app.go(app.screens.mainMenu()) },
     ], { onBack: () => app.go(app.screens.mainMenu()) });
     this.owned = owned;
-    const d = ranked.data, r = rankOf(d.pts);
-    const pct = r.next ? Math.round(((d.pts - r.floor) / (r.next - r.floor)) * 100) : 100;
     const last = this.opts.last;
+    this.headEl = h('div', { class: 'rk-head' });
+    this.onlineEl = h('p', { class: 'rk-online' }, 'Connexion au classement en ligne…');
+    this.renderHead();
     this.el = h('div', { class: 'screen main-menu ranked' },
       h('div', { class: 'mm-left' }, h('div', { class: 'panel rk-panel' },
         h('h2', {}, 'Classé'),
-        h('div', { class: 'rk-head' }, rankBadge(r, true), h('div', { class: 'rk-info' },
-          h('div', { class: 'rk-pts' }, r.next ? r.lp + ' PC' : d.pts + ' PC'),
-          h('div', { class: 'rk-bar' }, h('i', { style: { width: pct + '%' } })),
-          h('small', {}, r.next ? (r.next - d.pts) + ' PC avant ' + rankOf(r.next).label : 'Sommet du classement !'),
-          h('small', {}, 'Adversaires : bots niveau ' + botLevelFor(d.pts) + ' / 20'),
-          h('small', {}, (d.played || 0) + ' parties · ' + (d.wins || 0) + ' victoires'))),
+        this.headEl,
+        this.onlineEl,
         last ? h('div', { class: 'rk-last' + (last.delta >= 0 ? ' up' : ' down') }, (last.delta >= 0 ? '+' : '') + last.delta + ' PC', last.promoted ? h('em', {}, 'Promotion : ' + last.after.label + ' !') : last.demoted ? h('em', {}, 'Rétrogradé en ' + last.after.label) : null) : null,
         this.menu.el)),
       hints([['◀ ▶', 'Changer'], ['Valider', 'Choisir'], ['Retour', 'Menu']]));
     app.ui.appendChild(this.el);
+    rankOnline.join(ranked.pts).then((r) => {
+      if (!this.el.isConnected || !r) return;
+      ranked.sync(r.pts);
+      this.renderHead();
+      this.onlineEl.textContent = 'En ligne : ' + r.pos + 'e sur ' + Math.max(r.total, r.pos) + ' vrais joueurs';
+    }, () => {
+      this.onlineEl.textContent = location.protocol === 'file:' ? 'Classement en ligne : sur la version hébergée du jeu' : 'Classement en ligne indisponible pour le moment (tes points restent sur cet appareil)';
+    });
+  }
+
+  renderHead() {
+    const d = ranked.data, r = rankOf(d.pts);
+    const pct = r.next ? Math.round(((d.pts - r.floor) / (r.next - r.floor)) * 100) : 100;
+    this.headEl.innerHTML = '';
+    this.headEl.append(rankBadge(r, true), h('div', { class: 'rk-info' },
+      h('div', { class: 'rk-pts' }, r.next ? r.lp + ' PC' : d.pts + ' PC'),
+      h('div', { class: 'rk-bar' }, h('i', { style: { width: pct + '%' } })),
+      h('small', {}, r.next ? (r.next - d.pts) + ' PC avant ' + rankOf(r.next).label : 'Sommet du classement !'),
+      h('small', {}, 'Adversaires : bots niveau ' + botLevelFor(d.pts) + ' / 20'),
+      h('small', {}, (d.played || 0) + ' parties · ' + (d.wins || 0) + ' victoires')));
   }
 
   play() {
@@ -75,32 +93,77 @@ export class RankedScreen {
   exit() { this.el.remove(); }
 }
 
+// Deux onglets : vrais joueurs (en ligne) et rivaux bots (toujours marqués BOT).
 export class LeaderboardScreen {
   enter(app) {
     this.app = app;
     if (!app.lobby) app.lobby = buildLobby(app);
-    const list = leaderboard(profile.name);
-    const meIdx = list.findIndex((e) => e.me);
-    const rows = list.slice(0, 50).map((e) => h('div', { class: 'lb-row' + (e.me ? ' me' : ''), style: { '--tc': e.rank.tier.color } },
-      h('span', { class: 'lb-pos' }, e.pos),
-      h('span', { class: 'lb-name' }, e.name, e.bot ? h('em', { class: 'bot-tag' }, 'BOT') : h('em', { class: 'me-tag' }, 'TOI')),
-      h('span', { class: 'lb-rank' }, e.rank.label),
-      h('span', { class: 'lb-pts' }, e.pts + ' PC')));
-    this.list = h('div', { class: 'lb-list' }, rows);
+    this.tab = 0;
+    this.online = null;
+    this.tabsEl = h('div', { class: 'lb-tabs' });
+    this.note = h('p', { class: 'lb-note' });
+    this.list = h('div', { class: 'lb-list' });
+    this.foot = h('p', { class: 'lb-note' });
     this.el = h('div', { class: 'screen lb' },
-      h('div', { class: 'panel lb-panel' },
-        h('h2', {}, 'Classement'),
-        h('p', { class: 'lb-note' }, 'Il n\'y a pas encore de joueurs en ligne : tes rivaux sont des bots, marqués BOT. Ils progressent eux aussi avec le temps.'),
-        this.list,
-        h('p', { class: 'lb-note' }, 'Ta place : ' + (meIdx + 1) + ' / ' + list.length)),
-      hints([['▲ ▼', 'Défiler'], ['Retour', 'Classé']]));
+      h('div', { class: 'panel lb-panel' }, h('h2', {}, 'Classement'), this.tabsEl, this.note, this.list, this.foot),
+      hints([['◀ ▶', 'Onglet'], ['▲ ▼', 'Défiler'], ['Retour', 'Classé']]));
     app.ui.appendChild(this.el);
+    this.render();
+    rankOnline.join(ranked.pts).then((me) => {
+      ranked.sync(me.pts);
+      this.me = me;
+      return rankOnline.top(50);
+    }).then((rows) => { this.online = rows || []; if (this.el.isConnected) this.render(); }, () => { this.online = false; if (this.el.isConnected) this.render(); });
+  }
+
+  row(e) {
+    const r = rankOf(e.pts);
+    return h('div', { class: 'lb-row' + (e.me ? ' me' : ''), style: { '--tc': r.tier.color } },
+      h('span', { class: 'lb-pos' }, e.pos),
+      h('span', { class: 'lb-name' }, e.name, e.bot ? h('em', { class: 'bot-tag' }, 'BOT') : e.me ? h('em', { class: 'me-tag' }, 'TOI') : h('em', { class: 'real-tag' }, 'JOUEUR')),
+      h('span', { class: 'lb-rank' }, r.label),
+      h('span', { class: 'lb-pts' }, e.pts + ' PC'));
+  }
+
+  render() {
+    this.tabsEl.innerHTML = '';
+    ['Vrais joueurs', 'Rivaux bots'].forEach((t, i) => {
+      const b = h('button', { class: 'lb-tab' + (i === this.tab ? ' on' : ''), type: 'button' }, t);
+      b.addEventListener('click', () => { this.tab = i; this.render(); });
+      this.tabsEl.appendChild(b);
+    });
+    this.list.innerHTML = '';
+    if (this.tab === 0) {
+      if (this.online === null) { this.note.textContent = 'Chargement du classement en ligne…'; this.foot.textContent = ''; return; }
+      if (this.online === false) {
+        this.note.textContent = location.protocol === 'file:' ? 'Le classement des vrais joueurs fonctionne sur la version hébergée du jeu.' : 'Classement en ligne indisponible pour le moment.';
+        this.foot.textContent = '';
+        return;
+      }
+      this.note.textContent = 'Les vrais joueurs du mode Classé. Les points sont calculés par le serveur à chaque partie.';
+      const myName = profile.name, mePts = this.me ? this.me.pts : null;
+      let meShown = false;
+      for (const e of this.online) {
+        const me = !meShown && this.me && e.name === myName && e.pts === mePts;
+        if (me) meShown = true;
+        this.list.appendChild(this.row({ ...e, me }));
+      }
+      if (!this.online.length) this.list.appendChild(h('p', { class: 'lb-note' }, 'Personne n\'a encore joué en classé. Sois le premier !'));
+      this.foot.textContent = this.me && this.me.played ? 'Ta place : ' + this.me.pos + ' / ' + Math.max(this.me.total, this.me.pos) : 'Joue une partie classée pour apparaître ici.';
+    } else {
+      const list = leaderboard(profile.name);
+      this.note.textContent = 'Tes rivaux d\'entraînement : ce sont des bots, marqués BOT. Ils progressent eux aussi avec le temps.';
+      for (const e of list.slice(0, 50)) this.list.appendChild(this.row(e));
+      this.foot.textContent = 'Ta place parmi les rivaux : ' + (list.findIndex((e) => e.me) + 1) + ' / ' + list.length;
+    }
     setTimeout(() => { const me = this.list.querySelector('.me'); if (me) me.scrollIntoView({ block: 'center' }); }, 50);
   }
+
   update(dt) { this.app.lobby && this.app.lobby.update(dt); }
   onEvent(ev) {
     if (ev.type === 'up') this.list.scrollTop -= 60;
     else if (ev.type === 'down') this.list.scrollTop += 60;
+    else if (ev.type === 'left' || ev.type === 'right') { this.tab = 1 - this.tab; this.render(); }
     else if (ev.type === 'back' || ev.type === 'confirm') this.app.go(new RankedScreen());
   }
   exit() { this.el.remove(); }

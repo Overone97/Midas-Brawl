@@ -13,6 +13,7 @@ export const profile = {
   },
   get name() { return this.get().name || 'Aventurier'; },
   get code() { return this.get().code; },
+  newCode() { const p = this.get(); p.code = Array.from({ length: 6 }, () => CH[Math.floor(Math.random() * CH.length)]).join(''); store.set('profile', p); return p.code; },
   setName(n) { const p = this.get(); p.name = cleanName(n); store.set('profile', p); return p.name; },
 };
 export const cleanName = (n) => String(n || '').replace(/[^\p{L}\p{N} _\-'.]/gu, '').trim().slice(0, 16);

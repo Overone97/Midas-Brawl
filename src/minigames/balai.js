@@ -1,6 +1,7 @@
 // Mini-jeu « Balai du Roi » (famille Survie) : une barre d'or tourne au ras du
 // sol. Saute au bon moment ! Elle accélère et change parfois de sens. Celui
 // qu'elle touche est envoyé dans la mer d'or.
+import { floorMaterial, stoneMaterial, rockMaterial, radialMaterial } from '../engine/materials.js';
 import * as THREE from 'three';
 import { MiniGame } from './base.js';
 import { buildBackdrop, seaHeight } from '../engine/backdrop.js';
@@ -20,9 +21,9 @@ export class Balai extends MiniGame {
   build() {
     this.bd = buildBackdrop(this.stage, 'volcan');
     const floor = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.5, R - 0.4, 1.4, 64), [
-      new THREE.MeshStandardMaterial({ color: 0x7a4a3a, roughness: 0.9, flatShading: true }),
-      new THREE.MeshStandardMaterial({ color: 0xf0d6b8, roughness: 0.5 }),
-      new THREE.MeshStandardMaterial({ color: 0x5a3a2a }),
+      stoneMaterial('#7a4a3a', 10, 1),
+      radialMaterial({ a: '#f0d6b8', b: '#e4c4a0', line: '#d9a24a', rings: 6 }),
+      rockMaterial('#5a3a2a'),
     ]);
     floor.position.y = -0.7;
     floor.receiveShadow = true;

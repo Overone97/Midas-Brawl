@@ -1,10 +1,11 @@
 // Mini-jeu « Ring Tournant » (famille Pousse-pousse) : un plateau rond qui
 // tourne, balayé par un bras d'or de plus en plus rapide. Saute par-dessus le
 // bras et pousse les autres dans le vide.
+import { floorMaterial, stoneMaterial, rockMaterial, radialMaterial } from '../engine/materials.js';
 import * as THREE from 'three';
 import { MiniGame } from './base.js';
 import { buildBackdrop, seaHeight } from '../engine/backdrop.js';
-import { decorCrown, SHARED_GOLD, marbleTexture } from './decor.js';
+import { decorCrown, SHARED_GOLD } from './decor.js';
 import { sfx } from '../audio/audio.js';
 import { rand, angleDiff, TAU } from '../engine/util.js';
 
@@ -20,12 +21,11 @@ export class Ring extends MiniGame {
 
   build() {
     this.bd = buildBackdrop(this.stage, 'volcan');
-    const tex = marbleTexture('#ffb27a', '#ff9a66', '#ffd36a', 8);
     this.plat = new THREE.Group();
     const top = new THREE.Mesh(new THREE.CylinderGeometry(RAD, RAD * 0.92, 1.2, 64), [
-      new THREE.MeshStandardMaterial({ color: 0x8a4a3a, roughness: 0.8 }),
-      new THREE.MeshStandardMaterial({ map: tex, roughness: 0.4 }),
-      new THREE.MeshStandardMaterial({ color: 0x8a4a3a }),
+      stoneMaterial('#8a4a3a', 8, 1),
+      radialMaterial({ a: '#ffb27a', b: '#ff9a66', line: '#ffd36a', rings: 5 }),
+      rockMaterial('#8a4a3a'),
     ]);
     top.position.y = -0.6;
     top.receiveShadow = true;

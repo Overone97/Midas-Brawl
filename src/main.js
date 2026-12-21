@@ -12,6 +12,8 @@ import { MatchScreen } from './modes/versus.js';
 import { GAMES, gameById } from './minigames/index.js';
 import { ShopScreen } from './ui/shop.js';
 import { RankedScreen } from './ui/ranked.js';
+import { PhonePad } from './ui/phonepad.js';
+import { phones } from './net/phones.js';
 import { ContactsScreen, presence } from './ui/contacts.js';
 import { OnlineMenu, OnlineLobby, JoinScreen, NetOverlay } from './ui/online.js';
 
@@ -75,6 +77,9 @@ if (demo) {
     teamMode: TEAM_MODES[Number(params.get('teams') || 0)],
     botLevel: Number(params.get('bots') || 2),
   }));
+} else if (params.get('pad')) {
+  // Ce téléphone devient une manette pour l'écran du jeu.
+  app.go(new PhonePad(params.get('pad')));
 } else if (params.get('salon')) {
   // Lien d'invitation : on rejoint directement le salon.
   app.go(new JoinScreen(params.get('salon')));
@@ -82,7 +87,8 @@ if (demo) {
   app.go(new TitleScreen());
 }
 document.getElementById('boot')?.remove();
-if (!demo) presence.start(app);
+phones.app = app;
+if (!demo && !params.get('pad')) presence.start(app);
 
 let last = performance.now();
 function frame(now) {
@@ -114,6 +120,7 @@ function frame(now) {
     if (!(app.net && app.net.mode === 'match')) app.screen.update(dt);
   }
   app.screenAge += dt;
+  if (app.noRender) { requestAnimationFrame(frame); return; }
   stage.update(dt);
   const k = fx.curK ?? 1;
   fx.update(dt * k);

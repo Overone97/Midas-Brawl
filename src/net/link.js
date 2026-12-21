@@ -33,6 +33,7 @@ export class HostLink {
     this.peers = new Map();
     this.nextIdx = 1;
     this.accepting = true;
+    this.max = h.max || 3;
   }
 
   async start() {
@@ -44,7 +45,7 @@ export class HostLink {
     if (!m || (m.to && m.to !== 'host')) return;
     if (m.k === 'hello') {
       if (this.peers.has(m.from)) return;
-      if (!this.accepting || this.peers.size >= 3) { this.chan.send({ k: 'busy', to: m.from, why: this.accepting ? 'full' : 'playing' }); return; }
+      if (!this.accepting || this.peers.size >= this.max) { this.chan.send({ k: 'busy', to: m.from, why: this.accepting ? 'full' : 'playing' }); return; }
       this.addPeer(m.from);
       return;
     }

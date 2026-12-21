@@ -1,13 +1,15 @@
 // Mode classé : écran, partie contre des bots de niveau, points au podium,
 // classement (rivaux marqués BOT), menu principal.
 import { createRequire } from 'node:module';
+import { startApiMock } from './api-mock.mjs';
+const api = startApiMock(4020);
 const { chromium } = createRequire(import.meta.url)('playwright');
 const out = process.argv[2] || '/tmp/mb-ranked';
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
-const url = 'file://' + process.cwd() + '/dist/index.html';
+const url = 'file://' + process.cwd() + '/dist/index.html?api=http://127.0.0.1:4020';
 await page.goto(url);
 await page.waitForTimeout(1500);
 await page.evaluate(() => { localStorage.clear(); localStorage.setItem('midas.ranked', JSON.stringify({ pts: 640, played: 12, wins: 5 })); const a = window.__midas; a.go(a.screens.mainMenu()); });
@@ -38,6 +40,10 @@ await page.waitForTimeout(300);
 await page.waitForTimeout(1500);
 await page.click('text=Classement'); await page.waitForTimeout(1500);
 await page.screenshot({ path: out + '-board.jpg', type: 'jpeg', quality: 75 });
-console.log('classement', await page.evaluate(() => ({ rows: document.querySelectorAll('.lb-row').length, bots: document.querySelectorAll('.lb-row .bot-tag').length, me: document.querySelector('.lb-row.me')?.textContent })));
+console.log('vrais joueurs', await page.evaluate(() => ({ rows: [...document.querySelectorAll('.lb-row')].map((r) => r.textContent), foot: document.querySelectorAll('.lb-note')[1]?.textContent })));
+await page.screenshot({ path: out + '-board-real.jpg', type: 'jpeg', quality: 75 });
+await page.click('text=Rivaux bots'); await page.waitForTimeout(800);
+console.log('rivaux', await page.evaluate(() => ({ rows: document.querySelectorAll('.lb-row').length, bots: document.querySelectorAll('.lb-row .bot-tag').length, me: document.querySelector('.lb-row.me')?.textContent })));
 console.log('erreurs', errors.length ? errors : 'aucune');
 await browser.close();
+api.close();

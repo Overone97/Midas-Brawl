@@ -1,6 +1,7 @@
 // Mini-jeu « Pomme Maudite » (famille Survie) : une pomme d'or maudite passe
 // de main en main. Touche quelqu'un ou appuie pour la lui refiler. Quand elle
 // éclate, celui qui la tient devient une statue d'or.
+import { floorMaterial, stoneMaterial, rockMaterial, radialMaterial } from '../engine/materials.js';
 import * as THREE from 'three';
 import { MiniGame } from './base.js';
 import { buildBackdrop } from '../engine/backdrop.js';
@@ -20,9 +21,9 @@ export class Pomme extends MiniGame {
   build() {
     this.bd = buildBackdrop(this.stage, 'temple');
     const floor = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.6, R + 0.2, 1.2, 64), [
-      new THREE.MeshStandardMaterial({ color: 0xb98a6a, roughness: 0.8 }),
-      new THREE.MeshStandardMaterial({ color: 0xf3dcc0, roughness: 0.45 }),
-      new THREE.MeshStandardMaterial({ color: 0xb98a6a }),
+      stoneMaterial('#b98a6a', 10, 1),
+      radialMaterial({ a: '#f3dcc0', b: '#e6c8a4', line: '#e8b84a', rings: 5 }),
+      rockMaterial('#b98a6a'),
     ]);
     floor.position.y = -0.6;
     floor.receiveShadow = true;

@@ -1,6 +1,7 @@
 // Mini-jeu « Traîneau au Bord » (famille Réflexes) : chaque traîneau file vers
 // la falaise. Appuie pour freiner : il glisse encore, de moins en moins vite.
 // Le plus proche du bord marque le plus de points, celui qui dépasse tombe.
+import { floorMaterial, stoneMaterial, rockMaterial, radialMaterial } from '../engine/materials.js';
 import * as THREE from 'three';
 import { MiniGame } from './base.js';
 import { buildBackdrop, seaHeight } from '../engine/backdrop.js';
@@ -66,8 +67,8 @@ export class Traineau extends MiniGame {
     this.laneZ = this.fighters.map((_, i) => (i - (n - 1) / 2) * LANE);
     const halfW = (n * LANE) / 2 + 0.8;
     // Falaise de glace dorée
-    const top = new THREE.MeshStandardMaterial({ color: 0xfff4dc, roughness: 0.25, metalness: 0.15 });
-    const side = new THREE.MeshStandardMaterial({ color: 0xe8b860, roughness: 0.5, metalness: 0.35, flatShading: true });
+    const top = floorMaterial({ a: '#fff6e4', b: '#f6ead2', line: '#e8b860', tiles: 4, rx: (EDGE - START + 3) / 6, ry: (halfW * 2) / 6 });
+    const side = stoneMaterial('#d8a860', 6, 2);
     const cliff = new THREE.Mesh(new THREE.BoxGeometry(EDGE - START + 3, 7, halfW * 2), [side, side, top, side, side, side]);
     cliff.position.set((EDGE + START - 3) / 2, -3.5, 0);
     cliff.receiveShadow = true;

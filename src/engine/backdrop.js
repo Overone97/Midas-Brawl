@@ -2,6 +2,7 @@
 // les nuages et des îlots flottants. Un thème par monde.
 import * as THREE from 'three';
 import { vrand as rand, TAU } from './util.js';
+import { rippleNormal } from './materials.js';
 
 export const THEMES = {
   plaine: { skyTop: '#4fa3ff', skyBot: '#ffd9a0', fog: '#ffd9a0', sea: '#ffbf2e', grass: '#7bd35a', rock: '#c98d5a', hemiSky: 0xfff0d0, hemiGround: 0x7a5a9e, sun: 0xfff0d8, sunI: 2.6 },
@@ -11,18 +12,48 @@ export const THEMES = {
   menu: { skyTop: '#2b1b5e', skyBot: '#ff9e5e', fog: '#d9785e', sea: '#ffb02a', grass: '#62c98a', rock: '#a87a5a', hemiSky: 0xffe0c0, hemiGround: 0x4a2a7e, sun: 0xffd8a8, sunI: 2.4 },
 };
 
+// Ciel : dégradé, halo du soleil et voile de lumière à l'horizon.
+const skyCache = new Map();
 function gradientTexture(top, bot) {
+  const key = top + bot;
+  if (skyCache.has(key)) return skyCache.get(key);
   const c = document.createElement('canvas');
-  c.width = 4; c.height = 256;
+  c.width = 512; c.height = 512;
   const g = c.getContext('2d');
-  const grd = g.createLinearGradient(0, 0, 0, 256);
+  const grd = g.createLinearGradient(0, 0, 0, 512);
   grd.addColorStop(0, top);
   grd.addColorStop(0.62, bot);
   grd.addColorStop(1, bot);
   g.fillStyle = grd;
-  g.fillRect(0, 0, 4, 256);
+  g.fillRect(0, 0, 512, 512);
+  // Halo du soleil (en haut à gauche, comme la lumière principale).
+  const sun = g.createRadialGradient(120, 90, 0, 120, 90, 330);
+  sun.addColorStop(0, 'rgba(255,250,225,.75)');
+  sun.addColorStop(0.08, 'rgba(255,240,200,.45)');
+  sun.addColorStop(0.35, 'rgba(255,220,170,.15)');
+  sun.addColorStop(1, 'rgba(255,220,170,0)');
+  g.fillStyle = sun;
+  g.fillRect(0, 0, 512, 512);
+  // Rayons très doux.
+  g.save();
+  g.translate(120, 90);
+  for (let i = 0; i < 9; i++) {
+    g.rotate(0.25 + (i % 3) * 0.08);
+    g.fillStyle = 'rgba(255,245,215,0.05)';
+    g.beginPath(); g.moveTo(0, 0); g.lineTo(600, -18); g.lineTo(600, 18); g.closePath(); g.fill();
+  }
+  g.restore();
+  // Voile lumineux à l'horizon.
+  const hz = g.createLinearGradient(0, 260, 0, 380);
+  hz.addColorStop(0, 'rgba(255,240,210,0)');
+  hz.addColorStop(0.6, 'rgba(255,240,210,.35)');
+  hz.addColorStop(1, 'rgba(255,240,210,0)');
+  g.fillStyle = hz;
+  g.fillRect(0, 260, 512, 120);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
+  t.userData.shared = true;
+  skyCache.set(key, t);
   return t;
 }
 
@@ -30,7 +61,12 @@ function gradientTexture(top, bot) {
 export function makeGoldSea(color, size = 160, y = -6) {
   const geo = new THREE.PlaneGeometry(size, size, 110, 110);
   geo.rotateX(-Math.PI / 2);
-  const mat = new THREE.MeshStandardMaterial({ color, metalness: 1, roughness: 0.2 });
+  // Or liquide : métal poli, fines ondulations qui défilent (reflets scintillants).
+  const ripple = rippleNormal().clone();
+  ripple.repeat.set(size / 7, size / 7);
+  ripple.needsUpdate = true;
+  const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(color).multiplyScalar(0.92), metalness: 1, roughness: 0.16, normalMap: ripple });
+  mat.normalScale.set(0.35, 0.35);
   const uniforms = { uTime: { value: 0 } };
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = uniforms.uTime;
@@ -73,6 +109,37 @@ function makeCloud(scale) {
   return g;
 }
 
+const trunkGeo = new THREE.CylinderGeometry(0.09, 0.14, 0.9, 6);
+trunkGeo.userData.shared = true;
+const leafGeo = new THREE.IcosahedronGeometry(0.55, 0);
+leafGeo.userData.shared = true;
+const trunkMat = new THREE.MeshStandardMaterial({ color: 0x8a5a3a, roughness: 0.9 });
+trunkMat.userData.shared = true;
+const leafMats = {};
+function leafMat(color) {
+  if (!leafMats[color]) { leafMats[color] = new THREE.MeshStandardMaterial({ color: new THREE.Color(color).multiplyScalar(0.9), roughness: 0.8, flatShading: true }); leafMats[color].userData.shared = true; }
+  return leafMats[color];
+}
+// Petit arbre (feuillage parfois doré : Midas est passé par là).
+function makeTree(theme, s) {
+  const t = new THREE.Group();
+  const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+  trunk.position.y = 0.45;
+  const gold = rand() < 0.35;
+  const lm = gold ? leafMat('#ffcf3a') : leafMat(theme.grass);
+  for (let i = 0; i < 3; i++) {
+    const l = new THREE.Mesh(leafGeo, lm);
+    l.position.set(rand(-0.25, 0.25), 1.0 + i * 0.28, rand(-0.25, 0.25));
+    l.scale.setScalar(1 - i * 0.25);
+    l.castShadow = true;
+    t.add(l);
+  }
+  trunk.castShadow = true;
+  t.add(trunk);
+  t.scale.setScalar(s);
+  return t;
+}
+
 // Îlot flottant : roche en cône + chapeau d'herbe + quelques pièces dorées.
 export function makeIsland(theme, r = 2, withTreasure = true) {
   const g = new THREE.Group();
@@ -84,6 +151,13 @@ export function makeIsland(theme, r = 2, withTreasure = true) {
   g.add(rock, top);
   rock.castShadow = true;
   top.receiveShadow = true;
+  const nt = 1 + Math.floor(rand(0, 2.5));
+  for (let i = 0; i < nt; i++) {
+    const tr = makeTree(theme, rand(0.7, 1.15) * Math.min(1.3, r / 2));
+    const a = rand(0, TAU), d = rand(0.35, 0.7) * r;
+    tr.position.set(Math.cos(a) * d, 0.25, Math.sin(a) * d);
+    g.add(tr);
+  }
   if (withTreasure) {
     const gold = new THREE.MeshStandardMaterial({ color: 0xffc83d, metalness: 1, roughness: 0.25 });
     const pile = new THREE.Mesh(new THREE.ConeGeometry(r * 0.45, r * 0.4, 9), gold);
@@ -140,6 +214,7 @@ export function buildBackdrop(stage, themeName, opts = {}) {
     update(t) {
       sea.material.userData.t = t;
       sea.userData.uniforms.uTime.value = t;
+      sea.material.normalMap.offset.set(t * 0.012, t * 0.02);
       for (const c of clouds) {
         c.position.x += c.userData.speed * 0.016;
         if (c.position.x > 45) c.position.x = -45;

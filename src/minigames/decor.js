@@ -2,6 +2,7 @@
 // bombes de pièces, coffres, textures procédurales.
 import * as THREE from 'three';
 import { TAU, nativeRandom } from '../engine/util.js';
+import { floorMaterial, stoneMaterial, rockMaterial, radialMaterial } from '../engine/materials.js';
 
 const goldMat = () => new THREE.MeshStandardMaterial({ color: 0xffc83d, metalness: 1, roughness: 0.22 });
 
@@ -166,15 +167,13 @@ export function makePillar(h = 2.4, r = 0.35) {
 
 // Cour rectangulaire flottante : sol texturé, socle rocheux, murets dorés.
 export function makeCourt(group, W, D, { a = '#ffd2a6', b = '#f4b98e', line = '#c9862a', tiles = 9, walls = true, wallH = 0.6, side = 0xc99a7a, rock = 0xb07a5a } = {}) {
-  const tex = marbleTexture(a, b, line, tiles);
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(2, (2 * D) / W);
-  const sideMat = new THREE.MeshStandardMaterial({ color: side, roughness: 0.8 });
-  const floor = new THREE.Mesh(new THREE.BoxGeometry(2 * W + 1.4, 1.2, 2 * D + 1.4), [sideMat, sideMat, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.35 }), sideMat, sideMat, sideMat]);
+  const top = tiles > 1 ? floorMaterial({ a, b, line, tiles, rx: 2, ry: (2 * D) / W }) : new THREE.MeshStandardMaterial({ color: a, roughness: 0.5 });
+  const sideMat = stoneMaterial('#' + new THREE.Color(side).getHexString(), Math.max(2, Math.round(W / 2)), 1);
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(2 * W + 1.4, 1.2, 2 * D + 1.4), [sideMat, sideMat, top, sideMat, sideMat, sideMat]);
   floor.position.y = -0.6;
   floor.receiveShadow = true;
   group.add(floor);
-  const under = new THREE.Mesh(new THREE.ConeGeometry(W * 1.05, 7, 8, 2), new THREE.MeshStandardMaterial({ color: rock, roughness: 0.9, flatShading: true }));
+  const under = new THREE.Mesh(new THREE.ConeGeometry(W * 1.05, 7, 8, 2), rockMaterial('#' + new THREE.Color(rock).getHexString()));
   under.rotation.x = Math.PI;
   under.scale.z = D / W;
   under.position.y = -4.7;

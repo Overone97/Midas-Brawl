@@ -13,7 +13,8 @@ import { decorCrown } from '../minigames/decor.js';
 import { music, sfx, cry } from '../audio/audio.js';
 import { store, pick } from '../engine/util.js';
 import { wallet, ROUND_COINS, PODIUM_BONUS } from '../meta/shop.js';
-import { ranked } from '../meta/ranked.js';
+import { ranked, rankOf } from '../meta/ranked.js';
+import { rankOnline } from '../net/rankonline.js';
 
 const STEP = 1 / 60;
 const PLACE_POINTS = [4, 2, 1, 0];
@@ -300,7 +301,22 @@ export class MatchScreen {
     if (this.opts.ranked && !this.rankedDone) {
       const me = this.fighters.find((f) => !f.isBot);
       this.rankedDone = true;
-      if (me) rk = this.rankedResult = ranked.apply(placeOf.get(me.team) + 1);
+      if (me) {
+        const place = placeOf.get(me.team) + 1;
+        rk = this.rankedResult = ranked.apply(place);
+        // Version en ligne : le serveur recalcule les points et fait foi.
+        rankOnline.result(place).then((r) => {
+          if (!r || typeof r.pts !== 'number') return;
+          ranked.sync(r.pts);
+          const before = rk.before;
+          rk.after = rankOf(r.pts);
+          rk.delta = typeof r.delta === 'number' ? r.delta : rk.delta;
+          rk.promoted = rk.after.floor > before.floor;
+          rk.demoted = rk.after.floor < before.floor;
+          rk.online = r;
+          if (this.rkEl) this.rkEl.textContent = this.rkText(rk);
+        }, () => {});
+      }
     }
     rk = this.rankedResult;
     this.podiumMenu = new MenuList(this.opts.ranked ? [
@@ -320,7 +336,7 @@ export class MatchScreen {
       h('b', {}, this.points.get(t) + ' pts'))));
     this.podiumEl = h('div', { class: 'podium-ui' },
       h('div', { class: 'pod-title' }, h('small', {}, 'Fin du combat'), h('span', {}, title), bonus ? h('em', { class: 'pod-bonus' }, 'Bonus couronne : +' + bonus + ' pièces d\'or') : null,
-        rk ? h('em', { class: 'rk-pod' }, 'Classé : ' + (rk.delta >= 0 ? '+' : '') + rk.delta + ' PC · ' + rk.after.label + (rk.promoted ? ' · Promotion !' : rk.demoted ? ' · Rétrogradé' : '')) : null),
+        rk ? (this.rkEl = h('em', { class: 'rk-pod' }, this.rkText(rk))) : null),
       h('div', { class: 'pod-side' }, list, this.podiumMenu.el));
     this.app.ui.appendChild(this.podiumEl);
     this.podiumEl.style.pointerEvents = 'none';
@@ -340,6 +356,10 @@ export class MatchScreen {
     if (Math.random() < 0.3) fx.glitter((Math.random() - 0.5) * 2 - 2.3, 1.8, 0, 2, 0.8);
   }
 
+  rkText(rk) {
+    return 'Classé : ' + (rk.delta >= 0 ? '+' : '') + rk.delta + ' PC · ' + rk.after.label + (rk.promoted ? ' · Promotion !' : rk.demoted ? ' · Rétrogradé' : '') + (rk.online ? ' · ' + rk.online.pos + 'e en ligne' : '');
+  }
+
   // ---------- Pause ----------
   openPause() {
     if (this.opts.net) return; // en ligne, le jeu ne se met pas en pause
@@ -351,7 +371,7 @@ export class MatchScreen {
       { label: 'Recommencer la manche', onSelect: () => { this.closePause(); this.roundNo--; this.nextRound(); } },
       { label: 'Quitter le combat', sub: this.opts.ranked ? 'En classé, abandonner compte comme une 4e place' : undefined, onSelect: () => {
         this.closePause();
-        if (this.opts.ranked && !this.rankedDone) { this.rankedDone = true; this.app.go(this.app.screens.ranked({ last: ranked.apply(4) })); return; }
+        if (this.opts.ranked && !this.rankedDone) { this.rankedDone = true; const last = ranked.apply(4); rankOnline.result(4).then((r) => r && ranked.sync(r.pts), () => {}); this.app.go(this.app.screens.ranked({ last })); return; }
         this.app.go(this.app.screens.mainMenu());
       } },
     ], { onBack: () => this.closePause() });
