@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { TAU, damp, lerp, clamp, nativeRandom } from '../engine/util.js';
 import { skinById } from '../meta/shop.js';
+import { SKIN_LOOKS, getTex, buildAccessory } from './skins.js';
 
 const GOLD = new THREE.Color('#ffc83d');
 const outlineMat = new THREE.MeshBasicMaterial({ color: 0x2a1530, side: THREE.BackSide });
@@ -32,8 +33,10 @@ const star = () => geo('star', () => {
 
 class Builder {
   constructor(model) { this.m = model; }
-  mat(color, { metal = 0, rough = 0.55, emissive = null, ei = 1 } = {}) {
+  mat(color, { metal = 0, rough = 0.55, emissive = null, ei = 1, role = null } = {}) {
     const mat = new THREE.MeshStandardMaterial({ color, metalness: metal, roughness: rough });
+    // Rôle pour les tenues : peau, yeux, or (ceinture) ou tissu/accessoire.
+    mat.userData.role = role || (metal >= 0.8 && /^#ff[c-f]/i.test(String(color)) ? 'gold' : 'main');
     if (emissive) { mat.emissive = new THREE.Color(emissive); mat.emissiveIntensity = ei; }
     mat.userData.orig = { color: mat.color.clone(), metal, rough, emissive: mat.emissive.clone(), ei };
     this.m.mats.push(mat);
@@ -67,7 +70,7 @@ class Builder {
 function baseBody(b, o) {
   const m = b.m;
   const body = m.body;
-  const skin = b.mat(o.skin, { rough: o.skinRough ?? 0.6 });
+  const skin = b.mat(o.skin, { rough: o.skinRough ?? 0.6, role: 'skin' });
   const cloth = b.mat(o.cloth, { rough: 0.7 });
   const torsoY = o.torsoY ?? 0.72;
   const ts = o.torso ?? [0.42, 0.45, 0.38];
@@ -81,8 +84,8 @@ function baseBody(b, o) {
   m.headMesh = b.part(sphere(24), skin, m.head, [0, 0, 0], hs);
 
   // Yeux
-  const white = b.mat('#ffffff', { rough: 0.3 });
-  const pupil = b.mat('#1a1022', { rough: 0.2 });
+  const white = b.mat('#ffffff', { rough: 0.3, role: 'eye' });
+  const pupil = b.mat('#1a1022', { rough: 0.2, role: 'eye' });
   const ey = o.eyeY ?? 0.04;
   const ez = hs[2] * 0.86;
   const ex = o.eyeX ?? 0.13;
@@ -309,26 +312,53 @@ export class CharacterModel {
     this.airK = 0;
     this.carryK = 0;
     this.headLook = 0;
+    // Hauteur du sommet de la tête (chapeaux compris) pour poser les accessoires.
+    this.root.updateMatrixWorld(true);
+    const hb = new THREE.Box3().setFromObject(this.head);
+    this.headTop = Math.min(0.9, hb.max.y - this.head.getWorldPosition(new THREE.Vector3()).y - 0.05);
     if (skin && skin !== 'base') this.setSkin(skin);
   }
 
-  // Tenue : recolore chaque matériau en gardant ses nuances de clarté. Les
-  // yeux, contours et blancs très clairs ne changent pas.
+  // Tenue : vraie matière (texture, reflets, lueur) sur les tissus et
+  // accessoires, peau teintée, et un accessoire qui change la silhouette.
+  // Les yeux et la ceinture d'or ne changent pas.
   setSkin(id) {
     const sk = skinById(id);
+    const look = SKIN_LOOKS[sk.id];
     this.skin = sk.id;
+    if (this.skinAcc) { this.head.remove(this.skinAcc.group); this.skinAcc.group.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); this.skinAcc = null; }
     const hsl = {};
     this.mats.forEach((m, i) => {
       const o = this.base[i];
       const u = (m.userData.orig = { ...o, color: o.color.clone(), emissive: o.emissive.clone() });
-      if (sk.id === 'base') return;
+      m.map = null; m.emissiveMap = null; m.transparent = false; m.opacity = 1; m.flatShading = false; m.depthWrite = true;
+      m.userData.pulse = false;
+      m.needsUpdate = true;
+      const role = m.userData.role;
+      if (!look || role === 'eye' || role === 'gold') return;
       o.color.getHSL(hsl);
-      if (hsl.l < 0.1 || (hsl.l > 0.9 && hsl.s < 0.2)) return;
-      u.color.setHSL(sk.hue ?? hsl.h, sk.sat ?? hsl.s, clamp(hsl.l * (sk.light ?? 1), 0.04, 0.92));
-      if (sk.metal != null) u.metal = sk.metal;
-      if (sk.rough != null) u.rough = sk.rough;
-      if (sk.emissive) { u.emissive = new THREE.Color(sk.emissive); u.ei = sk.ei ?? 0.3; }
+      if (hsl.l < 0.09) return; // détails très sombres (bouche, nez)
+      if (role === 'skin') {
+        u.color.set(look.face);
+        u.metal = look.faceMetal ?? 0.05; u.rough = 0.5;
+        if (look.ghost) { m.transparent = true; m.opacity = 0.82; }
+        return;
+      }
+      // Garde les nuances d'origine : parties claires plus claires.
+      const k = 0.72 + hsl.l * 0.55;
+      u.color.setRGB(k, k, k);
+      m.map = getTex(look.map);
+      u.metal = look.metal; u.rough = look.rough;
+      if (look.emap) { m.emissiveMap = getTex(look.emap); u.emissive = new THREE.Color('#ffffff'); u.ei = look.ei; }
+      else if (look.emissive) { u.emissive = new THREE.Color(look.emissive); u.ei = look.ei; }
+      if (look.ghost) { m.transparent = true; m.opacity = 0.72; m.depthWrite = false; }
+      if (look.flat) m.flatShading = true;
+      m.userData.pulse = !!look.pulse;
     });
+    if (look && look.acc) {
+      this.skinAcc = buildAccessory(look.acc, this.headTop ?? 0.36);
+      this.head.add(this.skinAcc.group);
+    }
     this._applyGold();
   }
 
@@ -365,6 +395,13 @@ export class CharacterModel {
       this.flash = Math.max(0, this.flash - dt * 6);
       this._applyGold();
     }
+    // Accessoires animés et lave qui pulse
+    if (this.skinAcc) for (const a of this.skinAcc.anim) {
+      if (a.spin) a.o.rotation.y += a.spin * dt;
+      if (a.bob) a.o.position.y += Math.sin(this.t * 3) * a.bob * dt * 3;
+      if (a.flick) a.o.children.forEach((c, i) => { c.scale.y = 0.8 + 0.35 * Math.abs(Math.sin(this.t * 9 + i * 1.7)); });
+    }
+    if (this.skin === 'lave' && this.gold < 0.5) for (const m of this.mats) if (m.userData.pulse) m.emissiveIntensity = m.userData.orig.ei * (0.75 + 0.35 * Math.sin(this.t * 3));
     // Ressort de squash & stretch
     this.squashV += (-this.squash * 220 - this.squashV * 14) * dt;
     this.squash += this.squashV * dt;

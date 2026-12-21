@@ -1,0 +1,18 @@
+// Profil local : pseudo et code ami (sert au classement et aux contacts).
+import { store } from '../engine/util.js';
+
+const CH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export const profile = {
+  get() {
+    let p = store.get('profile', null);
+    if (!p || !p.code) {
+      p = { name: p && p.name ? p.name : '', code: Array.from({ length: 6 }, () => CH[Math.floor(Math.random() * CH.length)]).join('') };
+      store.set('profile', p);
+    }
+    return p;
+  },
+  get name() { return this.get().name || 'Aventurier'; },
+  get code() { return this.get().code; },
+  setName(n) { const p = this.get(); p.name = cleanName(n); store.set('profile', p); return p.name; },
+};
+export const cleanName = (n) => String(n || '').replace(/[^\p{L}\p{N} _\-'.]/gu, '').trim().slice(0, 16);

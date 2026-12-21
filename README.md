@@ -27,6 +27,10 @@ Pause : Échap ou Start. Sur l'écran de sélection, chaque joueur rejoint en ap
   - Réflexes : Mémoire du Roi, Réflexe Doré, Traîneau au Bord, Compte les Trésors
   - Survie : Pomme Maudite, Pluie de Statues, Balai du Roi
 - Mode **Combat libre** : mini-jeu, nombre de manches, équipes (chacun pour soi, 2 contre 2, 1 contre 3), niveau des bots. Points par manche et podium animé.
+- **Jouer en ligne** : salon à code, lien d'invitation, partie synchronisée entre amis.
+- **Classé** : rangs Bronze, Argent, Or, Platine, Diamant (3 divisions), Maître, Grand Maître, Challenger. Adversaires bots de niveau 1 à 20 selon les points. Classement local : les rivaux sont des bots, toujours marqués BOT.
+- **Amis** : pseudo et code ami, amis en ligne, invitation dans un salon (pas de discussion, rien enregistré sur un serveur).
+- **Boutique** : tenues en pièces d'or gagnées en jouant ; 2 tenues premium en gemmes (achat de gemmes pas encore ouvert).
 
 ## Développement
 
@@ -36,7 +40,7 @@ npm run build        # construit dist/index.html (un seul fichier autonome)
 npm run publish      # build + copie dans docs/ (GitHub Pages)
 ```
 
-Tests (Chromium via Playwright) : `node tools/flow.mjs` (combat de bots complet jusqu'au podium), `node tools/menus.mjs` (parcours des menus au clavier), `node tools/pad.mjs` (manette simulée), `node tools/shots.mjs` (captures des mini-jeux), `node tools/allgames.mjs` (une manche de bots par jeu), `node tools/human.mjs` (appuis clavier réels ; `?demo=<jeu>&human=1` met le joueur 1 au clavier).
+Tests (Chromium via Playwright) : `node tools/flow.mjs` (combat de bots complet jusqu'au podium), `node tools/menus.mjs` (parcours des menus au clavier), `node tools/pad.mjs` (manette simulée), `node tools/shots.mjs` (captures des mini-jeux), `node tools/allgames.mjs` (une manche de bots par jeu), `node tools/human.mjs` (appuis clavier réels ; `?demo=<jeu>&human=1` met le joueur 1 au clavier), `node tools/online.mjs [--relay]`, `node tools/shop.mjs`, `node tools/skins.mjs` (galerie des tenues), `node tools/ranked.mjs`, `node tools/contacts.mjs` (amis et invitations via le faux serveur).
 
 ### Organisation du code
 

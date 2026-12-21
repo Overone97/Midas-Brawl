@@ -55,14 +55,12 @@ export class MainMenu {
     this.app = app;
     if (!app.lobby) app.lobby = buildLobby(app);
     music.play('menu');
-    const soon = (step) => 'Arrive à l\'étape ' + step;
     this.menu = new MenuList([
       { label: 'Combat libre', sub: 'Choisis le mini-jeu, les manches et les équipes', onSelect: () => app.go(app.screens.select({ next: 'versus' })), big: true },
       { label: 'Jouer en ligne', sub: 'Crée un salon et invite tes amis avec un code', onSelect: () => app.go(app.screens.onlineMenu()) },
+      { label: 'Classé', sub: 'De Bronze à Challenger, contre des bots de niveau 1 à 20', onSelect: () => app.go(app.screens.ranked()) },
+      { label: 'Amis', sub: 'Ton code ami, tes contacts en ligne et les invitations', onSelect: () => app.go(app.screens.contacts()) },
       { label: 'Boutique', sub: 'Des tenues à acheter avec tes pièces d\'or', onSelect: () => app.go(app.screens.shop()), badge: '● ' + wallet.or },
-      { label: 'Tournoi', sub: 'Mini-jeux au hasard et classement à points', disabled: true, badge: soon(2) },
-      { label: 'Aventure', sub: '4 mondes, des boss et des trophées d\'or', disabled: true, badge: soon(3) },
-      { label: 'Défis', sub: 'Un score à battre par mini-jeu', disabled: true, badge: soon(4) },
       { label: 'Options', sub: 'Son, image et commandes', onSelect: () => app.go(new OptionsScreen()) },
     ], { onBack: () => app.go(new TitleScreen()) });
     this.el = h('div', { class: 'screen main-menu' },

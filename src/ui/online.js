@@ -15,6 +15,7 @@ import { HostLink, ClientLink } from '../net/link.js';
 import { NetSession, makeCode, cleanCode } from '../net/session.js';
 import { skinById } from '../meta/shop.js';
 import { keysLine } from './select.js';
+import { presence } from './contacts.js';
 
 const inviteLink = (code) => location.origin + location.pathname + '?salon=' + code;
 
@@ -154,6 +155,7 @@ export class OnlineLobby {
         { label: 'Équipes', options: TEAM_MODES.map((t) => t.name), value: cfg.teams, onChange: (v) => { cfg.teams = v; s.pushLobby(); } },
         { label: 'Bots', options: BOT_LEVELS.map((b) => b.name), value: cfg.bots, onChange: (v) => { cfg.bots = v; s.pushLobby(); } },
         { label: 'Lancer la partie !', big: true, onSelect: () => this.launch() },
+        { label: 'Inviter mes amis', sub: 'Envoie une invitation à tes amis en ligne', onSelect: () => { presence.beat(); const n = presence.inviteAll(); this.flash(n ? n + ' invitation' + (n > 1 ? 's' : '') + ' envoyée' + (n > 1 ? 's' : '') : 'Aucun ami en ligne pour l\'instant (menu Amis).'); } },
         { label: 'Fermer le salon', onSelect: () => this.quit() },
       ]);
     }
@@ -174,6 +176,7 @@ export class OnlineLobby {
     app.ui.appendChild(this.el);
     this.off = s.onChange(() => this.render());
     this.render();
+    presence.beat(); // les amis voient tout de suite le salon
   }
 
   variantOk() {

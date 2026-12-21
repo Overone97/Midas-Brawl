@@ -13,6 +13,7 @@ import { decorCrown } from '../minigames/decor.js';
 import { music, sfx, cry } from '../audio/audio.js';
 import { store, pick } from '../engine/util.js';
 import { wallet, ROUND_COINS, PODIUM_BONUS } from '../meta/shop.js';
+import { ranked } from '../meta/ranked.js';
 
 const STEP = 1 / 60;
 const PLACE_POINTS = [4, 2, 1, 0];
@@ -28,7 +29,7 @@ export class MatchScreen {
     this.app = app;
     app.lobby = null;
     this.fighters = app.session.players.map((p) => new Fighter({
-      slot: p.slot, def: byId(p.charId), dev: p.dev, botLevel: this.opts.botLevel, team: this.teamMode.teams[p.slot], skin: p.skin,
+      slot: p.slot, def: byId(p.charId), dev: p.dev, botLevel: this.opts.botLevel, team: this.teamMode.teams[p.slot], skin: p.skin, rankLevel: !p.dev && this.opts.ranked ? p.rankLevel : 0,
     }));
     this.points = new Map();
     this.wins = new Map();
@@ -40,7 +41,10 @@ export class MatchScreen {
   }
 
   sideName(team) {
-    if (this.teamMode.id === 'ffa') return this.fighters.find((f) => f.team === team).def.name;
+    if (this.teamMode.id === 'ffa') {
+      const f = this.fighters.find((x) => x.team === team);
+      return f.def.name + (this.opts.ranked ? (f.isBot ? ' · ' + f.label : ' · Toi') : '');
+    }
     return TEAM_INFO[team].name;
   }
 
@@ -291,7 +295,18 @@ export class MatchScreen {
     const topTeam = winners[0] ? winners[0].team : teams[0];
     const tie = winners.length > 1 && this.teamMode.id === 'ffa';
     const title = tie ? 'Égalité au sommet !' : this.teamMode.id === 'ffa' ? winners[0].def.name + ' remporte la couronne !' : TEAM_INFO[topTeam].name + ' remporte la couronne !';
-    this.podiumMenu = new MenuList(this.opts.net ? [
+    // Classé : points selon la place du joueur (égalités partagées).
+    let rk = null;
+    if (this.opts.ranked && !this.rankedDone) {
+      const me = this.fighters.find((f) => !f.isBot);
+      this.rankedDone = true;
+      if (me) rk = this.rankedResult = ranked.apply(placeOf.get(me.team) + 1);
+    }
+    rk = this.rankedResult;
+    this.podiumMenu = new MenuList(this.opts.ranked ? [
+      { label: 'Continuer', onSelect: () => this.app.go(this.app.screens.ranked({ last: rk })) },
+      { label: 'Menu principal', onSelect: () => this.app.go(this.app.screens.mainMenu()) },
+    ] : this.opts.net ? [
       { label: 'Retour au salon', onSelect: () => this.opts.net.backToLobby() },
     ] : [
       { label: 'Rejouer', onSelect: () => this.app.go(new MatchScreen(this.opts)) },
@@ -304,7 +319,8 @@ export class MatchScreen {
       h('span', {}, this.sideName(t)),
       h('b', {}, this.points.get(t) + ' pts'))));
     this.podiumEl = h('div', { class: 'podium-ui' },
-      h('div', { class: 'pod-title' }, h('small', {}, 'Fin du combat'), h('span', {}, title), bonus ? h('em', { class: 'pod-bonus' }, 'Bonus couronne : +' + bonus + ' pièces d\'or') : null),
+      h('div', { class: 'pod-title' }, h('small', {}, 'Fin du combat'), h('span', {}, title), bonus ? h('em', { class: 'pod-bonus' }, 'Bonus couronne : +' + bonus + ' pièces d\'or') : null,
+        rk ? h('em', { class: 'rk-pod' }, 'Classé : ' + (rk.delta >= 0 ? '+' : '') + rk.delta + ' PC · ' + rk.after.label + (rk.promoted ? ' · Promotion !' : rk.demoted ? ' · Rétrogradé' : '')) : null),
       h('div', { class: 'pod-side' }, list, this.podiumMenu.el));
     this.app.ui.appendChild(this.podiumEl);
     this.podiumEl.style.pointerEvents = 'none';
@@ -333,7 +349,11 @@ export class MatchScreen {
     this.pauseMenu = new MenuList([
       { label: 'Reprendre', onSelect: () => this.closePause() },
       { label: 'Recommencer la manche', onSelect: () => { this.closePause(); this.roundNo--; this.nextRound(); } },
-      { label: 'Quitter le combat', onSelect: () => { this.closePause(); this.app.go(this.app.screens.mainMenu()); } },
+      { label: 'Quitter le combat', sub: this.opts.ranked ? 'En classé, abandonner compte comme une 4e place' : undefined, onSelect: () => {
+        this.closePause();
+        if (this.opts.ranked && !this.rankedDone) { this.rankedDone = true; this.app.go(this.app.screens.ranked({ last: ranked.apply(4) })); return; }
+        this.app.go(this.app.screens.mainMenu());
+      } },
     ], { onBack: () => this.closePause() });
     this.pauseEl = h('div', { class: 'pause' }, h('div', { class: 'panel' }, h('h2', {}, 'Pause'), this.pauseMenu.el));
     this.app.ui.appendChild(this.pauseEl);

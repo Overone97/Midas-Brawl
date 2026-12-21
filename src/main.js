@@ -11,6 +11,8 @@ import { VersusSetup, TEAM_MODES } from './ui/setup.js';
 import { MatchScreen } from './modes/versus.js';
 import { GAMES, gameById } from './minigames/index.js';
 import { ShopScreen } from './ui/shop.js';
+import { RankedScreen } from './ui/ranked.js';
+import { ContactsScreen, presence } from './ui/contacts.js';
 import { OnlineMenu, OnlineLobby, JoinScreen, NetOverlay } from './ui/online.js';
 
 const canvas = document.getElementById('gl');
@@ -32,6 +34,9 @@ const app = {
     mainMenu: () => new MainMenu(),
     onlineMenu: (o) => new OnlineMenu(o),
     shop: () => new ShopScreen(),
+    ranked: (o) => new RankedScreen(o),
+    contacts: () => new ContactsScreen(),
+    join: (code) => new JoinScreen(code),
     onlineLobby: (s) => new OnlineLobby(s),
   },
   net: null,
@@ -77,6 +82,7 @@ if (demo) {
   app.go(new TitleScreen());
 }
 document.getElementById('boot')?.remove();
+if (!demo) presence.start(app);
 
 let last = performance.now();
 function frame(now) {
