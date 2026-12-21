@@ -42,6 +42,8 @@ class Input {
     this._detectLayout();
 
     window.addEventListener('keydown', (e) => {
+      // Saisie de texte (code de salon) : on laisse le champ recevoir les touches.
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
       if (ALL_GAME_KEYS.has(e.code) || e.code === 'Tab') e.preventDefault();
       if (e.code === 'KeyW' && e.key && e.key.length === 1) this.layout = e.key.toLowerCase() === 'z' ? 'azerty' : 'qwerty';
       if (e.code === 'KeyA' && e.key && e.key.length === 1 && e.key.toLowerCase() === 'q') this.layout = 'azerty';
@@ -88,7 +90,10 @@ class Input {
     return ['kb1', 'kb2', ...[...this.pads.values()]];
   }
 
-  isPad(dev) { return dev.startsWith('pad'); }
+  isPad(dev) { return this.real(dev).startsWith('pad'); }
+
+  // En ligne, un joueur « nN » correspond à un appareil local (ou distant).
+  real(dev) { return dev && dev[0] === 'n' ? (this.alias && this.alias[dev]) || 'kb1' : dev || 'kb1'; }
 
   poll(dt) {
     this.events.length = 0;
@@ -96,7 +101,8 @@ class Input {
     for (const dev of ['kb1', 'kb2']) {
       const m = KB[dev];
       const s = this.states[dev];
-      const k = (list) => list.some((c) => this.down.has(c));
+      // Une touche tapée plus vite qu'une image compte quand même.
+      const k = (list) => list.some((c) => this.down.has(c) || this.pressedThisFrame.has(c));
       const p = (list) => list.some((c) => this.pressedThisFrame.has(c));
       s.dirs.up = k(m.up); s.dirs.down = k(m.down); s.dirs.left = k(m.left); s.dirs.right = k(m.right);
       let x = (s.dirs.right ? 1 : 0) - (s.dirs.left ? 1 : 0);
@@ -178,6 +184,7 @@ class Input {
 
   // Étiquettes lisibles des touches pour l'écran de tutoriel et la sélection.
   label(dev, what) {
+    dev = this.real(dev);
     if (this.isPad(dev)) return { move: 'Stick', action: 'A', jump: 'B', back: 'B', pause: 'Start' }[what];
     const az = this.layout === 'azerty';
     if (dev === 'kb1') return { move: az ? 'ZQSD' : 'WASD', action: 'Espace', jump: 'Maj gauche', back: 'Échap', pause: 'Échap' }[what];
@@ -185,13 +192,15 @@ class Input {
   }
 
   deviceName(dev) {
+    dev = this.real(dev);
     if (dev === 'kb1') return 'Clavier gauche';
     if (dev === 'kb2') return 'Clavier droit';
     return 'Manette ' + (Number(dev.slice(3)) + 1);
   }
 
   rumble(dev, strength = 0.5, ms = 120) {
-    if (!this.isPad(dev)) return;
+    if (dev && dev[0] === 'n') { if (!this.alias || !this.alias[dev]) return; dev = this.alias[dev]; }
+    if (!dev || !this.isPad(dev)) return;
     const gp = this.readPads()[Number(dev.slice(3))];
     const act = gp && gp.vibrationActuator;
     if (act && act.playEffect) {

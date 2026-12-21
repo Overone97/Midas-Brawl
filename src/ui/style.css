@@ -214,3 +214,41 @@ kbd { display: inline-block; font: 13px/1 var(--font); letter-spacing: .5px; col
   .countdown span { font-size: 130px; }
   .round-banner b { font-size: 52px; }
 }
+
+/* ---------- Jeu en ligne ---------- */
+.ol-panel { min-width: 520px; max-width: 600px; }
+.ol-panel h2 { font-size: 36px; }
+.ol-panel .menu { display: flex; flex-direction: column; gap: 10px; }
+.ol-status { font: 600 17px/1.4 system-ui; margin: 0 0 16px; color: var(--cream); }
+.ol-status.err { color: #ffb0a0; }
+.ol-code { display: block; width: 100%; font: 64px var(--font); letter-spacing: 18px; text-align: center; text-transform: uppercase; color: var(--ink); background: linear-gradient(#fff, #ffe9b0); border: 4px solid var(--ink); border-radius: 18px; padding: 10px 0 4px 18px; margin: 0 0 14px; outline: none; user-select: text; -webkit-user-select: text; pointer-events: auto; }
+.ol-lobby { display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 22px 3vw 70px; }
+.ol-head { display: flex; justify-content: center; }
+.ol-code-box { display: flex; align-items: center; gap: 18px; background: var(--panel); border: 3px solid var(--panel-b); border-radius: 22px; padding: 10px 22px; }
+.ol-code-box small { font: 18px var(--font); opacity: .8; }
+.ol-code-big { font: 54px var(--font); letter-spacing: 10px; color: #ffe27a; text-shadow: 0 4px 0 var(--ink); }
+.ol-copy { font: 18px var(--font); color: var(--ink); background: linear-gradient(#ffe27a, #f0a018); border: 3px solid var(--ink); border-radius: 14px; padding: 8px 14px; cursor: pointer; }
+.ol-slots { display: grid; grid-template-columns: repeat(4, minmax(170px, 230px)); gap: 16px; }
+.ol-slot { display: flex; flex-direction: column; align-items: center; gap: 6px; background: var(--panel); border: 4px solid var(--pc); border-radius: 22px; padding: 12px 10px 14px; text-align: center; min-height: 230px; justify-content: center; }
+.ol-slot small { font: 15px var(--font); opacity: .85; }
+.ol-slot b { font: 26px var(--font); text-shadow: 0 3px 0 var(--ink); }
+.ol-slot.empty { border-style: dashed; opacity: .75; }
+.ol-slot.empty span { font: 600 15px/1.3 system-ui; }
+.ol-slot.empty em { font: 14px var(--font); opacity: .7; }
+.ol-slot.mine { box-shadow: 0 0 0 3px #fff4, 0 0 26px var(--pc); }
+.ol-slot.ready { background: linear-gradient(180deg, rgba(62, 224, 122, .35), var(--panel)); }
+.ol-face { display: flex; align-items: center; gap: 6px; }
+.ol-face img { width: 110px; height: 110px; border-radius: 50%; background: radial-gradient(#fff6, #0002); border: 3px solid var(--pc); }
+.ol-face i { font: 26px var(--font); font-style: normal; color: #ffe27a; animation: nudge .6s ease-in-out infinite; }
+.ol-state { font: 18px var(--font); color: #ffe27a; }
+.ol-slot.ready .ol-state { color: #7cffa8; }
+.ol-bottom { display: flex; gap: 22px; align-items: flex-start; justify-content: center; }
+.ol-menu { padding: 16px 20px; }
+.ol-menu .menu-item { font-size: 21px; padding: 8px 18px; }
+.ol-menu .menu-item.big { font-size: 25px; }
+.ol-side { width: 420px; }
+.ol-cfg { font: 600 15px/1.3 system-ui; opacity: .9; margin: 0 0 6px !important; }
+.ol-wait { font: 18px var(--font) !important; color: #ffe27a; }
+.ol-wait.err { color: #ffb0a0; }
+.ol-toast { position: absolute; top: 110px; left: 50%; transform: translate(-50%, -10px); background: var(--ink); border: 3px solid #ffcf3a; border-radius: 14px; padding: 8px 16px; font: 18px var(--font); opacity: 0; transition: .25s; }
+.ol-toast.on { opacity: 1; transform: translate(-50%, 0); }

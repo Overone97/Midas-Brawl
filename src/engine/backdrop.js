@@ -1,7 +1,7 @@
 // Décor commun : la mer d'or liquide (tout ce que Midas a touché), le ciel,
 // les nuages et des îlots flottants. Un thème par monde.
 import * as THREE from 'three';
-import { rand, TAU } from './util.js';
+import { vrand as rand, TAU } from './util.js';
 
 export const THEMES = {
   plaine: { skyTop: '#4fa3ff', skyBot: '#ffd9a0', fog: '#ffd9a0', sea: '#ffbf2e', grass: '#7bd35a', rock: '#c98d5a', hemiSky: 0xfff0d0, hemiGround: 0x7a5a9e, sun: 0xfff0d8, sunI: 2.6 },
@@ -61,7 +61,7 @@ puffGeo.userData.shared = true;
 
 function makeCloud(scale) {
   const g = new THREE.Group();
-  const n = 4 + Math.floor(Math.random() * 3);
+  const n = 4 + Math.floor(rand() * 3);
   for (let i = 0; i < n; i++) {
     const m = new THREE.Mesh(puffGeo, cloudMat);
     m.userData.sharedMat = true;

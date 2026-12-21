@@ -1,7 +1,7 @@
 // Effets : pièces d'or qui volent, étincelles dorées, poussière, ondes de choc,
 // ralenti et arrêt sur image.
 import * as THREE from 'three';
-import { rand, TAU } from './util.js';
+import { vrand as rand, TAU } from './util.js';
 
 const MAX_COINS = 420;
 const MAX_SPARKS = 900;

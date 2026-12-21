@@ -1,7 +1,7 @@
 // Objets de décor et accessoires partagés : couronne géante, caisses dorées,
 // bombes de pièces, coffres, textures procédurales.
 import * as THREE from 'three';
-import { TAU } from '../engine/util.js';
+import { TAU, nativeRandom } from '../engine/util.js';
 
 const goldMat = () => new THREE.MeshStandardMaterial({ color: 0xffc83d, metalness: 1, roughness: 0.22 });
 
@@ -102,8 +102,8 @@ export function marbleTexture(a = '#fff3dc', b = '#f2dcc0', gold = '#e8b84a', ti
       g.strokeStyle = '#9a7a6a';
       for (let k = 0; k < 3; k++) {
         g.beginPath();
-        g.moveTo(i * s + Math.random() * s, j * s);
-        g.bezierCurveTo(i * s + Math.random() * s, j * s + s * 0.3, i * s + Math.random() * s, j * s + s * 0.7, i * s + Math.random() * s, j * s + s);
+        g.moveTo(i * s + nativeRandom() * s, j * s);
+        g.bezierCurveTo(i * s + nativeRandom() * s, j * s + s * 0.3, i * s + nativeRandom() * s, j * s + s * 0.7, i * s + nativeRandom() * s, j * s + s);
         g.stroke();
       }
       g.globalAlpha = 1;

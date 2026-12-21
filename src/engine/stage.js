@@ -1,7 +1,7 @@
 // Moteur de rendu : scène Three.js, caméra 2.5D, lumières, carte d'environnement
 // dorée (pour les reflets), tremblement d'écran et qualité adaptative.
 import * as THREE from 'three';
-import { damp, rand } from './util.js';
+import { damp, vrand as rand } from './util.js';
 import { settings } from './settings.js';
 
 function buildEnvScene() {

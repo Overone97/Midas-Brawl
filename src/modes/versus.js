@@ -278,7 +278,9 @@ export class MatchScreen {
     const topTeam = winners[0] ? winners[0].team : teams[0];
     const tie = winners.length > 1 && this.teamMode.id === 'ffa';
     const title = tie ? 'Égalité au sommet !' : this.teamMode.id === 'ffa' ? winners[0].def.name + ' remporte la couronne !' : TEAM_INFO[topTeam].name + ' remporte la couronne !';
-    this.podiumMenu = new MenuList([
+    this.podiumMenu = new MenuList(this.opts.net ? [
+      { label: 'Retour au salon', onSelect: () => this.opts.net.backToLobby() },
+    ] : [
       { label: 'Rejouer', onSelect: () => this.app.go(new MatchScreen(this.opts)) },
       { label: 'Changer de réglages', onSelect: () => this.app.go(this.app.screens.versusSetup()) },
       { label: 'Changer de personnages', onSelect: () => this.app.go(this.app.screens.select({})) },
@@ -311,6 +313,7 @@ export class MatchScreen {
 
   // ---------- Pause ----------
   openPause() {
+    if (this.opts.net) return; // en ligne, le jeu ne se met pas en pause
     if (this.paused || !['play', 'intro', 'count', 'end'].includes(this.phase)) return;
     this.paused = true;
     sfx.back();

@@ -6,8 +6,21 @@ import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dev = process.argv.includes('--dev');
+// Three.js tire des identifiants au hasard (generateUUID) : on lui donne le
+// hasard natif, pour que le hasard reproductible du jeu en ligne ne serve
+// qu'aux règles du jeu.
+const nativeRandomForThree = {
+  name: 'three-native-random',
+  setup(b) {
+    b.onLoad({ filter: /three[\\/]build[\\/]three\.core\.js$/ }, (args) => ({
+      contents: 'const __nr = Math.random;\n' + readFileSync(args.path, 'utf8').replace(/Math\.random\(\)/g, '__nr()'),
+      loader: 'js',
+    }));
+  },
+};
 const res = await build({
   entryPoints: [join(root, 'src/main.js')],
+  plugins: [nativeRandomForThree],
   bundle: true, minify: !dev, format: 'iife', target: ['es2020'], write: false, legalComments: 'none',
 });
 const js = res.outputFiles[0].text;

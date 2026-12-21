@@ -14,7 +14,7 @@ export const TEAM_MODES = [
   { id: '2v2', name: '2 contre 2', teams: [0, 0, 1, 1] },
   { id: '1v3', name: '1 contre 3', teams: [0, 1, 1, 1] },
 ];
-const ROUNDS = [1, 3, 5, 7];
+export const ROUNDS = [1, 3, 5, 7];
 
 export function isVariantUnlocked(gameId) {
   return !!store.get('unlocks', {})[gameId + ':hard'];

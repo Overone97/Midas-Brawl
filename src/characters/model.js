@@ -2,7 +2,7 @@
 // fichier externe), avec contour cartoon, animations procédurales et
 // transformation en statue d'or.
 import * as THREE from 'three';
-import { TAU, damp, lerp, clamp } from '../engine/util.js';
+import { TAU, damp, lerp, clamp, nativeRandom } from '../engine/util.js';
 
 const GOLD = new THREE.Color('#ffc83d');
 const outlineMat = new THREE.MeshBasicMaterial({ color: 0x2a1530, side: THREE.BackSide });
@@ -295,13 +295,13 @@ export class CharacterModel {
     this.root.add(this.stars);
 
     this.phase = 0;
-    this.t = Math.random() * 10;
+    this.t = nativeRandom() * 10;
     this.squash = 0;
     this.squashV = 0;
     this.gold = 0;
     this.goldTarget = 0;
     this.flash = 0;
-    this.blinkT = 2 + Math.random() * 3;
+    this.blinkT = 2 + nativeRandom() * 3;
     this.swingT = 0;
     this.lean = 0;
     this.airK = 0;
@@ -396,7 +396,7 @@ export class CharacterModel {
     // Clignement des yeux
     this.blinkT -= dt;
     const blink = this.blinkT < 0.1;
-    if (this.blinkT < 0) this.blinkT = 2 + Math.random() * 3.5;
+    if (this.blinkT < 0) this.blinkT = 2 + nativeRandom() * 3.5;
     for (const e of this.eyes) e.scale.y = blink ? 0.1 : 1;
 
     // Étourdi : étoiles qui tournent autour de la tête

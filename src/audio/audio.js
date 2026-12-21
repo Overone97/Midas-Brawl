@@ -2,6 +2,7 @@
 // personnages (synthèse de formants) et musique générée (un thème par monde).
 import { settings } from '../engine/settings.js';
 import { THEMES } from './themes.js';
+import { nativeRandom } from '../engine/util.js';
 
 let ctx = null;
 let master, comp, musicBus, sfxBus, reverb, reverbSend;
@@ -12,7 +13,7 @@ function mkReverb(c) {
   const buf = c.createBuffer(2, len, c.sampleRate);
   for (let ch = 0; ch < 2; ch++) {
     const d = buf.getChannelData(ch);
-    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+    for (let i = 0; i < len; i++) d[i] = (nativeRandom() * 2 - 1) * Math.pow(1 - i / len, 3);
   }
   const conv = c.createConvolver();
   conv.buffer = buf;
@@ -36,7 +37,7 @@ export function unlockAudio() {
   master.connect(comp); comp.connect(ctx.destination);
   noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
   const d = noiseBuf.getChannelData(0);
-  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  for (let i = 0; i < d.length; i++) d[i] = nativeRandom() * 2 - 1;
   applyVolumes();
   if (music.pending) { const p = music.pending; music.pending = null; music.play(p); }
 }
@@ -88,7 +89,7 @@ function noise({ dur = 0.2, vol = 0.3, type = 'bandpass', f0 = 1000, f1 = null, 
   env(g, st, a, vol, dur, rel);
   src.connect(f); f.connect(g); g.connect(dest);
   if (send) { const s = ctx.createGain(); s.gain.value = send; g.connect(s); s.connect(reverbSend); }
-  src.start(st, Math.random() * 0.5); src.stop(st + dur + rel * 6 + 0.05);
+  src.start(st, nativeRandom() * 0.5); src.stop(st + dur + rel * 6 + 0.05);
 }
 
 // ---------- Bruitages ----------
@@ -113,7 +114,7 @@ export const sfx = {
   crash() {
     noise({ dur: 0.3, vol: 0.38, type: 'lowpass', f0: 2400, f1: 300 });
     tone({ type: 'square', f0: 220, f1: 90, dur: 0.1, vol: 0.12 });
-    for (let i = 0; i < 4; i++) tone({ type: 'sine', f0: 1800 + Math.random() * 1600, dur: 0.06, vol: 0.06, t: 0.04 + i * 0.05, send: 0.4 });
+    for (let i = 0; i < 4; i++) tone({ type: 'sine', f0: 1800 + nativeRandom() * 1600, dur: 0.06, vol: 0.06, t: 0.04 + i * 0.05, send: 0.4 });
   },
   explode() {
     tone({ type: 'sine', f0: 120, f1: 30, dur: 0.55, vol: 0.7 });
@@ -305,12 +306,12 @@ const music = {
     if (dr.kick[inBar]) { const o = v('sine', 150, 0.16, 0.55, 0.002, 0.05); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.14); }
     if (dr.snare[inBar]) {
       const src = ctx.createBufferSource(); src.buffer = noiseBuf; const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1900; f.Q.value = 0.7;
-      const g = ctx.createGain(); env(g, t, 0.002, 0.28, 0.1, 0.04); src.connect(f); f.connect(g); g.connect(b); src.start(t, Math.random()); src.stop(t + 0.4);
+      const g = ctx.createGain(); env(g, t, 0.002, 0.28, 0.1, 0.04); src.connect(f); f.connect(g); g.connect(b); src.start(t, nativeRandom()); src.stop(t + 0.4);
       v('triangle', 210, 0.06, 0.18, 0.002, 0.03);
     }
     if (dr.hat[inBar]) {
       const src = ctx.createBufferSource(); src.buffer = noiseBuf; const f = ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 7500;
-      const g = ctx.createGain(); env(g, t, 0.001, dr.hat[inBar] === 2 ? 0.12 : 0.07, 0.025, 0.02); src.connect(f); f.connect(g); g.connect(b); src.start(t, Math.random()); src.stop(t + 0.2);
+      const g = ctx.createGain(); env(g, t, 0.001, dr.hat[inBar] === 2 ? 0.12 : 0.07, 0.025, 0.02); src.connect(f); f.connect(g); g.connect(b); src.start(t, nativeRandom()); src.stop(t + 0.2);
     }
     // Basse
     const root = song.roots[bar];

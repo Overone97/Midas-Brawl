@@ -10,6 +10,7 @@ import { SelectScreen } from './ui/select.js';
 import { VersusSetup, TEAM_MODES } from './ui/setup.js';
 import { MatchScreen } from './modes/versus.js';
 import { GAMES, gameById } from './minigames/index.js';
+import { OnlineMenu, OnlineLobby, JoinScreen, NetOverlay } from './ui/online.js';
 
 const canvas = document.getElementById('gl');
 const stage = new Stage(canvas);
@@ -28,7 +29,10 @@ const app = {
     versusSetup: () => new VersusSetup(),
     match: (o) => new MatchScreen(o),
     mainMenu: () => new MainMenu(),
+    onlineMenu: (o) => new OnlineMenu(o),
+    onlineLobby: (s) => new OnlineLobby(s),
   },
+  net: null,
   go(next) {
     if (this.screen) this.screen.exit();
     this.screen = next;
@@ -64,6 +68,9 @@ if (demo) {
     teamMode: TEAM_MODES[Number(params.get('teams') || 0)],
     botLevel: Number(params.get('bots') || 2),
   }));
+} else if (params.get('salon')) {
+  // Lien d'invitation : on rejoint directement le salon.
+  app.go(new JoinScreen(params.get('salon')));
 } else {
   app.go(new TitleScreen());
 }
@@ -76,16 +83,29 @@ function frame(now) {
   last = now;
   const before = app.screen;
   input.poll(dt);
-  // Un écran tout juste ouvert ignore les appuis pendant un court instant :
-  // une même pression ne doit jamais valider deux écrans de suite.
-  if (app.screen === before && app.screenAge > 0.15) {
+  const net = app.net;
+  if (net && net.mode === 'match' && app.screen.opts && app.screen.opts.net === net) {
+    // Partie en ligne : la simulation avance au rythme des images partagées ;
+    // les touches locales ne servent qu'au menu « Quitter ? ».
     for (const ev of input.events) {
-      app.screen.onEvent(ev);
-      if (app.screen !== before) break;
+      if (net.overlay) net.overlay.onEvent(ev);
+      else if (ev.type === 'pause') net.overlay = new NetOverlay(app, net);
     }
+    net.tick(dt);
+  } else {
+    if (net) net.tick(dt);
+    // Un écran tout juste ouvert ignore les appuis pendant un court instant :
+    // une même pression ne doit jamais valider deux écrans de suite.
+    if (app.screen === before && app.screenAge > 0.15) {
+      for (const ev of input.events) {
+        app.screen.onEvent(ev);
+        if (app.screen !== before) break;
+      }
+    }
+    // Une partie en ligne qui vient d'être lancée n'avance qu'image par image.
+    if (!(app.net && app.net.mode === 'match')) app.screen.update(dt);
   }
   app.screenAge += dt;
-  app.screen.update(dt);
   stage.update(dt);
   const k = fx.curK ?? 1;
   fx.update(dt * k);
