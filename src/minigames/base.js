@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { input } from '../input/input.js';
 import { sfx, cry } from '../audio/audio.js';
 import { damp, angleDamp, clamp, rand } from '../engine/util.js';
+import { TEAM_INFO } from '../characters/roster.js';
 
 export const BASE_SPEED = 6.6;
 export const JUMP_V = 9.2;
@@ -41,6 +42,8 @@ export class MiniGame {
   hudInfo() { return null; }
   rankScore(f) { return f.score; }
   speedMul() { return 1; }
+  grip() { return 13; }
+  kbDecay() { return 4.2; }
   canJump() { return true; }
   camera() { return { pos: new THREE.Vector3(0, 21, 15), look: new THREE.Vector3(0, 0, 0.6) }; }
   updateVisuals() {}
@@ -67,6 +70,21 @@ export class MiniGame {
   }
 
   sideOf(f) { return f.team; }
+
+  // Couleur d'un camp : celle du joueur, ou de l'équipe en mode équipes.
+  colorOf(f) {
+    const tm = this.ctx.teamMode;
+    return tm && tm.id !== 'ffa' ? TEAM_INFO[f.team].color : f.color;
+  }
+
+  // Ennemis vivants d'un combattant.
+  enemiesOf(f) { return this.fighters.filter((o) => o.alive && o.team !== f.team); }
+
+  nearestEnemy(f) {
+    let best = null, bd = Infinity;
+    for (const o of this.enemiesOf(f)) { const d = Math.hypot(o.x - f.x, o.z - f.z); if (d < bd) { bd = d; best = o; } }
+    return best ? { f: best, d: bd } : null;
+  }
 
   aliveSides() {
     const s = new Set();
@@ -139,10 +157,10 @@ export class MiniGame {
     const spd = BASE_SPEED * f.def.speed * this.speedMul(f);
     const dvx = I.mx * spd * ctl;
     const dvz = I.mz * spd * ctl;
-    const k = f.onGround ? 13 : 5;
+    const k = f.onGround ? this.grip(f) : 5;
     f.vx = damp(f.vx, dvx, k, dt);
     f.vz = damp(f.vz, dvz, k, dt);
-    const kd = f.onGround ? 4.2 : 0.8;
+    const kd = f.onGround ? this.kbDecay(f) : 0.8;
     f.kx *= Math.exp(-kd * dt);
     f.kz *= Math.exp(-kd * dt);
     f.x += (f.vx + f.kx) * dt;
@@ -256,6 +274,30 @@ export class MiniGame {
     if (big) this.fx.freeze(0.05);
     if (f.dev) input.rumble(f.dev, 0.6, 150);
     if (by && by.dev) input.rumble(by.dev, 0.3, 80);
+  }
+
+  // Coup en cône devant soi : utilisé par les jeux de poussée.
+  shove(f, range = 1.9, halfAngle = 1.0, power = 13.5) {
+    const fx = Math.sin(f.facing), fz = Math.cos(f.facing);
+    f.kx += fx * 6; f.kz += fz * 6;
+    f.model.swing();
+    sfx.whoosh();
+    this.fx.ring(f.x + fx * 0.8, 0.15, f.z + fz * 0.8, 0xfff0b0, 1.1, 0.22);
+    let hit = false;
+    for (const o of this.fighters) {
+      if (o === f || !o.alive || o.falling || Math.abs(o.y - f.y) > 0.9) continue;
+      const dx = o.x - f.x, dz = o.z - f.z;
+      const d = Math.hypot(dx, dz);
+      if (d > range + o.radius * 0.5 || d < 1e-4) continue;
+      const cos = (dx * fx + dz * fz) / d;
+      if (cos < Math.cos(halfAngle) && d > 0.9) continue;
+      const nx = dx / d * 0.6 + fx * 0.4, nz = dz / d * 0.6 + fz * 0.4;
+      const l = Math.hypot(nx, nz);
+      this.knock(o, nx / l, nz / l, power * Math.sqrt(f.mass / o.mass), 0.42, f, o.team === f.team);
+      hit = true;
+    }
+    if (hit) { f.kx *= 0.3; f.kz *= 0.3; }
+    return hit;
   }
 
   dash(f, power = 15, dur = 0.2, cd = 0.75) {

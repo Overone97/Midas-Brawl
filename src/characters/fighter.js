@@ -30,6 +30,7 @@ export class Fighter {
 
   reset(x, z, facing) {
     this.x = x; this.z = z; this.y = 0;
+    this.radius = 0.55;
     this.vx = 0; this.vz = 0; this.vy = 0;
     this.kx = 0; this.kz = 0;
     this.facing = facing;

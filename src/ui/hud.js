@@ -54,9 +54,9 @@ export class Hud {
     const sec = Math.ceil(left);
     if (sec !== this.lastSec) {
       this.lastSec = sec;
-      this.timer.textContent = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
+      this.timer.textContent = g.duration > 900 ? '' : Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
       this.timer.classList.toggle('hurry', sec <= 10 && g.state === 'play');
-      if (sec <= 5 && sec > 0 && g.state === 'play') sfx.tick();
+      if (sec <= 5 && sec > 0 && g.state === 'play' && g.duration < 900) sfx.tick();
     }
     g.fighters.forEach((f, i) => {
       const c = this.cards[i];
@@ -84,7 +84,8 @@ export class Hud {
     // Annonces d'élimination
     while (g.events.length) {
       const e = g.events.shift();
-      if (e.type === 'elim') this.toast(e.f.def.name + (e.how === 'fall' ? ' tombe dans l\'or !' : ' est changé en or !'), e.f.color);
+      if (e.type === 'msg') this.toast(e.text, e.color);
+      else if (e.type === 'elim') this.toast(e.f.def.name + (e.how === 'fall' ? ' tombe dans l\'or !' : ' est changé en or !'), e.f.color);
     }
   }
 

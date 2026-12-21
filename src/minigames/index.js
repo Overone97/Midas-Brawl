@@ -1,13 +1,23 @@
 // Registre des mini-jeux (un fichier par jeu).
 import { Dalles } from './dalles.js';
+import { Ring } from './ring.js';
+import { Banquise } from './banquise.js';
 import { Caisses } from './caisses.js';
+import { Bombes } from './bombes.js';
+import { Balles } from './balles.js';
 import { Coffres } from './coffres.js';
+import { Peinture } from './peinture.js';
+import { Pluie } from './pluie.js';
+import { Course } from './course.js';
+import { Memoire } from './memoire.js';
+import { Reflexe } from './reflexe.js';
 
-export const GAMES = [Dalles, Caisses, Coffres];
+export const GAMES = [Dalles, Ring, Banquise, Caisses, Bombes, Balles, Coffres, Peinture, Pluie, Course, Memoire, Reflexe];
 export const FAMILIES = {
   pousse: { name: 'Pousse-pousse', color: '#ff6b4a' },
   lancer: { name: 'Lancer', color: '#ffb02e' },
   but: { name: 'But', color: '#7c8cff' },
   collecte: { name: 'Course et collecte', color: '#3ee07a' },
+  reflexes: { name: 'Réflexes', color: '#c77dff' },
 };
 export const gameById = (id) => GAMES.find((g) => g.meta.id === id);

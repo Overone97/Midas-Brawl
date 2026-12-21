@@ -63,7 +63,7 @@ export class MatchScreen {
     let G = pick(pool);
     if (pool.length > 1) while (G === this.lastGame) G = pick(pool);
     this.lastGame = G;
-    const game = (this.game = new G({ stage: this.app.stage, fx: this.app.fx, fighters: this.fighters, variant: this.opts.variant }));
+    const game = (this.game = new G({ stage: this.app.stage, fx: this.app.fx, fighters: this.fighters, variant: this.opts.variant, teamMode: this.teamMode }));
     game.setup();
     music.play(G.meta.world);
     this.hud = new Hud(this.app, game, this);

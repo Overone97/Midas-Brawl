@@ -25,9 +25,9 @@ function xzToAxial(x, z) {
 export class Dalles extends MiniGame {
   static meta = {
     id: 'dalles', name: 'Dalles d\'Or', family: 'pousse', world: 'plaine', duration: 75,
-    rule: 'Chargez vos rivaux pour les pousser hors du plateau : les dalles dorées vont tomber !',
-    controls: { action: 'Charger', jump: 'Sauter' },
-    tips: ['Les dalles qui brillent vont tomber', 'Saute pour esquiver une charge'],
+    rule: 'Pousse tes rivaux hors du plateau : les dalles dorées vont tomber !',
+    controls: { action: 'Pousser', jump: 'Sauter' },
+    tips: ['Approche-toi et pousse', 'Les dalles qui brillent vont tomber', 'Saute pour esquiver'],
   };
 
   build() {
@@ -101,8 +101,11 @@ export class Dalles extends MiniGame {
     return !!t && t.state === 0;
   }
 
+  // Poussée : un coup d'épaule immédiat qui projette tout ennemi devant soi.
   onAction(f) {
-    if (f.onGround || f.y < 0.6) this.dash(f, this.variant ? 16 : 15, 0.2, 0.7);
+    if (f.actCd > 0 || f.stun > 0) return;
+    f.actCd = 0.5;
+    this.shove(f, 1.95, 1.0, this.variant ? 14 : 12);
   }
 
   get pushPower() { return this.variant ? 14 : 12.5; }
@@ -242,7 +245,7 @@ export class Dalles extends MiniGame {
       const aim = Math.atan2(target.x - f.x, target.z - f.z) + rand(-1, 1) * lvl.err * 0.6;
       const behind = Math.hypot(gx - f.x, gz - f.z) < 1.3 || d < 2.2;
       if (behind) { gx = target.x; gz = target.z; b.face = aim; } else b.face = null;
-      if (d < 2.6 && Math.abs(angleDiff(f.facing, aim)) < 0.45 && f.dashCd <= 0 && Math.random() < lvl.aggr) {
+      if (d < 1.9 && Math.abs(angleDiff(f.facing, aim)) < 0.7 && f.actCd <= 0 && Math.random() < lvl.aggr * (this.time > 35 ? 0.9 : 0.55)) {
         const fx = f.x + Math.sin(aim) * 3, fz = f.z + Math.cos(aim) * 3;
         // Ne pas charger droit dans le vide
         if (this.safeAt(fx, fz) || lvl.err > 0.5) b.act = true;

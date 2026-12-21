@@ -163,3 +163,54 @@ export function makePillar(h = 2.4, r = 0.35) {
   g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   return g;
 }
+
+// Cour rectangulaire flottante : sol texturé, socle rocheux, murets dorés.
+export function makeCourt(group, W, D, { a = '#ffd2a6', b = '#f4b98e', line = '#c9862a', tiles = 9, walls = true, wallH = 0.6, side = 0xc99a7a, rock = 0xb07a5a } = {}) {
+  const tex = marbleTexture(a, b, line, tiles);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2, (2 * D) / W);
+  const sideMat = new THREE.MeshStandardMaterial({ color: side, roughness: 0.8 });
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(2 * W + 1.4, 1.2, 2 * D + 1.4), [sideMat, sideMat, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.35 }), sideMat, sideMat, sideMat]);
+  floor.position.y = -0.6;
+  floor.receiveShadow = true;
+  group.add(floor);
+  const under = new THREE.Mesh(new THREE.ConeGeometry(W * 1.05, 7, 8, 2), new THREE.MeshStandardMaterial({ color: rock, roughness: 0.9, flatShading: true }));
+  under.rotation.x = Math.PI;
+  under.scale.z = D / W;
+  under.position.y = -4.7;
+  group.add(under);
+  if (walls) {
+    const railMat = new THREE.MeshStandardMaterial({ color: 0xffc83d, metalness: 1, roughness: 0.25 });
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0xf6e2cc, roughness: 0.55 });
+    const wall = (x, z, w, d) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, wallH, d), stoneMat);
+      m.position.set(x, wallH / 2, z);
+      m.castShadow = m.receiveShadow = true;
+      const r = new THREE.Mesh(new THREE.BoxGeometry(w + 0.04, 0.12, d + 0.04), railMat);
+      r.position.set(x, wallH + 0.02, z);
+      group.add(m, r);
+    };
+    wall(0, -D - 0.55, 2 * W + 1.4, 0.3);
+    wall(0, D + 0.55, 2 * W + 1.4, 0.3);
+    wall(-W - 0.55, 0, 0.3, 2 * D + 0.8);
+    wall(W + 0.55, 0, 0.3, 2 * D + 0.8);
+    for (const [x, z] of [[-W - 0.55, -D - 0.55], [W + 0.55, -D - 0.55], [-W - 0.55, D + 0.55], [W + 0.55, D + 0.55]]) {
+      const p = makePillar(1.6, 0.32);
+      p.position.set(x, 0, z);
+      group.add(p);
+    }
+  }
+  return floor;
+}
+
+// Contrainte rectangulaire simple pour les combattants.
+export function clampRect(f, W, D) {
+  const r = f.radius * 0.8;
+  if (f.x < -W + r) { f.x = -W + r; f.kx = Math.abs(f.kx) * 0.3; }
+  if (f.x > W - r) { f.x = W - r; f.kx = -Math.abs(f.kx) * 0.3; }
+  if (f.z < -D + r) { f.z = -D + r; f.kz = Math.abs(f.kz) * 0.3; }
+  if (f.z > D - r) { f.z = D - r; f.kz = -Math.abs(f.kz) * 0.3; }
+}
+
+export const SHARED_GOLD = new THREE.MeshStandardMaterial({ color: 0xffc83d, metalness: 1, roughness: 0.22 });
+SHARED_GOLD.userData.shared = true;

@@ -22,9 +22,9 @@ const SIDES = [
 export class Coffres extends MiniGame {
   static meta = {
     id: 'coffres', name: 'Gardiens du Coffre', family: 'but', world: 'temple', duration: 100,
-    rule: 'Défendez votre coffre contre les boules d\'or et renvoyez-les dans le coffre des autres !',
-    controls: { action: 'Frapper', jump: 'Plongeon' },
-    tips: ['Oriente le stick pour viser en frappant', 'Le plongeon rattrape les boules lointaines'],
+    rule: 'Ton anneau attrape les boules d\'or : vise un coffre adverse et tire !',
+    controls: { action: 'Tirer', jump: 'Plongeon' },
+    tips: ['Les boules se collent à ton anneau', 'Tire vite : au bout de 2 secondes elle part seule'],
   };
 
   build() {
@@ -117,6 +117,13 @@ export class Coffres extends MiniGame {
       strip.position.set(s.nx * (A - 0.2), 0.03, s.nz * (A - 0.2));
       this.group.add(strip);
       s.strip = strip;
+      // Anneau lumineux qui attrape les boules
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.07, 8, 40), new THREE.MeshBasicMaterial({ color: f.color, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false }));
+      ring.rotation.x = Math.PI / 2;
+      this.group.add(ring);
+      f.ringMesh = ring;
+      f.held = null;
+      f.catchCd = 0;
     });
     // Côtés sans joueur : fermés d'office
     for (const s of this.sides) if (!s.fighters.length) { s.alive = false; s.barrierY = 0.5; }
@@ -147,33 +154,41 @@ export class Coffres extends MiniGame {
   onBump() {}
 
   onAction(f) {
-    if (f.actCd > 0) return;
-    f.actCd = 0.28;
-    f.model.swing();
-    let best = null, bd = 1.85;
-    for (const b of this.balls) {
-      const d = Math.hypot(b.x - f.x, b.z - f.z);
-      if (d < bd) { bd = d; best = b; }
-    }
-    if (!best) { sfx.whoosh(); return; }
-    let rx = (best.x - f.x) / (bd || 1), rz = (best.z - f.z) / (bd || 1);
-    let dx = rx * 0.35 + Math.sin(f.facing) * 0.65;
-    let dz = rz * 0.35 + Math.cos(f.facing) * 0.65;
-    // Jamais vers son propre but
+    const b = f.held;
+    if (!b) return;
+    this.shoot(f, b);
+  }
+
+  // Tir : la boule part dans la direction visée, jamais vers son propre but.
+  shoot(f, b) {
+    let dx = Math.sin(f.facing), dz = Math.cos(f.facing);
     const s = f.side;
     const out = dx * s.nx + dz * s.nz;
-    if (out > -0.3) { dx -= s.nx * (out + 0.3); dz -= s.nz * (out + 0.3); }
+    if (out > -0.35) { dx -= s.nx * (out + 0.35); dz -= s.nz * (out + 0.35); }
     const l = Math.hypot(dx, dz) || 1;
-    const sp = clamp(Math.max(Math.hypot(best.vx, best.vz) * 1.1, 13), 13, this.variant ? 23 : 21);
-    best.vx = (dx / l) * sp;
-    best.vz = (dz / l) * sp;
-    best.last = f;
-    best.hot = 0.6;
+    const sp = this.variant ? 21 : 18;
+    b.vx = (dx / l) * sp;
+    b.vz = (dz / l) * sp;
+    b.holder = null;
+    b.last = f;
+    b.hot = 0.7;
+    f.held = null;
+    f.catchCd = 0.4;
+    f.model.swing();
     sfx.kick();
-    this.fx.sparkBurst(best.x, 0.5, best.z, 16, [1, 0.9, 0.5], 6, 0.35, 0.4);
-    this.fx.ring(best.x, 0.1, best.z, 0xfff0b0, 1.2, 0.25);
-    this.stage.addShake(0.15);
+    this.fx.sparkBurst(b.x, 0.5, b.z, 18, [1, 0.9, 0.5], 7, 0.35, 0.45);
+    this.fx.ring(b.x, 0.1, b.z, 0xfff0b0, 1.3, 0.25);
+    this.stage.addShake(0.18);
     this.fx.freeze(0.03);
+  }
+
+  catchBall(f, b) {
+    b.holder = f;
+    b.holdT = 0;
+    f.held = b;
+    b.last = f;
+    sfx.pickup();
+    this.fx.sparkBurst(b.x, 0.5, b.z, 10, [1, 0.95, 0.6], 3, 0.3, 0.35);
   }
 
   spawnBall() {
@@ -229,6 +244,17 @@ export class Coffres extends MiniGame {
         if (this.time >= this.spawnQueue[i].t) { this.spawnQueue.splice(i, 1); if (this.balls.length < target) this.spawnBall(); }
       }
     }
+    for (const f of this.fighters) {
+      f.catchCd = Math.max(0, (f.catchCd || 0) - dt);
+      const r = f.ringMesh;
+      if (r) {
+        r.visible = f.alive;
+        r.position.set(f.x, 0.12, f.z);
+        const k = f.held ? 1.15 : 1;
+        r.scale.setScalar(k + Math.sin(this.time * 6 + f.slot) * 0.04);
+        r.material.opacity = f.held ? 0.95 : f.catchCd > 0 ? 0.25 : 0.7;
+      }
+    }
     // Barrières des côtés fermés
     for (const s of this.sides) {
       const ty = s.alive ? -1.2 : 0.5;
@@ -257,6 +283,19 @@ export class Coffres extends MiniGame {
       }
       b.y = BR;
       b.hot = Math.max(0, b.hot - dt);
+      if (b.holder) {
+        const f = b.holder;
+        if (!f.alive) { b.holder = null; f.held = null; } else {
+          b.holdT += dt;
+          b.x = f.x + Math.sin(f.facing) * 1.05;
+          b.z = f.z + Math.cos(f.facing) * 1.05;
+          b.mesh.position.set(b.x, 0.55, b.z);
+          b.mesh.rotation.y += dt * 8;
+          b.mesh.material.emissiveIntensity = 0.8 + Math.sin(b.holdT * 20) * 0.3;
+          if (b.holdT > 2.2) this.shoot(f, b); // tir automatique
+          continue;
+        }
+      }
       const sp = Math.hypot(b.vx, b.vz);
       const min = this.variant ? 8.5 : 7;
       if (sp < min) { b.vx *= min / (sp || 1); b.vz *= min / (sp || 1); }
@@ -308,21 +347,17 @@ export class Coffres extends MiniGame {
         b.z = c.position.z + nz * (CORNER_R + BR);
       }
     }
-    // Gardiens
+    // Gardiens : l'anneau lumineux attrape la boule, sinon elle rebondit.
     for (const f of this.fighters) {
       if (!f.alive) continue;
       const dx = b.x - f.x, dz = b.z - f.z;
       const d = Math.hypot(dx, dz);
-      const R = f.radius + BR + (f.dashT > 0 ? 0.25 : 0);
+      const R = f.radius + BR + 0.35 + (f.dashT > 0 ? 0.3 : 0);
       if (d < R && d > 1e-4) {
+        if (!f.held && (f.catchCd || 0) <= 0) { this.catchBall(f, b); return; }
         const nx = dx / d, nz = dz / d;
-        const rvx = b.vx - (f.vx + f.kx), rvz = b.vz - (f.vz + f.kz);
-        const vn = rvx * nx + rvz * nz;
-        if (vn < 0) {
-          b.vx -= 1.8 * vn * nx; b.vz -= 1.8 * vn * nz;
-          b.last = f;
-          sfx.bounce();
-        }
+        const vn = b.vx * nx + b.vz * nz;
+        if (vn < 0) { b.vx -= 2 * vn * nx; b.vz -= 2 * vn * nz; b.last = f; sfx.bounce(); }
         b.x = f.x + nx * R; b.z = f.z + nz * R;
       }
     }
@@ -386,9 +421,9 @@ export class Coffres extends MiniGame {
       const gz = aimSide.nz * A + aimSide.tz * rand(-1, 1) * this.mouth * 0.7;
       b.face = Math.atan2(gx - f.x, gz - f.z) + rand(-1, 1) * lvl.err * 0.7;
     }
-    for (const ball of this.balls) {
-      const d = Math.hypot(ball.x - f.x, ball.z - f.z);
-      if (d < 1.55 && f.actCd <= 0 && Math.random() < 0.55 + lvl.aggr * 0.45) b.act = true;
+    if (f.held) {
+      // Tirer une fois la visée à peu près alignée (ou si on traîne)
+      if ((b.face != null && Math.abs(angleDiff(f.facing, b.face)) < 0.25) || f.held.holdT > 1.2) b.act = Math.random() < 0.5 + lvl.aggr * 0.5;
     }
     void angleDiff; void TAU;
   }
