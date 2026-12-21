@@ -70,7 +70,7 @@ export class Pomme extends MiniGame {
   }
 
   camera() { return { pos: new THREE.Vector3(0, 17, 14.5), look: new THREE.Vector3(0, -0.5, 0.8) }; }
-  speedMul(f) { return f === this.holder ? 1.12 : 1; }
+  speedMul(f) { return f === this.holder ? 1.2 : 1; }
   constrain(f) {
     const r = Math.hypot(f.x, f.z), lim = R - f.radius * 0.8;
     if (r > lim) { f.x *= lim / r; f.z *= lim / r; f.kx *= -0.3; f.kz *= -0.3; }
@@ -85,6 +85,7 @@ export class Pomme extends MiniGame {
   }
 
   pass(from, to) {
+    if (!to.alive) return;
     from.passCd = 0;
     this.giveTo(to);
     to.passCd = 0.7;
@@ -97,10 +98,11 @@ export class Pomme extends MiniGame {
     if (f !== this.holder || f.passCd > 0) return;
     f.model.swing();
     const fx = Math.sin(f.facing), fz = Math.cos(f.facing);
-    let best = null, bd = 2.6;
+    // Lancer : devant soi jusqu'à 2,8 m, ou tout autour si l'autre est tout près.
+    let best = null, bd = 2.8;
     for (const o of this.enemiesOf(f)) {
       const dx = o.x - f.x, dz = o.z - f.z, d = Math.hypot(dx, dz);
-      if (d < bd && (dx * fx + dz * fz) / (d || 1) > 0.2) { bd = d; best = o; }
+      if (d < bd && (d < 1.6 || (dx * fx + dz * fz) / (d || 1) > 0)) { bd = d; best = o; }
     }
     if (best) this.pass(f, best);
     else sfx.whoosh();
@@ -109,7 +111,8 @@ export class Pomme extends MiniGame {
   onBump(a, b, nx, nz) {
     super.onBump(a, b, nx, nz);
     const h = this.holder;
-    if (!h || this.state !== 'play' || a.team === b.team) return;
+    // Jamais à une statue (joueur déjà changé en or).
+    if (!h || this.state !== 'play' || a.team === b.team || !a.alive || !b.alive) return;
     if (a === h && h.passCd <= 0) this.pass(a, b);
     else if (b === h && h.passCd <= 0) this.pass(b, a);
   }
@@ -124,6 +127,13 @@ export class Pomme extends MiniGame {
         if (alive.length) { this.fuse = null; this.giveTo(pick(alive)); this.holder.passCd = 1.2; }
       }
       return;
+    }
+    // Toucher suffit : un adversaire au contact (avec un peu de marge) prend la pomme.
+    if (this.holder.passCd <= 0) {
+      const hd = this.holder;
+      for (const o of this.enemiesOf(hd)) {
+        if (Math.hypot(o.x - hd.x, o.z - hd.z) < hd.radius + o.radius + 0.35 && Math.abs(o.y - hd.y) < 1.2) { this.pass(hd, o); break; }
+      }
     }
     this.fuse -= dt;
     const k = 1 - this.fuse / this.fuseMax;
