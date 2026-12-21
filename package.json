@@ -1,0 +1,16 @@
+{
+  "name": "midas-brawl",
+  "version": "0.1.0",
+  "description": "Party game web Midas Brawl",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "publish": "node tools/build.mjs && mkdir -p docs && cp dist/index.html docs/index.html"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@fontsource/lilita-one": "^5.3.1",
+    "esbuild": "^0.28.2",
+    "three": "^0.188.0"
+  },
+  "private": true
+}

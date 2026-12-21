@@ -1,0 +1,97 @@
+// Point d'entrée : crée le moteur, les écrans et la boucle principale.
+import { Stage } from './engine/stage.js';
+import { FX } from './engine/fx.js';
+import { input } from './input/input.js';
+import { unlockAudio } from './audio/audio.js';
+import { ROSTER } from './characters/roster.js';
+import { renderPortraits } from './characters/model.js';
+import { TitleScreen, MainMenu } from './ui/screens.js';
+import { SelectScreen } from './ui/select.js';
+import { VersusSetup, TEAM_MODES } from './ui/setup.js';
+import { MatchScreen } from './modes/versus.js';
+import { GAMES, gameById } from './minigames/index.js';
+
+const canvas = document.getElementById('gl');
+const stage = new Stage(canvas);
+const fx = new FX(stage);
+
+const app = {
+  stage,
+  fx,
+  ui: document.getElementById('ui'),
+  portraits: renderPortraits(ROSTER),
+  session: { players: [] },
+  screen: null,
+  lobby: null,
+  screens: {
+    select: (o) => new SelectScreen(o),
+    versusSetup: () => new VersusSetup(),
+    match: (o) => new MatchScreen(o),
+    mainMenu: () => new MainMenu(),
+  },
+  go(next) {
+    if (this.screen) this.screen.exit();
+    this.screen = next;
+    this.screenAge = 0;
+    next.enter(this);
+  },
+};
+window.__midas = app;
+// Avance rapide sans rendu (tests automatiques).
+app.ff = (sec, ev) => {
+  for (let i = 0; i < sec * 60; i++) {
+    if (ev && i % 30 === 0) app.screen.onEvent({ type: ev, dev: 'kb1' });
+    app.screen.update(1 / 60);
+    fx.update(1 / 60);
+  }
+};
+
+input.onActivity(() => {
+  unlockAudio();
+  if (app.screen && app.screen.onAnyKey) app.screen.onAnyKey();
+});
+
+// Paramètres de démonstration (tests automatiques) : ?demo=dalles&rounds=1
+const params = new URLSearchParams(location.search);
+const demo = params.get('demo');
+if (demo) {
+  const G = gameById(demo);
+  app.session.players = [0, 1, 2, 3].map((i) => ({ slot: i, dev: null, charId: ROSTER[(i * 2 + (Number(params.get('seed')) || 0)) % 8].id }));
+  app.go(new MatchScreen({
+    games: G ? [G] : GAMES,
+    variant: Number(params.get('variant') || 0),
+    rounds: Number(params.get('rounds') || 1),
+    teamMode: TEAM_MODES[Number(params.get('teams') || 0)],
+    botLevel: Number(params.get('bots') || 2),
+  }));
+} else {
+  app.go(new TitleScreen());
+}
+document.getElementById('boot')?.remove();
+
+let last = performance.now();
+function frame(now) {
+  const rawMs = now - last;
+  const dt = Math.min(0.05, rawMs / 1000);
+  last = now;
+  const before = app.screen;
+  input.poll(dt);
+  // Un écran tout juste ouvert ignore les appuis pendant un court instant :
+  // une même pression ne doit jamais valider deux écrans de suite.
+  if (app.screen === before && app.screenAge > 0.15) {
+    for (const ev of input.events) {
+      app.screen.onEvent(ev);
+      if (app.screen !== before) break;
+    }
+  }
+  app.screenAge += dt;
+  app.screen.update(dt);
+  stage.update(dt);
+  const k = fx.curK ?? 1;
+  fx.update(dt * k);
+  fx.curK = 1;
+  stage.render();
+  stage.trackFrame(rawMs);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);

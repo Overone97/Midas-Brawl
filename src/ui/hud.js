@@ -1,0 +1,121 @@
+// Interface en jeu : chrono, cartes des joueurs, étiquettes au-dessus des
+// têtes, annonces, carte de tutoriel et compte à rebours.
+import * as THREE from 'three';
+import { h } from './dom.js';
+import { FAMILIES } from '../minigames/index.js';
+import { input } from '../input/input.js';
+import { TEAM_INFO } from '../characters/roster.js';
+import { sfx } from '../audio/audio.js';
+
+const CORNERS = ['tl', 'tr', 'bl', 'br'];
+
+export class Hud {
+  constructor(app, game, match) {
+    this.app = app;
+    this.game = game;
+    this.match = match;
+    this.el = h('div', { class: 'hud' });
+    this.timer = h('div', { class: 'hud-timer' });
+    this.gname = h('div', { class: 'hud-game' }, game.meta.name + (game.variant ? ' · Corsée' : ''));
+    this.round = h('div', { class: 'hud-round' }, 'Manche ' + match.roundNo + ' / ' + match.opts.rounds);
+    this.el.appendChild(h('div', { class: 'hud-top' }, this.round, this.timer, this.gname));
+    this.cards = game.fighters.map((f, i) => {
+      const status = h('div', { class: 'pc-status' });
+      const teamTag = match.teamMode.id !== 'ffa' ? h('em', { style: { background: TEAM_INFO[f.team].color } }, TEAM_INFO[f.team].name.replace('Équipe ', '')) : null;
+      const card = h('div', { class: 'pcard ' + CORNERS[i], style: { '--pc': f.color } },
+        h('img', { src: app.portraits[f.def.id] || '' }),
+        h('div', { class: 'pc-body' }, h('div', { class: 'pc-line' }, h('b', {}, f.label), h('span', {}, f.def.name), teamTag), status),
+        h('div', { class: 'pc-out' }, 'EN OR'));
+      this.el.appendChild(card);
+      return { card, status, last: '' };
+    });
+    this.tags = game.fighters.map((f) => {
+      const t = h('div', { class: 'tag' + (f.isBot ? ' bot' : ''), style: { '--pc': f.color } }, f.label);
+      this.el.appendChild(t);
+      return t;
+    });
+    this.toasts = h('div', { class: 'toasts' });
+    this.el.appendChild(this.toasts);
+    app.ui.appendChild(this.el);
+    this._v = new THREE.Vector3();
+    this._p = {};
+    this.lastSec = -1;
+  }
+
+  toast(text, color = '#ffd23f') {
+    const t = h('div', { class: 'toast', style: { '--tc': color } }, text);
+    this.toasts.appendChild(t);
+    setTimeout(() => t.remove(), 2200);
+  }
+
+  update() {
+    const g = this.game;
+    const left = Math.max(0, g.duration - g.time);
+    const sec = Math.ceil(left);
+    if (sec !== this.lastSec) {
+      this.lastSec = sec;
+      this.timer.textContent = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
+      this.timer.classList.toggle('hurry', sec <= 10 && g.state === 'play');
+      if (sec <= 5 && sec > 0 && g.state === 'play') sfx.tick();
+    }
+    g.fighters.forEach((f, i) => {
+      const c = this.cards[i];
+      c.card.classList.toggle('out', !f.alive);
+      const info = g.hudInfo(f);
+      let key = '';
+      if (info) key = info.kind + info.value + '/' + (info.max || 0);
+      if (key !== c.last) {
+        c.last = key;
+        c.status.innerHTML = '';
+        if (info && info.kind === 'hearts') for (let k = 0; k < info.max; k++) c.status.appendChild(h('i', { class: 'heart' + (k < info.value ? '' : ' empty') }));
+        else if (info && info.kind === 'pips') for (let k = 0; k < info.max; k++) c.status.appendChild(h('i', { class: 'pip' + (k < info.value ? '' : ' empty') }));
+        else if (info && info.kind === 'ko') c.status.appendChild(h('span', { class: 'ko' }, info.value + ' éjection' + (info.value > 1 ? 's' : '')));
+        else if (info && info.kind === 'coins') c.status.appendChild(h('span', { class: 'coins' }, info.value));
+        if (c.status.firstChild) c.card.classList.add('bump'), setTimeout(() => c.card.classList.remove('bump'), 250);
+      }
+      // Étiquette au-dessus de la tête
+      const tag = this.tags[i];
+      if (!f.alive || g.state === 'end') { tag.style.opacity = '0'; return; }
+      this._v.set(f.x, f.y + 2.25, f.z);
+      const p = this.app.stage.project(this._v, this._p);
+      tag.style.opacity = '1';
+      tag.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -100%)`;
+    });
+    // Annonces d'élimination
+    while (g.events.length) {
+      const e = g.events.shift();
+      if (e.type === 'elim') this.toast(e.f.def.name + (e.how === 'fall' ? ' tombe dans l\'or !' : ' est changé en or !'), e.f.color);
+    }
+  }
+
+  dispose() { this.el.remove(); }
+}
+
+// Carte de règles + tutoriel de 3 secondes avant chaque manche.
+export function introCard(app, game, match, humans) {
+  const m = game.meta;
+  const fam = FAMILIES[m.family];
+  const ctrl = humans.length
+    ? humans.map((f) => h('div', { class: 'ic-ctrl', style: { '--pc': f.color } }, h('b', {}, f.label),
+      h('span', {}, h('kbd', {}, input.label(f.dev, 'move')), 'Bouger'),
+      h('span', {}, h('kbd', {}, input.label(f.dev, 'action')), m.controls.action),
+      h('span', {}, h('kbd', {}, input.label(f.dev, 'jump')), m.controls.jump)))
+    : [h('div', { class: 'ic-ctrl' }, 'Démonstration : 4 bots')];
+  const bar = h('i');
+  const el = h('div', { class: 'intro-card' },
+    h('div', { class: 'ic-top' }, h('span', { class: 'fam', style: { background: fam.color } }, fam.name), h('span', { class: 'ic-round' }, 'Manche ' + match.roundNo + ' / ' + match.opts.rounds)),
+    h('h1', {}, m.name),
+    game.variant ? h('div', { class: 'ic-variant' }, 'Variante corsée') : null,
+    h('p', { class: 'ic-rule' }, m.rule),
+    h('div', { class: 'ic-tips' }, m.tips.map((t) => h('span', {}, t))),
+    h('div', { class: 'ic-ctrls' }, ctrl),
+    h('div', { class: 'ic-bar' }, bar));
+  app.ui.appendChild(el);
+  return { el, bar };
+}
+
+export function countdown(app, n) {
+  const el = h('div', { class: 'countdown' }, h('span', { key: n }, n === 0 ? 'GO !' : String(n)));
+  app.ui.appendChild(el);
+  setTimeout(() => el.remove(), 900);
+}

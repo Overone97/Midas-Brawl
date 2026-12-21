@@ -1,0 +1,217 @@
+// Écran de sélection : chaque joueur rejoint en appuyant sur sa touche
+// d'action, puis choisit son aventurier. Les places vides seront des bots.
+import * as THREE from 'three';
+import { h } from './dom.js';
+import { ROSTER, SLOT_COLORS } from '../characters/roster.js';
+import { CharacterModel } from '../characters/model.js';
+import { buildBackdrop } from '../engine/backdrop.js';
+import { input } from '../input/input.js';
+import { sfx, cry, music } from '../audio/audio.js';
+import { hints } from './screens.js';
+
+const PX = [-4.5, -1.5, 1.5, 4.5];
+
+export class SelectScreen {
+  constructor(opts = {}) { this.opts = opts; }
+
+  enter(app) {
+    this.app = app;
+    app.lobby = null;
+    const { stage } = app;
+    stage.clearWorld();
+    music.play('menu');
+    this.bd = buildBackdrop(stage, 'menu', { islands: [[-14, -3, -12], [15, -4, -10]], clouds: 6 });
+    this.g = new THREE.Group();
+    stage.root.add(this.g);
+    const gold = new THREE.MeshStandardMaterial({ color: 0xffc83d, metalness: 1, roughness: 0.22 });
+    const stone = new THREE.MeshStandardMaterial({ color: 0xf6e8d6, roughness: 0.5 });
+    const floor = new THREE.Mesh(new THREE.CylinderGeometry(16, 15, 0.8, 48), stone);
+    floor.position.y = -1.1;
+    floor.receiveShadow = true;
+    this.g.add(floor);
+    this.pedestals = PX.map((x, i) => {
+      const p = new THREE.Group();
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.2, 0.7, 32), stone);
+      base.position.y = -0.35;
+      const top = new THREE.Mesh(new THREE.CylinderGeometry(1.08, 1.08, 0.08, 32), gold);
+      top.position.y = 0.0;
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(1.08, 0.05, 8, 40), new THREE.MeshBasicMaterial({ color: SLOT_COLORS[i] }));
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = 0.05;
+      p.add(base, top, ring);
+      p.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+      p.position.set(x, 0, 0);
+      this.g.add(p);
+      return p;
+    });
+    stage.setView(new THREE.Vector3(0, 2.6, 15.5), new THREE.Vector3(0, 1.5, 0), true);
+
+    const prev = app.session.players || [];
+    this.slots = [0, 1, 2, 3].map((i) => {
+      const p = prev[i];
+      return { dev: p && p.dev && input.devices().includes(p.dev) ? p.dev : null, char: p ? ROSTER.findIndex((c) => c.id === p.charId) : i * 2, ready: false, model: null, shownChar: -1, vt: 0 };
+    });
+    this.slots.forEach((s) => { if (s.char < 0) s.char = 0; });
+
+    this.el = h('div', { class: 'screen select' });
+    this.el.appendChild(h('h2', { class: 'sel-title' }, 'Choisissez vos aventuriers'));
+    this.strip = h('div', { class: 'roster-strip' }, ROSTER.map((c) => h('div', { class: 'rs-item', style: { '--c': c.color } },
+      h('img', { src: app.portraits[c.id] || '', alt: c.name }),
+      h('div', { class: 'rs-marks' }))));
+    this.el.appendChild(this.strip);
+    this.cards = this.slots.map((s, i) => {
+      const card = h('div', { class: 'slot-card', style: { '--pc': SLOT_COLORS[i] } });
+      this.el.appendChild(card);
+      return card;
+    });
+    this.banner = h('div', { class: 'sel-banner' });
+    this.el.appendChild(this.banner);
+    this.el.appendChild(hints([['Espace / Entrée / A', 'Rejoindre et valider'], ['◀ ▶', 'Changer'], ['Maj / B', 'Annuler']]));
+    app.ui.appendChild(this.el);
+    this.renderCards();
+  }
+
+  humans() { return this.slots.filter((s) => s.dev); }
+
+  takenBy(charIdx, except) {
+    return this.slots.some((s) => s !== except && s.dev && s.ready && s.char === charIdx);
+  }
+
+  onEvent(ev) {
+    const slot = this.slots.find((s) => s.dev === ev.dev);
+    if (!slot) {
+      if (ev.type === 'confirm') {
+        const free = this.slots.find((s) => !s.dev);
+        if (!free) return;
+        free.dev = ev.dev;
+        free.ready = false;
+        while (this.takenBy(free.char, free)) free.char = (free.char + 1) % ROSTER.length;
+        sfx.join();
+        this.renderCards();
+      } else if (ev.type === 'back' && !this.humans().length) {
+        this.app.go(this.app.screens.mainMenu());
+      }
+      return;
+    }
+    if (ev.type === 'left' || ev.type === 'right' || ev.type === 'up' || ev.type === 'down') {
+      if (slot.ready) return;
+      const d = ev.type === 'left' || ev.type === 'up' ? -1 : 1;
+      let c = slot.char;
+      for (let k = 0; k < ROSTER.length; k++) {
+        c = (c + d + ROSTER.length) % ROSTER.length;
+        if (!this.takenBy(c, slot)) break;
+      }
+      slot.char = c;
+      sfx.move();
+      this.renderCards();
+    } else if (ev.type === 'confirm') {
+      if (!slot.ready) {
+        if (this.takenBy(slot.char, slot)) { sfx.locked(); return; }
+        slot.ready = true;
+        slot.vt = 0;
+        sfx.confirm();
+        cry(ROSTER[slot.char].cry);
+        const x = PX[this.slots.indexOf(slot)];
+        this.app.fx.sparkBurst(x, 1, 0, 40, [1, 0.85, 0.4], 6, 0.8, 0.5);
+        this.app.fx.coinBurst(x, 1.4, 0, 10, 6, 0);
+        // Les autres non prêts sur ce perso se décalent
+        for (const o of this.slots) if (o !== slot && o.dev && !o.ready && o.char === slot.char) o.char = (o.char + 1) % ROSTER.length;
+        this.renderCards();
+      } else if (this.allReady()) {
+        this.proceed();
+      }
+    } else if (ev.type === 'back') {
+      if (slot.ready) slot.ready = false;
+      else { slot.dev = null; }
+      sfx.back();
+      this.renderCards();
+    }
+  }
+
+  allReady() {
+    const hs = this.humans();
+    return hs.length > 0 && hs.every((s) => s.ready);
+  }
+
+  proceed() {
+    sfx.go();
+    const used = new Set(this.slots.filter((s) => s.dev).map((s) => s.char));
+    const free = ROSTER.map((_, i) => i).filter((i) => !used.has(i)).sort(() => Math.random() - 0.5);
+    this.app.session.players = this.slots.map((s, i) => ({
+      slot: i,
+      dev: s.dev,
+      charId: ROSTER[s.dev ? s.char : free.pop()].id,
+    }));
+    this.app.go(this.app.screens.versusSetup());
+  }
+
+  renderCards() {
+    const az = (dev) => input.label(dev, 'action');
+    this.slots.forEach((s, i) => {
+      const card = this.cards[i];
+      card.innerHTML = '';
+      card.classList.toggle('joined', !!s.dev);
+      card.classList.toggle('ready', s.ready);
+      card.appendChild(h('div', { class: 'sc-head' }, h('b', {}, 'J' + (i + 1)), h('span', {}, s.dev ? input.deviceName(s.dev) : 'CPU')));
+      if (s.dev) {
+        const c = ROSTER[s.char];
+        card.appendChild(h('div', { class: 'sc-name' }, h('i', { class: 'arr' }, '◀'), h('span', {}, c.name), h('i', { class: 'arr' }, '▶')));
+        card.appendChild(h('div', { class: 'sc-title' }, c.title));
+        card.appendChild(h('div', { class: 'sc-stats' },
+          h('label', {}, 'Vitesse'), h('div', { class: 'bar' }, h('i', { style: { width: Math.round((c.speed - 0.75) / 0.45 * 100) + '%' } })),
+          h('label', {}, 'Poids'), h('div', { class: 'bar' }, h('i', { style: { width: Math.round((c.weight - 0.7) / 0.7 * 100) + '%' } }))));
+        card.appendChild(h('div', { class: 'sc-state' }, s.ready ? 'PRÊT !' : az(s.dev) + ' pour valider'));
+      } else {
+        card.appendChild(h('div', { class: 'sc-join' }, 'Appuie sur', h('br'), h('kbd', {}, 'Espace'), ' ', h('kbd', {}, 'Entrée'), ' ou ', h('kbd', {}, 'A'), h('br'), 'pour rejoindre'));
+      }
+    });
+    // Curseurs sur la bande de portraits
+    [...this.strip.children].forEach((el, ci) => {
+      const marks = el.querySelector('.rs-marks');
+      marks.innerHTML = '';
+      this.slots.forEach((s, i) => { if (s.dev && s.char === ci) marks.appendChild(h('span', { class: 'mark' + (s.ready ? ' locked' : ''), style: { background: SLOT_COLORS[i] } }, 'J' + (i + 1))); });
+      el.classList.toggle('taken', this.slots.some((s) => s.dev && s.ready && s.char === ci));
+    });
+    const hs = this.humans();
+    this.banner.className = 'sel-banner' + (this.allReady() ? ' show' : '');
+    this.banner.textContent = this.allReady()
+      ? 'Tout le monde est prêt ! Valide pour continuer' + (hs.length < 4 ? ' (' + (4 - hs.length) + ' bot' + (4 - hs.length > 1 ? 's' : '') + ')' : '')
+      : '';
+  }
+
+  update(dt) {
+    this.bd.update((this.t = (this.t || 0) + dt));
+    this.slots.forEach((s, i) => {
+      const want = s.dev ? s.char : -1;
+      if (s.shownChar !== want) {
+        if (s.model) { this.pedestals[i].remove(s.model.root); s.model.mats.forEach((m) => m.dispose()); s.model = null; }
+        if (want >= 0) {
+          s.model = new CharacterModel(ROSTER[want]);
+          s.model.root.position.y = 0.04;
+          s.model.root.scale.setScalar(1.25);
+          s.model.squashV = 6;
+          this.pedestals[i].add(s.model.root);
+        }
+        s.shownChar = want;
+      }
+      if (s.model) {
+        s.vt += dt;
+        s.model.root.rotation.y = s.ready ? 0 : Math.sin(this.t * 0.8 + i) * 0.5;
+        s.model.update(dt, { victory: s.ready ? s.vt : null });
+      }
+      // Socles répartis sur la largeur visible, les cartes suivent leur projection.
+      const cam = this.app.stage.camera;
+      const halfW = Math.tan((cam.fov * Math.PI) / 360) * 15.5 * cam.aspect * (this.app.stage.aspectFit || 1);
+      const px = (-0.75 + 0.5 * i) * halfW * 0.96;
+      this.pedestals[i].position.x = px;
+      PX[i] = px;
+      const p = this.app.stage.project(new THREE.Vector3(px, -0.6, 0), {});
+      this.cards[i].style.left = p.x + 'px';
+    });
+  }
+
+  exit() {
+    this.el.remove();
+    for (const s of this.slots) if (s.model) s.model.mats.forEach((m) => m.dispose());
+  }
+}

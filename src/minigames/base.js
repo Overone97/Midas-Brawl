@@ -1,0 +1,385 @@
+// Socle commun des mini-jeux : physique des combattants (déplacement, saut,
+// poussée, chute), éliminations en statue d'or, fin de manche et classement.
+// Chaque mini-jeu hérite de cette classe et ajoute ses règles.
+import * as THREE from 'three';
+import { input } from '../input/input.js';
+import { sfx, cry } from '../audio/audio.js';
+import { damp, angleDamp, clamp, rand } from '../engine/util.js';
+
+export const BASE_SPEED = 6.6;
+export const JUMP_V = 9.2;
+export const GRAVITY = 28;
+
+export class MiniGame {
+  constructor(ctx) {
+    this.ctx = ctx;
+    this.stage = ctx.stage;
+    this.fx = ctx.fx;
+    this.fighters = ctx.fighters;
+    this.variant = ctx.variant || 0;
+    this.meta = this.constructor.meta;
+    this.duration = this.meta.duration;
+    this.time = 0;
+    this.state = 'intro'; // intro -> play -> end
+    this.endTimer = 0;
+    this.result = null;
+    this.focus = null;
+    this.group = new THREE.Group();
+    this.stage.root.add(this.group);
+    this.decisive = null;
+    this.events = []; // messages courts pour l'interface (« Orso tombe ! »)
+  }
+
+  // --- À surcharger ---
+  build() {}
+  spawn() {}
+  isGround() { return true; }
+  constrain() {}
+  updateGame() {}
+  onAction() {}
+  botThink() {}
+  hudInfo() { return null; }
+  rankScore(f) { return f.score; }
+  speedMul() { return 1; }
+  canJump() { return true; }
+  camera() { return { pos: new THREE.Vector3(0, 21, 15), look: new THREE.Vector3(0, 0, 0.6) }; }
+  updateVisuals() {}
+
+  setup() {
+    this.build();
+    for (const f of this.fighters) this.group.add(f.model.root);
+    this.spawn();
+    const c = this.camera();
+    // Arrivée de la caméra : légère plongée depuis plus haut.
+    this.stage.setView(c.pos.clone().multiplyScalar(1.35).add(new THREE.Vector3(0, 4, 4)), c.look, true);
+    this.stage.setView(c.pos, c.look, false, 1.6);
+    this.fx.clear();
+  }
+
+  start() {
+    this.state = 'play';
+    const c = this.camera();
+    this.stage.setView(c.pos, c.look, false, 3);
+  }
+
+  dispose() {
+    for (const f of this.fighters) this.group.remove(f.model.root);
+  }
+
+  sideOf(f) { return f.team; }
+
+  aliveSides() {
+    const s = new Set();
+    for (const f of this.fighters) if (f.alive) s.add(f.team);
+    return s;
+  }
+
+  // --- Boucle de simulation ---
+  step(dt) {
+    if (this.state === 'play') this.time += dt;
+    for (const f of this.fighters) this.readInput(f, dt);
+    for (const f of this.fighters) this.moveFighter(f, dt);
+    this.collideFighters();
+    this.updateGame(dt);
+    if (this.state === 'play') {
+      const sides = this.aliveSides();
+      if (sides.size <= 1 || this.time >= this.duration) this.finish(this.time >= this.duration ? 'time' : 'ko');
+    } else if (this.state === 'end') {
+      this.endTimer += dt;
+    }
+  }
+
+  readInput(f, dt) {
+    const I = f.in;
+    if (this.state !== 'play' || !f.alive || f.victory != null) {
+      I.mx = 0; I.mz = 0; I.action = I.jump = I.actionPressed = I.jumpPressed = false;
+      return;
+    }
+    if (f.isBot) {
+      const b = f.brain;
+      b.t -= dt;
+      I.actionPressed = false; I.jumpPressed = false;
+      if (b.t <= 0) {
+        b.t = f.bot.react * rand(0.7, 1.3);
+        b.act = false; b.jump = false;
+        this.botThink(f, b, f.bot);
+        I.actionPressed = !!b.act;
+        I.jumpPressed = !!b.jump;
+      }
+      const sp = f.bot.speed;
+      I.mx = damp(I.mx, b.mx * sp, 10, dt);
+      I.mz = damp(I.mz, b.mz * sp, 10, dt);
+      I.action = !!b.hold;
+    } else {
+      const s = input.state(f.dev);
+      I.mx = s.mx; I.mz = s.mz;
+      I.action = s.action; I.jump = s.jump;
+      I.actionPressed = s.actionPressed; I.jumpPressed = s.jumpPressed;
+    }
+  }
+
+  moveFighter(f, dt) {
+    if (!f.alive) {
+      if (f.falling) {
+        f.vy -= GRAVITY * dt;
+        f.y += f.vy * dt;
+        f.x += (f.vx + f.kx) * dt;
+        f.z += (f.vz + f.kz) * dt;
+      }
+      return;
+    }
+    const I = f.in;
+    f.stun = Math.max(0, f.stun - dt);
+    f.invul = Math.max(0, f.invul - dt);
+    f.dashCd = Math.max(0, f.dashCd - dt);
+    f.actCd = Math.max(0, f.actCd - dt);
+    if (f.dashT > 0) f.dashT -= dt;
+
+    const ctl = f.stun > 0 || f.falling ? 0 : 1;
+    const spd = BASE_SPEED * f.def.speed * this.speedMul(f);
+    const dvx = I.mx * spd * ctl;
+    const dvz = I.mz * spd * ctl;
+    const k = f.onGround ? 13 : 5;
+    f.vx = damp(f.vx, dvx, k, dt);
+    f.vz = damp(f.vz, dvz, k, dt);
+    const kd = f.onGround ? 4.2 : 0.8;
+    f.kx *= Math.exp(-kd * dt);
+    f.kz *= Math.exp(-kd * dt);
+    f.x += (f.vx + f.kx) * dt;
+    f.z += (f.vz + f.kz) * dt;
+
+    if (ctl) {
+      const face = f.isBot && f.brain.face != null ? f.brain.face : null;
+      if (face != null) f.facing = angleDamp(f.facing, face, 14, dt);
+      else if (Math.hypot(I.mx, I.mz) > 0.2) f.facing = angleDamp(f.facing, Math.atan2(I.mx, I.mz), 16, dt);
+      if (I.jumpPressed && f.onGround && !f.falling && this.canJump(f)) this.doJump(f);
+      if (I.actionPressed) this.onAction(f);
+    }
+
+    f.vy -= GRAVITY * dt;
+    f.y += f.vy * dt;
+    const ground = !f.falling && (this.state === 'end' || this.isGround(f.x, f.z, f));
+    if (f.y <= 0) {
+      if (ground && f.y > -0.35) {
+        if (!f.onGround && f.vy < -4) { f.model.land(Math.min(1.2, -f.vy / 10)); sfx.land(); this.fx.dust(f.x, f.z, 5); }
+        f.y = 0; f.vy = 0; f.onGround = true;
+      } else {
+        f.onGround = false;
+        if (f.y < -0.35 && !f.falling) this.startFall(f);
+      }
+    } else f.onGround = false;
+    if (!f.falling) this.constrain(f);
+  }
+
+  doJump(f) {
+    f.vy = JUMP_V;
+    f.onGround = false;
+    f.model.squashV += 5;
+    sfx.jump();
+  }
+
+  startFall(f) {
+    f.falling = true;
+    f.stun = 0;
+    sfx.fall();
+    if (f.carry) this.dropCarry?.(f);
+  }
+
+  collideFighters() {
+    const fs = this.fighters;
+    for (let i = 0; i < fs.length; i++) {
+      const a = fs[i];
+      if (!a.alive && !a.statue) continue;
+      if (a.falling) continue;
+      for (let j = i + 1; j < fs.length; j++) {
+        const b = fs[j];
+        if ((!b.alive && !b.statue) || b.falling) continue;
+        if (!a.alive && !b.alive) continue;
+        if (Math.abs(a.y - b.y) > 0.9) continue;
+        const dx = b.x - a.x;
+        const dz = b.z - a.z;
+        const d = Math.hypot(dx, dz);
+        const min = a.radius + b.radius;
+        if (d >= min || d < 1e-5) continue;
+        const nx = dx / d;
+        const nz = dz / d;
+        const over = min - d;
+        const ma = a.alive ? a.mass : 1e6;
+        const mb = b.alive ? b.mass : 1e6;
+        const wa = mb / (ma + mb);
+        const wb = ma / (ma + mb);
+        a.x -= nx * over * wa; a.z -= nz * over * wa;
+        b.x += nx * over * wb; b.z += nz * over * wb;
+        this.onBump(a, b, nx, nz);
+      }
+    }
+  }
+
+  // Poussée générique : un combattant en charge projette l'autre.
+  onBump(a, b, nx, nz) {
+    const ad = a.dashT > 0 && a.alive;
+    const bd = b.dashT > 0 && b.alive;
+    if (!ad && !bd) return;
+    const friendly = a.team === b.team;
+    if (ad && bd) {
+      this.knock(a, -nx, -nz, 7 * b.mass / a.mass, 0.25, b, friendly);
+      this.knock(b, nx, nz, 7 * a.mass / b.mass, 0.25, a, friendly);
+      a.dashT = 0; b.dashT = 0;
+    } else if (ad) {
+      this.knock(b, nx, nz, this.pushPower * a.mass / b.mass, 0.38, a, friendly);
+      a.dashT = 0;
+      a.kx *= 0.2; a.kz *= 0.2;
+    } else {
+      this.knock(a, -nx, -nz, this.pushPower * b.mass / a.mass, 0.38, b, friendly);
+      b.dashT = 0;
+      b.kx *= 0.2; b.kz *= 0.2;
+    }
+  }
+
+  get pushPower() { return 12.5; }
+
+  knock(f, nx, nz, power, stun, by = null, friendly = false) {
+    if (!f.alive) return;
+    if (friendly) power *= 0.35;
+    f.kx = nx * power;
+    f.kz = nz * power;
+    f.vx *= 0.2; f.vz *= 0.2;
+    f.stun = Math.max(f.stun, friendly ? 0.05 : stun);
+    f.lastHitBy = by;
+    f.lastHitT = this.time;
+    f.model.hitFlash();
+    const big = power > 9;
+    sfx.hit(big ? 1 : 0.7);
+    this.fx.sparkBurst(f.x - nx * 0.4, f.y + 0.9, f.z - nz * 0.4, big ? 26 : 14, [1, 0.85, 0.4], 7, 0.45, 0.45);
+    this.fx.ring(f.x - nx * 0.4, f.y + 0.3, f.z - nz * 0.4, 0xfff0b0, 1.6, 0.3);
+    this.stage.addShake(big ? 0.55 : 0.3);
+    if (big) this.fx.freeze(0.05);
+    if (f.dev) input.rumble(f.dev, 0.6, 150);
+    if (by && by.dev) input.rumble(by.dev, 0.3, 80);
+  }
+
+  dash(f, power = 15, dur = 0.2, cd = 0.75) {
+    if (f.dashCd > 0 || f.stun > 0) return false;
+    const fx = Math.sin(f.facing);
+    const fz = Math.cos(f.facing);
+    f.kx = fx * power;
+    f.kz = fz * power;
+    f.dashT = dur;
+    f.dashCd = cd;
+    sfx.dash();
+    this.fx.dust(f.x, f.z, 6);
+    return true;
+  }
+
+  eliminate(f, how = 'ko') {
+    if (!f.alive || this.state !== 'play') return;
+    f.alive = false;
+    f.elimTime = this.time;
+    f.dashT = 0;
+    f.model.setGold(1);
+    if (f.carry) this.dropCarry?.(f);
+    sfx.goldify();
+    this.fx.sparkBurst(f.x, f.y + 0.9, f.z, 40, [1, 0.82, 0.3], 6, 1, 0.5);
+    this.fx.glitter(f.x, f.y + 0.5, f.z, 12, 0.6);
+    this.events.push({ type: 'elim', f, how });
+    if (f.dev) input.rumble(f.dev, 1, 300);
+    const sides = this.aliveSides();
+    if (sides.size <= 1 && this.state === 'play') {
+      // Élimination décisive : ralenti et caméra sur la statue.
+      this.fx.slowmo(1.5, 0.2);
+      this.stage.punch(0.1);
+      this.focus = new THREE.Vector3(f.x, Math.max(-4, f.y), f.z);
+      this.decisive = f;
+    }
+  }
+
+  finish(reason) {
+    if (this.state !== 'play') return;
+    this.state = 'end';
+    this.endReason = reason;
+    this.endTimer = 0;
+    if (reason === 'time') sfx.whistle();
+    this.result = this.computeResult();
+    // Les vainqueurs célèbrent.
+    const top = this.result.sides[0];
+    if (top && top.place === 1) {
+      for (const f of top.fighters) if (f.alive || f.statue === false) {
+        if (f.alive) { f.victory = 0; f.stun = 0; f.dashT = 0; }
+      }
+      const first = top.fighters.find((f) => f.alive) || top.fighters[0];
+      setTimeout(() => cry(first.def.cry), reason === 'ko' ? 900 : 300);
+      const w = top.fighters.filter((f) => f.alive);
+      if (w.length) {
+        const cx = w.reduce((s, f) => s + f.x, 0) / w.length;
+        const cz = w.reduce((s, f) => s + f.z, 0) / w.length;
+        this.winFocus = new THREE.Vector3(cx, 0.8, cz);
+      }
+    }
+  }
+
+  // Classement par camp : score le plus haut, puis survie la plus longue.
+  computeResult() {
+    const key = (f) => (f.alive ? 1e7 : 0) + this.rankScore(f) * 1e3 + Math.min(f.elimTime, 1e3);
+    const sides = new Map();
+    for (const f of this.fighters) {
+      if (!sides.has(f.team)) sides.set(f.team, { team: f.team, fighters: [], key: -Infinity });
+      const s = sides.get(f.team);
+      s.fighters.push(f);
+      s.key = Math.max(s.key, key(f));
+    }
+    const list = [...sides.values()].sort((a, b) => b.key - a.key);
+    let place = 1;
+    list.forEach((s, i) => {
+      if (i > 0 && Math.abs(s.key - list[i - 1].key) > 1e-6) place = i + 1;
+      s.place = place;
+    });
+    return { sides: list, reason: this.endReason };
+  }
+
+  // Mise à jour graphique (appelée à chaque image, avec dt réel ralenti).
+  render(dt) {
+    for (const f of this.fighters) {
+      const m = f.model;
+      m.root.position.set(f.x, f.y, f.z);
+      m.root.rotation.y = f.facing;
+      if (f.victory != null) f.victory += dt;
+      const sp = Math.hypot(f.vx + f.kx * 0.3, f.vz + f.kz * 0.3) / BASE_SPEED;
+      m.update(dt, {
+        speed: f.alive ? clamp(sp, 0, 1.2) : 0,
+        air: !f.onGround,
+        stun: f.alive && f.stun > 0.12,
+        dash: f.dashT > 0,
+        carry: !!f.carry,
+        victory: f.victory,
+        statue: !f.alive,
+      });
+      // Clignotement d'invulnérabilité
+      m.root.visible = !(f.alive && f.invul > 0 && Math.floor(f.invul * 18) % 2 === 0);
+      if (f.alive && this.state === 'play' && Math.random() < 0.04) this.fx.glitter(f.x, 0.2, f.z, 1, 0.4);
+    }
+    this.vt = (this.vt || 0) + dt;
+    this.updateVisuals(dt);
+    const c = this.camera();
+    if (this.state === 'end' && this.endTimer > (this.endReason === 'ko' ? 1.0 : 0.2) && this.winFocus) {
+      const look = this.winFocus;
+      this.stage.setView(new THREE.Vector3(look.x * 0.6, 8.5, look.z + 9.5), look, false, 2.2);
+    } else if (this.focus && this.state === 'end') {
+      const p = this.focus;
+      this.stage.setView(new THREE.Vector3(p.x * 0.7, p.y + 10, p.z + 10), p, false, 3);
+    } else if (this.state === 'play') {
+      this.stage.setView(c.pos, c.look, false, 3);
+    }
+  }
+
+  // Petit utilitaire pour les bots : se diriger vers un point.
+  steer(b, fx, fz, tx, tz, slowR = 0.4) {
+    const dx = tx - fx;
+    const dz = tz - fz;
+    const d = Math.hypot(dx, dz);
+    if (d < slowR) { b.mx = 0; b.mz = 0; return d; }
+    const k = Math.min(1, d / 1.2);
+    b.mx = (dx / d) * k;
+    b.mz = (dz / d) * k;
+    return d;
+  }
+}

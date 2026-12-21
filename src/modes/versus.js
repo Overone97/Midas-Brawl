@@ -1,0 +1,351 @@
+// Mode Combat libre : enchaîne les manches, compte les points par camp,
+// affiche les résultats et termine sur un podium animé.
+import * as THREE from 'three';
+import { h } from '../ui/dom.js';
+import { MenuList } from '../ui/menu.js';
+import { Hud, introCard, countdown } from '../ui/hud.js';
+import { Fighter } from '../characters/fighter.js';
+import { byId, TEAM_INFO } from '../characters/roster.js';
+import { GAMES } from '../minigames/index.js';
+import { buildBackdrop } from '../engine/backdrop.js';
+import { decorCrown } from '../minigames/decor.js';
+import { music, sfx, cry } from '../audio/audio.js';
+import { store, pick } from '../engine/util.js';
+
+const STEP = 1 / 60;
+const PLACE_POINTS = [4, 2, 1, 0];
+const ORD = ['1er', '2e', '3e', '4e'];
+
+export class MatchScreen {
+  constructor(opts) {
+    this.opts = opts;
+    this.teamMode = opts.teamMode;
+  }
+
+  enter(app) {
+    this.app = app;
+    app.lobby = null;
+    this.fighters = app.session.players.map((p) => new Fighter({
+      slot: p.slot, def: byId(p.charId), dev: p.dev, botLevel: this.opts.botLevel, team: this.teamMode.teams[p.slot],
+    }));
+    this.points = new Map();
+    this.wins = new Map();
+    for (const f of this.fighters) { this.points.set(f.team, 0); this.wins.set(f.team, 0); }
+    this.roundNo = 0;
+    this.lastGame = null;
+    this.paused = false;
+    this.nextRound();
+  }
+
+  sideName(team) {
+    if (this.teamMode.id === 'ffa') return this.fighters.find((f) => f.team === team).def.name;
+    return TEAM_INFO[team].name;
+  }
+
+  sideColor(team) {
+    if (this.teamMode.id === 'ffa') return this.fighters.find((f) => f.team === team).color;
+    return TEAM_INFO[team].color;
+  }
+
+  cleanupRound() {
+    if (this.hud) { this.hud.dispose(); this.hud = null; }
+    if (this.card) { this.card.el.remove(); this.card = null; }
+    if (this.resultsEl) { this.resultsEl.remove(); this.resultsEl = null; }
+    if (this.game) { this.game.dispose(); this.game = null; }
+    this.app.stage.clearWorld();
+    this.app.fx.clear();
+  }
+
+  nextRound() {
+    this.cleanupRound();
+    this.roundNo++;
+    const pool = this.opts.games || GAMES;
+    let G = pick(pool);
+    if (pool.length > 1) while (G === this.lastGame) G = pick(pool);
+    this.lastGame = G;
+    const game = (this.game = new G({ stage: this.app.stage, fx: this.app.fx, fighters: this.fighters, variant: this.opts.variant }));
+    game.setup();
+    music.play(G.meta.world);
+    this.hud = new Hud(this.app, game, this);
+    this.card = introCard(this.app, game, this, this.fighters.filter((f) => !f.isBot));
+    this.phase = 'intro';
+    this.phaseT = 0;
+    this.acc = 0;
+  }
+
+  update(dt) {
+    if (this.paused) return;
+    const game = this.game;
+    this.phaseT += dt;
+    switch (this.phase) {
+      case 'intro':
+        game.render(dt);
+        this.hud.update();
+        this.card.bar.style.width = Math.min(100, (this.phaseT / 3) * 100) + '%';
+        if (this.phaseT >= 3) {
+          this.card.el.classList.add('leave');
+          const el = this.card.el;
+          setTimeout(() => el.remove(), 350);
+          this.card = null;
+          this.phase = 'count';
+          this.count = 3;
+          this.phaseT = 0;
+          countdown(this.app, 3);
+          sfx.count();
+        }
+        break;
+      case 'count':
+        game.render(dt);
+        this.hud.update();
+        if (this.phaseT >= 0.62) {
+          this.phaseT = 0;
+          this.count--;
+          countdown(this.app, this.count);
+          if (this.count === 0) { sfx.go(); game.start(); this.phase = 'play'; } else sfx.count();
+        }
+        break;
+      case 'play':
+      case 'end': {
+        const k = this.app.fx.timeFactor(dt);
+        this.acc += dt * k;
+        let n = 0;
+        while (this.acc >= STEP && n < 5) { game.step(STEP); this.acc -= STEP; n++; }
+        if (n === 5) this.acc = 0;
+        game.render(dt * k);
+        this.hud.update();
+        if (this.phase === 'play' && game.state === 'end') {
+          this.phase = 'end';
+          this.phaseT = 0;
+          this.scoreRound(game.result);
+        }
+        if (this.phase === 'end' && this.phaseT > (game.endReason === 'ko' ? 3.6 : 3.0)) this.showResults();
+        break;
+      }
+      case 'results':
+        game.render(dt);
+        if (this.phaseT > 12) this.continue();
+        break;
+      case 'podium':
+        this.updatePodium(dt);
+        break;
+      default:
+    }
+  }
+
+  scoreRound(result) {
+    const sides = result.sides;
+    const n = sides.length;
+    this.lastGains = new Map();
+    for (const s of sides) {
+      const pts = n === 2 ? (s.place === 1 ? 3 : 0) : PLACE_POINTS[s.place - 1] || 0;
+      this.points.set(s.team, this.points.get(s.team) + pts);
+      this.lastGains.set(s.team, pts);
+      if (s.place === 1) this.wins.set(s.team, this.wins.get(s.team) + 1);
+    }
+    const top = sides.filter((s) => s.place === 1);
+    this.roundWinners = top;
+    const name = top.length > 1 ? 'Égalité !' : (this.teamMode.id === 'ffa' ? 'Victoire de ' : 'Victoire de l\'') + this.sideName(top[0].team) + ' !';
+    const banner = h('div', { class: 'round-banner', style: { '--tc': top.length > 1 ? '#ffd23f' : this.sideColor(top[0].team) } }, h('span', {}, game_over_word(this.game.endReason)), h('b', {}, name));
+    this.app.ui.appendChild(banner);
+    this.bannerEl = banner;
+    sfx.fanfare();
+    // Déblocage de la variante corsée
+    if (!this.opts.variant) {
+      const humanWon = top.some((s) => s.fighters.some((f) => !f.isBot));
+      if (humanWon) {
+        const u = store.get('unlocks', {});
+        const key = this.game.meta.id + ':hard';
+        if (!u[key]) {
+          u[key] = true;
+          store.set('unlocks', u);
+          setTimeout(() => this.hud && this.hud.toast('Variante corsée débloquée : ' + this.game.meta.name + ' !', '#ff8a3d'), 1200);
+        }
+      }
+    }
+  }
+
+  showResults() {
+    if (this.bannerEl) { this.bannerEl.remove(); this.bannerEl = null; }
+    this.phase = 'results';
+    this.phaseT = 0;
+    const order = [...this.points.keys()].sort((a, b) => this.points.get(b) - this.points.get(a));
+    const max = Math.max(1, ...this.points.values());
+    const last = this.roundNo >= this.opts.rounds;
+    const rows = order.map((team) => {
+      const fs = this.fighters.filter((f) => f.team === team);
+      const res = this.game.result.sides.find((s) => s.team === team);
+      const gain = this.lastGains.get(team);
+      return h('div', { class: 'rr-row' + (res.place === 1 ? ' win' : ''), style: { '--tc': this.sideColor(team) } },
+        h('span', { class: 'rr-place' }, ORD[res.place - 1]),
+        h('span', { class: 'rr-faces' }, fs.map((f) => h('img', { src: this.app.portraits[f.def.id] || '' }))),
+        h('span', { class: 'rr-name' }, this.sideName(team), h('small', {}, fs.map((f) => f.label).join(' + '))),
+        h('span', { class: 'rr-bar' }, h('i', { style: { width: (this.points.get(team) / max) * 100 + '%' } })),
+        h('span', { class: 'rr-gain' }, gain ? '+' + gain : ''),
+        h('span', { class: 'rr-total' }, this.points.get(team)));
+    });
+    this.resultsEl = h('div', { class: 'results' },
+      h('h2', {}, 'Manche ' + this.roundNo + ' / ' + this.opts.rounds),
+      h('div', { class: 'rr-list' }, rows),
+      h('div', { class: 'rr-next' }, last ? 'Valider pour voir le podium' : 'Valider pour la manche suivante'));
+    this.app.ui.appendChild(this.resultsEl);
+    rows.forEach((r, i) => setTimeout(() => { r.classList.add('in'); sfx.point(); }, 150 + i * 140));
+  }
+
+  continue() {
+    if (this.phase !== 'results') return;
+    sfx.confirm();
+    if (this.roundNo >= this.opts.rounds) this.startPodium();
+    else this.nextRound();
+  }
+
+  // ---------- Podium ----------
+  startPodium() {
+    this.cleanupRound();
+    this.phase = 'podium';
+    this.phaseT = 0;
+    const { stage } = this.app;
+    buildBackdrop(stage, 'menu', { islands: [[-12, -3, -10], [13, -4, -8]] });
+    const g = new THREE.Group();
+    stage.root.add(g);
+    this.podiumGroup = g;
+    const gold = new THREE.MeshStandardMaterial({ color: 0xffc83d, metalness: 1, roughness: 0.2 });
+    const silver = new THREE.MeshStandardMaterial({ color: 0xdde6f0, metalness: 1, roughness: 0.25 });
+    const bronze = new THREE.MeshStandardMaterial({ color: 0xd08a4a, metalness: 1, roughness: 0.3 });
+    const stone = new THREE.MeshStandardMaterial({ color: 0xf6e8d6, roughness: 0.5 });
+    const ground = new THREE.Mesh(new THREE.CylinderGeometry(8, 7.5, 0.8, 48), stone);
+    ground.position.y = -0.4;
+    ground.receiveShadow = true;
+    g.add(ground);
+    const blocks = [[0, 1.7, gold], [-2.4, 1.15, silver], [2.4, 0.7, bronze]];
+    blocks.forEach(([x, hgt, mat], i) => {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(2.3, hgt, 2.0), mat);
+      b.position.set(x, hgt / 2, 0);
+      b.castShadow = b.receiveShadow = true;
+      g.add(b);
+      const num = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.05), new THREE.MeshStandardMaterial({ color: 0x3a1a4a }));
+      num.position.set(x, hgt * 0.5, 1.03);
+      void num; void i;
+    });
+    g.position.x = -2.3;
+    const crown = decorCrown(0.42);
+    crown.position.set(0, 5.5, 0);
+    g.add(crown);
+    this.crown = crown;
+    // Classement final par camp
+    const teams = [...this.points.keys()].sort((a, b) => this.points.get(b) - this.points.get(a) || this.wins.get(b) - this.wins.get(a));
+    let place = 0;
+    const placeOf = new Map();
+    teams.forEach((t, i) => {
+      if (i === 0 || this.points.get(t) !== this.points.get(teams[i - 1]) || this.wins.get(t) !== this.wins.get(teams[i - 1])) place = i;
+      placeOf.set(t, place);
+    });
+    // Rang compact (1, 2, 3...) pour les marches
+    const distinct = [...new Set(teams.map((t) => placeOf.get(t)))];
+    const step = (t) => distinct.indexOf(placeOf.get(t));
+    this.podiumFighters = [];
+    const byStep = new Map();
+    for (const f of this.fighters) {
+      const s = step(f.team);
+      if (!byStep.has(s)) byStep.set(s, []);
+      byStep.get(s).push(f);
+    }
+    for (const [s, fs] of byStep) {
+      fs.forEach((f, i) => {
+        const off = (i - (fs.length - 1) / 2) * 0.9;
+        let x, y, z;
+        if (s < 3) { x = blocks[s][0] + off; y = blocks[s][1]; z = 0; } else { x = off - 4.4; y = 0; z = 0.9; }
+        f.reset(x, z, 0);
+        f.y = y;
+        f.model.root.position.set(x, y, z);
+        f.model.root.rotation.y = 0;
+        f.model.root.scale.setScalar(s === 0 ? 1.25 : 1);
+        if (s >= 3) f.model.setGold(1, true);
+        f.podiumStep = s;
+        f.victory = s === 0 ? 0 : null;
+        g.add(f.model.root);
+        this.podiumFighters.push(f);
+      });
+    }
+    stage.setView(new THREE.Vector3(0, 8, 16), new THREE.Vector3(0, 2, 0), true);
+    stage.setView(new THREE.Vector3(0.2, 3.6, 10.5), new THREE.Vector3(0.2, 2.1, 0), false, 1.2);
+    music.play('podium');
+    sfx.fanfare();
+    const winners = byStep.get(0) || [];
+    setTimeout(() => winners.forEach((f, i) => setTimeout(() => cry(f.def.cry), i * 500)), 900);
+    const topTeam = winners[0] ? winners[0].team : teams[0];
+    const tie = winners.length > 1 && this.teamMode.id === 'ffa';
+    const title = tie ? 'Égalité au sommet !' : this.teamMode.id === 'ffa' ? winners[0].def.name + ' remporte la couronne !' : TEAM_INFO[topTeam].name + ' remporte la couronne !';
+    this.podiumMenu = new MenuList([
+      { label: 'Rejouer', onSelect: () => this.app.go(new MatchScreen(this.opts)) },
+      { label: 'Changer de réglages', onSelect: () => this.app.go(this.app.screens.versusSetup()) },
+      { label: 'Changer de personnages', onSelect: () => this.app.go(this.app.screens.select({})) },
+      { label: 'Menu principal', onSelect: () => this.app.go(this.app.screens.mainMenu()) },
+    ]);
+    const list = h('div', { class: 'pod-list' }, teams.map((t) => h('div', { class: 'pod-row', style: { '--tc': this.sideColor(t) } },
+      h('span', { class: 'rr-place' }, ORD[placeOf.get(t)]),
+      h('span', {}, this.sideName(t)),
+      h('b', {}, this.points.get(t) + ' pts'))));
+    this.podiumEl = h('div', { class: 'podium-ui' },
+      h('div', { class: 'pod-title' }, h('small', {}, 'Fin du combat'), h('span', {}, title)),
+      h('div', { class: 'pod-side' }, list, this.podiumMenu.el));
+    this.app.ui.appendChild(this.podiumEl);
+    this.podiumEl.style.pointerEvents = 'none';
+    setTimeout(() => { if (this.podiumEl) { this.podiumEl.classList.add('ready'); this.podiumEl.style.pointerEvents = ''; } }, 1800);
+  }
+
+  updatePodium(dt) {
+    const fx = this.app.fx;
+    this.crown.rotation.y += dt;
+    this.crown.position.y = 5.5 + Math.sin(this.phaseT * 2) * 0.15;
+    for (const f of this.podiumFighters) {
+      if (f.podiumStep === 0) f.victory += dt;
+      else if (f.podiumStep < 3 && this.phaseT > 2.5) f.victory = f.victory == null ? 0 : f.victory + dt * 0.6;
+      f.model.update(dt, { victory: f.victory, statue: f.podiumStep >= 3 });
+    }
+    if (Math.random() < 0.25) fx.coinBurst((Math.random() - 0.5) * 9 - 2.3, 9, (Math.random() - 0.5) * 3, 1, 0.5, 0);
+    if (Math.random() < 0.3) fx.glitter((Math.random() - 0.5) * 2 - 2.3, 1.8, 0, 2, 0.8);
+  }
+
+  // ---------- Pause ----------
+  openPause() {
+    if (this.paused || !['play', 'intro', 'count', 'end'].includes(this.phase)) return;
+    this.paused = true;
+    sfx.back();
+    this.pauseMenu = new MenuList([
+      { label: 'Reprendre', onSelect: () => this.closePause() },
+      { label: 'Recommencer la manche', onSelect: () => { this.closePause(); this.roundNo--; this.nextRound(); } },
+      { label: 'Quitter le combat', onSelect: () => { this.closePause(); this.app.go(this.app.screens.mainMenu()); } },
+    ], { onBack: () => this.closePause() });
+    this.pauseEl = h('div', { class: 'pause' }, h('div', { class: 'panel' }, h('h2', {}, 'Pause'), this.pauseMenu.el));
+    this.app.ui.appendChild(this.pauseEl);
+  }
+
+  closePause() {
+    this.paused = false;
+    if (this.pauseEl) this.pauseEl.remove();
+    this.pauseEl = null;
+  }
+
+  onEvent(ev) {
+    if (this.paused) {
+      if (ev.type === 'pause') this.closePause();
+      else this.pauseMenu.handle(ev);
+      return;
+    }
+    if (ev.type === 'pause') { this.openPause(); return; }
+    if (this.phase === 'results' && ev.type === 'confirm' && this.phaseT > 0.8) this.continue();
+    if (this.phase === 'podium' && this.phaseT > 1.8 && this.podiumMenu) this.podiumMenu.handle(ev);
+  }
+
+  exit() {
+    this.closePause();
+    if (this.bannerEl) this.bannerEl.remove();
+    if (this.podiumEl) this.podiumEl.remove();
+    this.cleanupRound();
+    for (const f of this.fighters) f.model.mats.forEach((m) => m.dispose());
+  }
+}
+
+function game_over_word(reason) {
+  return reason === 'time' ? 'Temps écoulé' : 'K.-O. doré';
+}

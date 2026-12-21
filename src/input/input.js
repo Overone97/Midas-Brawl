@@ -1,0 +1,191 @@
+// Entrées : deux joueurs au clavier et jusqu'à quatre manettes (Gamepad API).
+// Chaque « appareil » donne un déplacement, une action (A) et un saut (B),
+// plus des évènements de menu (haut, bas, gauche, droite, valider, retour, pause).
+
+const KB = {
+  kb1: {
+    up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'],
+    action: ['Space', 'KeyF'], jump: ['ShiftLeft', 'KeyG'], back: ['Escape', 'Backspace'],
+  },
+  kb2: {
+    up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'],
+    action: ['Enter', 'NumpadEnter', 'Numpad0'], jump: ['ShiftRight', 'Numpad1'], back: [],
+  },
+};
+const ALL_GAME_KEYS = new Set(Object.values(KB).flatMap((d) => Object.values(d).flat()));
+
+const DEAD = 0.28;
+const REPEAT_DELAY = 0.34;
+const REPEAT_RATE = 0.105;
+
+function blankState() {
+  return {
+    mx: 0, mz: 0, action: false, jump: false,
+    actionPressed: false, jumpPressed: false, pausePressed: false, backPressed: false,
+    dirs: { up: false, down: false, left: false, right: false },
+    rep: { up: 0, down: 0, left: 0, right: 0 },
+    lastAction: false, lastJump: false, lastPause: false, lastBack: false,
+  };
+}
+
+class Input {
+  constructor() {
+    this.down = new Set();
+    this.pressedThisFrame = new Set();
+    this.states = { kb1: blankState(), kb2: blankState() };
+    this.pads = new Map(); // index -> id string 'padN'
+    this.events = [];
+    this.layout = 'qwerty';
+    this.lastDevice = 'kb1';
+    this.anyKey = false;
+    this.listeners = new Set();
+    this._detectLayout();
+
+    window.addEventListener('keydown', (e) => {
+      if (ALL_GAME_KEYS.has(e.code) || e.code === 'Tab') e.preventDefault();
+      if (e.code === 'KeyW' && e.key && e.key.length === 1) this.layout = e.key.toLowerCase() === 'z' ? 'azerty' : 'qwerty';
+      if (e.code === 'KeyA' && e.key && e.key.length === 1 && e.key.toLowerCase() === 'q') this.layout = 'azerty';
+      if (!e.repeat) this.pressedThisFrame.add(e.code);
+      this.down.add(e.code);
+      this.anyKey = true;
+      this.listeners.forEach((f) => f());
+    });
+    window.addEventListener('keyup', (e) => this.down.delete(e.code));
+    window.addEventListener('blur', () => this.down.clear());
+    window.addEventListener('pointerdown', () => {
+      this.anyKey = true;
+      this.listeners.forEach((f) => f());
+    });
+  }
+
+  async _detectLayout() {
+    try {
+      if (navigator.keyboard && navigator.keyboard.getLayoutMap) {
+        const map = await navigator.keyboard.getLayoutMap();
+        if (map.get('KeyW') === 'z') this.layout = 'azerty';
+        return;
+      }
+    } catch { /* ignore */ }
+    if ((navigator.language || '').toLowerCase().startsWith('fr')) this.layout = 'azerty';
+  }
+
+  onActivity(fn) { this.listeners.add(fn); }
+
+  // Appareils présents : claviers toujours, manettes branchées.
+  devices() {
+    return ['kb1', 'kb2', ...[...this.pads.values()]];
+  }
+
+  isPad(dev) { return dev.startsWith('pad'); }
+
+  poll(dt) {
+    this.events.length = 0;
+    // Claviers
+    for (const dev of ['kb1', 'kb2']) {
+      const m = KB[dev];
+      const s = this.states[dev];
+      const k = (list) => list.some((c) => this.down.has(c));
+      const p = (list) => list.some((c) => this.pressedThisFrame.has(c));
+      s.dirs.up = k(m.up); s.dirs.down = k(m.down); s.dirs.left = k(m.left); s.dirs.right = k(m.right);
+      let x = (s.dirs.right ? 1 : 0) - (s.dirs.left ? 1 : 0);
+      let z = (s.dirs.down ? 1 : 0) - (s.dirs.up ? 1 : 0);
+      if (x && z) { x *= Math.SQRT1_2; z *= Math.SQRT1_2; }
+      s.mx = x; s.mz = z;
+      s.action = k(m.action); s.jump = k(m.jump);
+      s.actionPressed = p(m.action);
+      s.jumpPressed = p(m.jump);
+      s.backPressed = p(m.back);
+      s.pausePressed = this.pressedThisFrame.has('Escape') || this.pressedThisFrame.has('KeyP');
+      if (s.actionPressed || s.jumpPressed || x || z) this.lastDevice = dev;
+      this._menu(dev, s, dt, s.actionPressed, s.jumpPressed || s.backPressed, s.pausePressed);
+    }
+    // Manettes
+    const gps = navigator.getGamepads ? navigator.getGamepads() : [];
+    const seen = new Set();
+    for (const gp of gps) {
+      if (!gp || !gp.connected) continue;
+      seen.add(gp.index);
+      const dev = 'pad' + gp.index;
+      if (!this.pads.has(gp.index)) {
+        this.pads.set(gp.index, dev);
+        this.states[dev] = blankState();
+      }
+      const s = this.states[dev];
+      const b = (i) => !!(gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.5));
+      let ax = gp.axes[0] || 0;
+      let az = gp.axes[1] || 0;
+      const mag = Math.hypot(ax, az);
+      if (mag < DEAD) { ax = 0; az = 0; } else {
+        const k = Math.min(1, (mag - DEAD) / (1 - DEAD)) / mag;
+        ax *= k; az *= k;
+      }
+      if (b(14)) ax = -1; if (b(15)) ax = 1; if (b(12)) az = -1; if (b(13)) az = 1;
+      const l = Math.hypot(ax, az);
+      if (l > 1) { ax /= l; az /= l; }
+      s.mx = ax; s.mz = az;
+      s.dirs.left = ax < -0.5; s.dirs.right = ax > 0.5; s.dirs.up = az < -0.5; s.dirs.down = az > 0.5;
+      const action = b(0) || b(2);
+      const jump = b(1) || b(3);
+      const pause = b(9);
+      const back = b(8);
+      s.actionPressed = action && !s.lastAction;
+      s.jumpPressed = jump && !s.lastJump;
+      s.pausePressed = pause && !s.lastPause;
+      s.backPressed = back && !s.lastBack;
+      s.lastAction = action; s.lastJump = jump; s.lastPause = pause; s.lastBack = back;
+      s.action = action; s.jump = jump;
+      if (s.actionPressed || s.jumpPressed || s.pausePressed || l > 0.5) {
+        this.lastDevice = dev;
+        if (!this.anyKey) { this.anyKey = true; this.listeners.forEach((f) => f()); }
+      }
+      this._menu(dev, s, dt, s.actionPressed, s.jumpPressed || s.backPressed, s.pausePressed);
+    }
+    for (const [idx, dev] of this.pads) {
+      if (!seen.has(idx)) { this.pads.delete(idx); delete this.states[dev]; }
+    }
+    this.pressedThisFrame.clear();
+  }
+
+  _menu(dev, s, dt, confirm, back, pause) {
+    for (const d of ['up', 'down', 'left', 'right']) {
+      if (s.dirs[d]) {
+        if (s.rep[d] === 0) this.events.push({ type: d, dev });
+        s.rep[d] += dt;
+        if (s.rep[d] > REPEAT_DELAY) {
+          s.rep[d] -= REPEAT_RATE;
+          this.events.push({ type: d, dev });
+        }
+      } else s.rep[d] = 0;
+    }
+    if (confirm) this.events.push({ type: 'confirm', dev });
+    if (back) this.events.push({ type: 'back', dev });
+    if (pause) this.events.push({ type: 'pause', dev });
+  }
+
+  state(dev) { return this.states[dev] || blankState(); }
+
+  // Étiquettes lisibles des touches pour l'écran de tutoriel et la sélection.
+  label(dev, what) {
+    if (this.isPad(dev)) return { move: 'Stick', action: 'A', jump: 'B', back: 'B', pause: 'Start' }[what];
+    const az = this.layout === 'azerty';
+    if (dev === 'kb1') return { move: az ? 'ZQSD' : 'WASD', action: 'Espace', jump: 'Maj gauche', back: 'Échap', pause: 'Échap' }[what];
+    return { move: 'Flèches', action: 'Entrée', jump: 'Maj droite', back: 'Maj droite', pause: 'Échap' }[what];
+  }
+
+  deviceName(dev) {
+    if (dev === 'kb1') return 'Clavier gauche';
+    if (dev === 'kb2') return 'Clavier droit';
+    return 'Manette ' + (Number(dev.slice(3)) + 1);
+  }
+
+  rumble(dev, strength = 0.5, ms = 120) {
+    if (!this.isPad(dev)) return;
+    const gp = (navigator.getGamepads ? navigator.getGamepads() : [])[Number(dev.slice(3))];
+    const act = gp && gp.vibrationActuator;
+    if (act && act.playEffect) {
+      act.playEffect('dual-rumble', { duration: ms, strongMagnitude: strength, weakMagnitude: strength * 0.6 }).catch(() => {});
+    }
+  }
+}
+
+export const input = new Input();
