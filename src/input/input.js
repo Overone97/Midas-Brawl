@@ -71,6 +71,18 @@ class Input {
 
   onActivity(fn) { this.listeners.add(fn); }
 
+  // La Gamepad API peut être interdite (cadre sécurisé, politique de
+  // permissions) : on l'ignore alors sans bloquer le clavier.
+  readPads() {
+    if (this.padsBlocked || !navigator.getGamepads) return [];
+    try {
+      return navigator.getGamepads() || [];
+    } catch {
+      this.padsBlocked = true;
+      return [];
+    }
+  }
+
   // Appareils présents : claviers toujours, manettes branchées.
   devices() {
     return ['kb1', 'kb2', ...[...this.pads.values()]];
@@ -100,7 +112,7 @@ class Input {
       this._menu(dev, s, dt, s.actionPressed, s.jumpPressed || s.backPressed, s.pausePressed);
     }
     // Manettes
-    const gps = navigator.getGamepads ? navigator.getGamepads() : [];
+    const gps = this.readPads();
     const seen = new Set();
     for (const gp of gps) {
       if (!gp || !gp.connected) continue;
@@ -180,7 +192,7 @@ class Input {
 
   rumble(dev, strength = 0.5, ms = 120) {
     if (!this.isPad(dev)) return;
-    const gp = (navigator.getGamepads ? navigator.getGamepads() : [])[Number(dev.slice(3))];
+    const gp = this.readPads()[Number(dev.slice(3))];
     const act = gp && gp.vibrationActuator;
     if (act && act.playEffect) {
       act.playEffect('dual-rumble', { duration: ms, strongMagnitude: strength, weakMagnitude: strength * 0.6 }).catch(() => {});
