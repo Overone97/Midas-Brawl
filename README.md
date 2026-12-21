@@ -19,7 +19,13 @@ Pause : Échap ou Start. Sur l'écran de sélection, chaque joueur rejoint en ap
 ## Contenu (étape 1)
 
 - 8 personnages : Orso, Nixie, Baron Clinquant, Pépita, Tutti Bandelette, Capitaine Krokus, Séléna, Rouage.
-- 3 mini-jeux, un par famille : **Dalles d'Or** (pousse-pousse), **Caisses en Folie** (lancer), **Gardiens du Coffre** (but). Variante corsée débloquée en gagnant une fois le mini-jeu.
+- 20 mini-jeux en 6 familles (variante corsée débloquée en gagnant une fois le mini-jeu) :
+  - Pousse-pousse : Dalles d'Or, Ring Tournant, Banquise d'Or, Trône du Roi
+  - Lancer : Caisses en Folie, Labyrinthe à Bombes, Balles Rebondissantes
+  - But : Gardiens du Coffre (anneau qui attrape les balles)
+  - Course et collecte : Peinture Dorée, Pluie de Pièces, Course du Trésor, Mât de Cocagne, Tape-Taupes
+  - Réflexes : Mémoire du Roi, Réflexe Doré, Traîneau au Bord, Compte les Trésors
+  - Survie : Pomme Maudite, Pluie de Statues, Balai du Roi
 - Mode **Combat libre** : mini-jeu, nombre de manches, équipes (chacun pour soi, 2 contre 2, 1 contre 3), niveau des bots. Points par manche et podium animé.
 
 ## Développement
@@ -30,7 +36,7 @@ npm run build        # construit dist/index.html (un seul fichier autonome)
 npm run publish      # build + copie dans docs/ (GitHub Pages)
 ```
 
-Tests (Chromium via Playwright) : `node tools/flow.mjs` (combat de bots complet jusqu'au podium), `node tools/menus.mjs` (parcours des menus au clavier), `node tools/pad.mjs` (manette simulée), `node tools/shots.mjs` (captures des mini-jeux).
+Tests (Chromium via Playwright) : `node tools/flow.mjs` (combat de bots complet jusqu'au podium), `node tools/menus.mjs` (parcours des menus au clavier), `node tools/pad.mjs` (manette simulée), `node tools/shots.mjs` (captures des mini-jeux), `node tools/allgames.mjs` (une manche de bots par jeu), `node tools/human.mjs` (appuis clavier réels ; `?demo=<jeu>&human=1` met le joueur 1 au clavier).
 
 ### Organisation du code
 

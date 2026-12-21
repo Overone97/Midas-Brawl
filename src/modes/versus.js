@@ -5,6 +5,7 @@ import { h } from '../ui/dom.js';
 import { MenuList } from '../ui/menu.js';
 import { Hud, introCard, countdown } from '../ui/hud.js';
 import { Fighter } from '../characters/fighter.js';
+import { input } from '../input/input.js';
 import { byId, TEAM_INFO } from '../characters/roster.js';
 import { GAMES } from '../minigames/index.js';
 import { buildBackdrop } from '../engine/backdrop.js';
@@ -109,6 +110,8 @@ export class MatchScreen {
         const k = this.app.fx.timeFactor(dt);
         this.acc += dt * k;
         let n = 0;
+        // Les appuis sont mémorisés jusqu'au prochain pas de simulation.
+        for (const f of game.fighters) if (!f.isBot) { const s = input.state(f.dev); f.latchA = f.latchA || s.actionPressed; f.latchJ = f.latchJ || s.jumpPressed; }
         while (this.acc >= STEP && n < 5) { game.step(STEP); this.acc -= STEP; n++; }
         if (n === 5) this.acc = 0;
         game.render(dt * k);

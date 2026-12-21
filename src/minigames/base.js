@@ -111,6 +111,7 @@ export class MiniGame {
     const I = f.in;
     if (this.state !== 'play' || !f.alive || f.victory != null) {
       I.mx = 0; I.mz = 0; I.action = I.jump = I.actionPressed = I.jumpPressed = false;
+      f.latchA = f.latchJ = false;
       return;
     }
     if (f.isBot) {
@@ -132,7 +133,10 @@ export class MiniGame {
       const s = input.state(f.dev);
       I.mx = s.mx; I.mz = s.mz;
       I.action = s.action; I.jump = s.jump;
-      I.actionPressed = s.actionPressed; I.jumpPressed = s.jumpPressed;
+      // Appui mémorisé par l'écran de match : compté une seule fois, même si
+      // l'image enchaîne plusieurs pas ou n'en contient aucun.
+      I.actionPressed = !!f.latchA; I.jumpPressed = !!f.latchJ;
+      f.latchA = false; f.latchJ = false;
     }
   }
 

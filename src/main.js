@@ -56,7 +56,7 @@ const params = new URLSearchParams(location.search);
 const demo = params.get('demo');
 if (demo) {
   const G = gameById(demo);
-  app.session.players = [0, 1, 2, 3].map((i) => ({ slot: i, dev: null, charId: ROSTER[(i * 2 + (Number(params.get('seed')) || 0)) % 8].id }));
+  app.session.players = [0, 1, 2, 3].map((i) => ({ slot: i, dev: i === 0 && params.get('human') ? 'kb1' : null, charId: ROSTER[(i * 2 + (Number(params.get('seed')) || 0)) % 8].id }));
   app.go(new MatchScreen({
     games: G ? [G] : GAMES,
     variant: Number(params.get('variant') || 0),
