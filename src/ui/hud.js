@@ -24,13 +24,14 @@ export class Hud {
       const teamTag = match.teamMode.id !== 'ffa' ? h('em', { style: { background: TEAM_INFO[f.team].color } }, TEAM_INFO[f.team].name.replace('Équipe ', '')) : null;
       const card = h('div', { class: 'pcard ' + CORNERS[i], style: { '--pc': f.color } },
         h('img', { src: app.portraits[f.def.id] || '' }),
-        h('div', { class: 'pc-body' }, h('div', { class: 'pc-line' }, h('b', {}, f.label), h('span', {}, f.def.name), teamTag), status),
+        h('div', { class: 'pc-body' }, h('div', { class: 'pc-line' }, h('b', {}, f.label), h('span', {}, f.def.name), teamTag), status,
+          !f.isBot ? h('div', { class: 'pc-keys' }, h('kbd', {}, input.label(f.dev, 'move')), h('kbd', {}, input.label(f.dev, 'action')), h('kbd', {}, input.label(f.dev, 'jump'))) : null),
         h('div', { class: 'pc-out' }, 'EN OR'));
       this.el.appendChild(card);
       return { card, status, last: '' };
     });
     this.tags = game.fighters.map((f) => {
-      const t = h('div', { class: 'tag' + (f.isBot ? ' bot' : ''), style: { '--pc': f.color } }, f.label);
+      const t = h('div', { class: 'tag' + (f.isBot ? ' bot' : ''), style: { '--pc': f.color } }, f.label, !f.isBot ? h('small', {}, input.label(f.dev, 'move')) : null);
       this.el.appendChild(t);
       return t;
     });
@@ -99,9 +100,12 @@ export function introCard(app, game, match, humans) {
   const ctrl = humans.length
     ? humans.map((f) => h('div', { class: 'ic-ctrl', style: { '--pc': f.color } }, h('b', {}, f.label),
       h('span', {}, h('kbd', {}, input.label(f.dev, 'move')), 'Bouger'),
-      h('span', {}, h('kbd', {}, input.label(f.dev, 'action')), m.controls.action),
-      h('span', {}, h('kbd', {}, input.label(f.dev, 'jump')), m.controls.jump)))
+      h('span', {}, h('kbd', {}, input.label(f.dev, 'actionLong')), m.controls.action),
+      m.controls.jump !== '—' ? h('span', {}, h('kbd', {}, input.label(f.dev, 'jumpLong')), m.controls.jump) : null))
     : [h('div', { class: 'ic-ctrl' }, 'Démonstration : 4 bots')];
+  // Deux joueurs sur le même clavier : on rappelle qui est de quel côté.
+  const devs = humans.map((f) => input.real(f.dev));
+  const shared = devs.includes('kb1') && devs.includes('kb2');
   const bar = h('i');
   const el = h('div', { class: 'intro-card' },
     h('div', { class: 'ic-top' }, h('span', { class: 'fam', style: { background: fam.color } }, fam.name), h('span', { class: 'ic-round' }, 'Manche ' + match.roundNo + ' / ' + match.opts.rounds)),
@@ -110,6 +114,7 @@ export function introCard(app, game, match, humans) {
     h('p', { class: 'ic-rule' }, m.rule),
     h('div', { class: 'ic-tips' }, m.tips.map((t) => h('span', {}, t))),
     h('div', { class: 'ic-ctrls' }, ctrl),
+    shared ? h('div', { class: 'ic-shared' }, 'Clavier partagé : ' + humans.filter((f) => input.real(f.dev) === 'kb1').map((f) => f.label).join(', ') + ' à gauche (' + input.label('kb1', 'move') + ' + Espace), ' + humans.filter((f) => input.real(f.dev) === 'kb2').map((f) => f.label).join(', ') + ' à droite (flèches + Entrée)') : null,
     h('div', { class: 'ic-bar' }, bar));
   app.ui.appendChild(el);
   return { el, bar };

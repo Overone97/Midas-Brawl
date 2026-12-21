@@ -185,10 +185,10 @@ class Input {
   // Étiquettes lisibles des touches pour l'écran de tutoriel et la sélection.
   label(dev, what) {
     dev = this.real(dev);
-    if (this.isPad(dev)) return { move: 'Stick', action: 'A', jump: 'B', back: 'B', pause: 'Start' }[what];
+    if (this.isPad(dev)) return { move: 'Stick', action: 'A', jump: 'B', back: 'B', pause: 'Start', actionLong: 'A', jumpLong: 'B' }[what];
     const az = this.layout === 'azerty';
-    if (dev === 'kb1') return { move: az ? 'ZQSD' : 'WASD', action: 'Espace', jump: 'Maj gauche', back: 'Échap', pause: 'Échap' }[what];
-    return { move: 'Flèches', action: 'Entrée', jump: 'Maj droite', back: 'Maj droite', pause: 'Échap' }[what];
+    if (dev === 'kb1') return { move: az ? 'ZQSD' : 'WASD', action: 'Espace', jump: 'Maj gauche', back: 'Échap', pause: 'Échap', actionLong: 'Espace ou F', jumpLong: 'Maj G ou G' }[what];
+    return { move: 'Flèches', action: 'Entrée', jump: 'Maj droite', back: 'Maj droite', pause: 'Échap', actionLong: 'Entrée ou 0', jumpLong: 'Maj D ou 1' }[what];
   }
 
   deviceName(dev) {

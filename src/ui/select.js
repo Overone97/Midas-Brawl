@@ -8,8 +8,15 @@ import { buildBackdrop } from '../engine/backdrop.js';
 import { input } from '../input/input.js';
 import { sfx, cry, music } from '../audio/audio.js';
 import { hints } from './screens.js';
+import { wallet, skinById, cycleSkin } from '../meta/shop.js';
 
 const PX = [-4.5, -1.5, 1.5, 4.5];
+
+// Rappel des touches de ce joueur, pour savoir qui joue avec quoi.
+export function keysLine(dev, cls = 'sc-keys') {
+  return h('div', { class: cls, title: 'Bouger · Action · Saut' },
+    h('kbd', {}, input.label(dev, 'move')), h('kbd', {}, input.label(dev, 'action')), h('kbd', {}, input.label(dev, 'jump')));
+}
 
 export class SelectScreen {
   constructor(opts = {}) { this.opts = opts; }
@@ -49,7 +56,7 @@ export class SelectScreen {
     const prev = app.session.players || [];
     this.slots = [0, 1, 2, 3].map((i) => {
       const p = prev[i];
-      return { dev: p && p.dev && input.devices().includes(p.dev) ? p.dev : null, char: p ? ROSTER.findIndex((c) => c.id === p.charId) : i * 2, ready: false, model: null, shownChar: -1, vt: 0 };
+      return { dev: p && p.dev && input.devices().includes(p.dev) ? p.dev : null, char: p ? ROSTER.findIndex((c) => c.id === p.charId) : i * 2, skin: p && p.skin && wallet.owns(p.skin) ? p.skin : 'base', ready: false, model: null, shownChar: -1, shownSkin: null, vt: 0 };
     });
     this.slots.forEach((s) => { if (s.char < 0) s.char = 0; });
 
@@ -66,7 +73,7 @@ export class SelectScreen {
     });
     this.banner = h('div', { class: 'sel-banner' });
     this.el.appendChild(this.banner);
-    this.el.appendChild(hints([['Espace / Entrée / A', 'Rejoindre et valider'], ['◀ ▶', 'Changer'], ['Maj / B', 'Annuler']]));
+    this.el.appendChild(hints([['Espace / Entrée / A', 'Rejoindre et valider'], ['◀ ▶', 'Perso'], ['▲ ▼', 'Tenue'], ['Maj / B', 'Annuler']]));
     app.ui.appendChild(this.el);
     this.renderCards();
   }
@@ -93,9 +100,17 @@ export class SelectScreen {
       }
       return;
     }
-    if (ev.type === 'left' || ev.type === 'right' || ev.type === 'up' || ev.type === 'down') {
+    if (ev.type === 'up' || ev.type === 'down') {
+      // Haut / bas : changer de tenue (skins achetés à la Boutique).
       if (slot.ready) return;
-      const d = ev.type === 'left' || ev.type === 'up' ? -1 : 1;
+      const next = cycleSkin(slot.skin, wallet.owned(), ev.type === 'down' ? 1 : -1);
+      if (next === slot.skin) { sfx.locked(); return; }
+      slot.skin = next;
+      sfx.move();
+      this.renderCards();
+    } else if (ev.type === 'left' || ev.type === 'right') {
+      if (slot.ready) return;
+      const d = ev.type === 'left' ? -1 : 1;
       let c = slot.char;
       for (let k = 0; k < ROSTER.length; k++) {
         c = (c + d + ROSTER.length) % ROSTER.length;
@@ -141,6 +156,7 @@ export class SelectScreen {
       slot: i,
       dev: s.dev,
       charId: ROSTER[s.dev ? s.char : free.pop()].id,
+      skin: s.dev ? s.skin : 'base',
     }));
     this.app.go(this.app.screens.versusSetup());
   }
@@ -160,9 +176,15 @@ export class SelectScreen {
         card.appendChild(h('div', { class: 'sc-stats' },
           h('label', {}, 'Vitesse'), h('div', { class: 'bar' }, h('i', { style: { width: Math.round((c.speed - 0.75) / 0.45 * 100) + '%' } })),
           h('label', {}, 'Poids'), h('div', { class: 'bar' }, h('i', { style: { width: Math.round((c.weight - 0.7) / 0.7 * 100) + '%' } }))));
+        const nOwned = wallet.owned().length;
+        card.appendChild(h('div', { class: 'sc-skin' }, nOwned > 1 && !s.ready ? h('i', { class: 'arr' }, '▲') : null, 'Tenue : ' + skinById(s.skin).name, nOwned > 1 && !s.ready ? h('i', { class: 'arr' }, '▼') : null));
+        card.appendChild(keysLine(s.dev));
         card.appendChild(h('div', { class: 'sc-state' }, s.ready ? 'PRÊT !' : az(s.dev) + ' pour valider'));
       } else {
-        card.appendChild(h('div', { class: 'sc-join' }, 'Appuie sur', h('br'), h('kbd', {}, 'Espace'), ' ', h('kbd', {}, 'Entrée'), ' ou ', h('kbd', {}, 'A'), h('br'), 'pour rejoindre'));
+        card.appendChild(h('div', { class: 'sc-join' }, 'Pour rejoindre, appuie sur :',
+          h('span', {}, h('kbd', {}, 'Espace'), 'clavier gauche (' + input.label('kb1', 'move') + ')'),
+          h('span', {}, h('kbd', {}, 'Entrée'), 'clavier droit (flèches)'),
+          h('span', {}, h('kbd', {}, 'A'), 'manette')));
       }
     });
     // Curseurs sur la bande de portraits
@@ -183,16 +205,17 @@ export class SelectScreen {
     this.bd.update((this.t = (this.t || 0) + dt));
     this.slots.forEach((s, i) => {
       const want = s.dev ? s.char : -1;
-      if (s.shownChar !== want) {
+      if (s.shownChar !== want || (s.model && s.shownSkin !== s.skin)) {
         if (s.model) { this.pedestals[i].remove(s.model.root); s.model.mats.forEach((m) => m.dispose()); s.model = null; }
         if (want >= 0) {
-          s.model = new CharacterModel(ROSTER[want]);
+          s.model = new CharacterModel(ROSTER[want], s.skin);
           s.model.root.position.y = 0.04;
           s.model.root.scale.setScalar(1.25);
           s.model.squashV = 6;
           this.pedestals[i].add(s.model.root);
         }
         s.shownChar = want;
+        s.shownSkin = s.skin;
       }
       if (s.model) {
         s.vt += dt;

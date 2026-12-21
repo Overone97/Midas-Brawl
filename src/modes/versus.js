@@ -12,6 +12,7 @@ import { buildBackdrop } from '../engine/backdrop.js';
 import { decorCrown } from '../minigames/decor.js';
 import { music, sfx, cry } from '../audio/audio.js';
 import { store, pick } from '../engine/util.js';
+import { wallet, ROUND_COINS, PODIUM_BONUS } from '../meta/shop.js';
 
 const STEP = 1 / 60;
 const PLACE_POINTS = [4, 2, 1, 0];
@@ -27,7 +28,7 @@ export class MatchScreen {
     this.app = app;
     app.lobby = null;
     this.fighters = app.session.players.map((p) => new Fighter({
-      slot: p.slot, def: byId(p.charId), dev: p.dev, botLevel: this.opts.botLevel, team: this.teamMode.teams[p.slot],
+      slot: p.slot, def: byId(p.charId), dev: p.dev, botLevel: this.opts.botLevel, team: this.teamMode.teams[p.slot], skin: p.skin,
     }));
     this.points = new Map();
     this.wins = new Map();
@@ -135,6 +136,8 @@ export class MatchScreen {
     }
   }
 
+  isLocalHuman(f) { return !f.isBot && (!this.opts.net || !!(input.alias || {})[f.dev]); }
+
   scoreRound(result) {
     const sides = result.sides;
     const n = sides.length;
@@ -147,6 +150,13 @@ export class MatchScreen {
     }
     const top = sides.filter((s) => s.place === 1);
     this.roundWinners = top;
+    // Pièces d'or pour les joueurs humains de cet appareil.
+    this.lastCoins = 0;
+    for (const sd of sides) {
+      const gain = n === 2 ? (sd.place === 1 ? ROUND_COINS[0] : ROUND_COINS[3]) : ROUND_COINS[sd.place - 1] || 0;
+      for (const f of sd.fighters) if (this.isLocalHuman(f)) this.lastCoins += gain;
+    }
+    if (this.lastCoins) wallet.add('or', this.lastCoins);
     const name = top.length > 1 ? 'Égalité !' : (this.teamMode.id === 'ffa' ? 'Victoire de ' : 'Victoire de l\'') + this.sideName(top[0].team) + ' !';
     const banner = h('div', { class: 'round-banner', style: { '--tc': top.length > 1 ? '#ffd23f' : this.sideColor(top[0].team) } }, h('span', {}, game_over_word(this.game.endReason)), h('b', {}, name));
     this.app.ui.appendChild(banner);
@@ -189,6 +199,7 @@ export class MatchScreen {
     this.resultsEl = h('div', { class: 'results' },
       h('h2', {}, 'Manche ' + this.roundNo + ' / ' + this.opts.rounds),
       h('div', { class: 'rr-list' }, rows),
+      this.lastCoins ? h('div', { class: 'rr-coins' }, '+' + this.lastCoins + ' pièces d\'or', h('small', {}, 'Total : ' + wallet.or + ' · à dépenser dans la Boutique')) : null,
       h('div', { class: 'rr-next' }, last ? 'Valider pour voir le podium' : 'Valider pour la manche suivante'));
     this.app.ui.appendChild(this.resultsEl);
     rows.forEach((r, i) => setTimeout(() => { r.classList.add('in'); sfx.point(); }, 150 + i * 140));
@@ -274,6 +285,8 @@ export class MatchScreen {
     music.play('podium');
     sfx.fanfare();
     const winners = byStep.get(0) || [];
+    const bonus = winners.filter((f) => this.isLocalHuman(f)).length * PODIUM_BONUS;
+    if (bonus) { wallet.add('or', bonus); setTimeout(() => sfx.coin(3), 1200); }
     setTimeout(() => winners.forEach((f, i) => setTimeout(() => cry(f.def.cry), i * 500)), 900);
     const topTeam = winners[0] ? winners[0].team : teams[0];
     const tie = winners.length > 1 && this.teamMode.id === 'ffa';
@@ -291,7 +304,7 @@ export class MatchScreen {
       h('span', {}, this.sideName(t)),
       h('b', {}, this.points.get(t) + ' pts'))));
     this.podiumEl = h('div', { class: 'podium-ui' },
-      h('div', { class: 'pod-title' }, h('small', {}, 'Fin du combat'), h('span', {}, title)),
+      h('div', { class: 'pod-title' }, h('small', {}, 'Fin du combat'), h('span', {}, title), bonus ? h('em', { class: 'pod-bonus' }, 'Bonus couronne : +' + bonus + ' pièces d\'or') : null),
       h('div', { class: 'pod-side' }, list, this.podiumMenu.el));
     this.app.ui.appendChild(this.podiumEl);
     this.podiumEl.style.pointerEvents = 'none';

@@ -3,6 +3,7 @@
 // transformation en statue d'or.
 import * as THREE from 'three';
 import { TAU, damp, lerp, clamp, nativeRandom } from '../engine/util.js';
+import { skinById } from '../meta/shop.js';
 
 const GOLD = new THREE.Color('#ffc83d');
 const outlineMat = new THREE.MeshBasicMaterial({ color: 0x2a1530, side: THREE.BackSide });
@@ -275,7 +276,7 @@ const BUILDERS = {
 };
 
 export class CharacterModel {
-  constructor(def) {
+  constructor(def, skin = null) {
     this.def = def;
     this.mats = [];
     this.root = new THREE.Group();
@@ -283,6 +284,7 @@ export class CharacterModel {
     this.root.add(this.body);
     const b = new Builder(this);
     (BUILDERS[def.id] || BUILDERS.orso)(b);
+    this.base = this.mats.map((m) => ({ ...m.userData.orig, color: m.userData.orig.color.clone(), emissive: m.userData.orig.emissive.clone() }));
     // Étoiles d'étourdissement
     this.stars = new THREE.Group();
     const starMat = new THREE.MeshBasicMaterial({ color: 0xffe066 });
@@ -307,6 +309,27 @@ export class CharacterModel {
     this.airK = 0;
     this.carryK = 0;
     this.headLook = 0;
+    if (skin && skin !== 'base') this.setSkin(skin);
+  }
+
+  // Tenue : recolore chaque matériau en gardant ses nuances de clarté. Les
+  // yeux, contours et blancs très clairs ne changent pas.
+  setSkin(id) {
+    const sk = skinById(id);
+    this.skin = sk.id;
+    const hsl = {};
+    this.mats.forEach((m, i) => {
+      const o = this.base[i];
+      const u = (m.userData.orig = { ...o, color: o.color.clone(), emissive: o.emissive.clone() });
+      if (sk.id === 'base') return;
+      o.color.getHSL(hsl);
+      if (hsl.l < 0.1 || (hsl.l > 0.9 && hsl.s < 0.2)) return;
+      u.color.setHSL(sk.hue ?? hsl.h, sk.sat ?? hsl.s, clamp(hsl.l * (sk.light ?? 1), 0.04, 0.92));
+      if (sk.metal != null) u.metal = sk.metal;
+      if (sk.rough != null) u.rough = sk.rough;
+      if (sk.emissive) { u.emissive = new THREE.Color(sk.emissive); u.ei = sk.ei ?? 0.3; }
+    });
+    this._applyGold();
   }
 
   setGold(target, instant = false) {

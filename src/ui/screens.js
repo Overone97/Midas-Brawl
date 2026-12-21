@@ -6,6 +6,7 @@ import { settings, saveSettings } from '../engine/settings.js';
 import { music, sfx, applyVolumes, unlockAudio, cry } from '../audio/audio.js';
 import { input } from '../input/input.js';
 import { ROSTER } from '../characters/roster.js';
+import { wallet } from '../meta/shop.js';
 
 export function logo(small = false) {
   return h('div', { class: 'logo' + (small ? ' small' : '') },
@@ -58,6 +59,7 @@ export class MainMenu {
     this.menu = new MenuList([
       { label: 'Combat libre', sub: 'Choisis le mini-jeu, les manches et les équipes', onSelect: () => app.go(app.screens.select({ next: 'versus' })), big: true },
       { label: 'Jouer en ligne', sub: 'Crée un salon et invite tes amis avec un code', onSelect: () => app.go(app.screens.onlineMenu()) },
+      { label: 'Boutique', sub: 'Des tenues à acheter avec tes pièces d\'or', onSelect: () => app.go(app.screens.shop()), badge: '● ' + wallet.or },
       { label: 'Tournoi', sub: 'Mini-jeux au hasard et classement à points', disabled: true, badge: soon(2) },
       { label: 'Aventure', sub: '4 mondes, des boss et des trophées d\'or', disabled: true, badge: soon(3) },
       { label: 'Défis', sub: 'Un score à battre par mini-jeu', disabled: true, badge: soon(4) },

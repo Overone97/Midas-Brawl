@@ -9,7 +9,7 @@ export const BOT_LEVELS = [
 ];
 
 export class Fighter {
-  constructor({ slot, def, dev = null, botLevel = 1, team = slot }) {
+  constructor({ slot, def, dev = null, botLevel = 1, team = slot, skin = null }) {
     this.slot = slot;
     this.def = def;
     this.dev = dev; // null => bot
@@ -18,7 +18,8 @@ export class Fighter {
     this.bot = BOT_LEVELS[botLevel];
     this.team = team;
     this.color = SLOT_COLORS[slot];
-    this.model = new CharacterModel(def);
+    this.model = new CharacterModel(def, skin);
+    this.skin = skin;
     this.radius = 0.55;
     this.mass = def.weight;
     this.in = { mx: 0, mz: 0, action: false, jump: false, actionPressed: false, jumpPressed: false };

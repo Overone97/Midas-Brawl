@@ -13,6 +13,8 @@ import { sfx, music } from '../audio/audio.js';
 import { realtimeConfig } from '../net/realtime.js';
 import { HostLink, ClientLink } from '../net/link.js';
 import { NetSession, makeCode, cleanCode } from '../net/session.js';
+import { skinById } from '../meta/shop.js';
+import { keysLine } from './select.js';
 
 const inviteLink = (code) => location.origin + location.pathname + '?salon=' + code;
 
@@ -168,7 +170,7 @@ export class OnlineLobby {
       this.slotsEl,
       h('div', { class: 'ol-bottom' }, s.isHost ? h('div', { class: 'panel ol-menu' }, this.menu.el) : null, this.side),
       this.toastEl,
-      hints([['Action', 'Rejoindre / prêt'], ['◀ ▶', 'Personnage'], ['Retour', 'Annuler'], ['Échap', 'Quitter']]));
+      hints([['Action', 'Rejoindre / prêt'], ['◀ ▶', 'Perso'], ['▲ ▼', 'Tenue'], ['Retour', 'Annuler'], ['Échap', 'Quitter']]));
     app.ui.appendChild(this.el);
     this.off = s.onChange(() => this.render());
     this.render();
@@ -213,6 +215,8 @@ export class OnlineLobby {
         h('small', {}, 'J' + (i + 1) + ' · ' + this.ownerName(sl.owner) + (mine ? ' (' + input.deviceName(sl.dev) + ')' : '')),
         h('div', { class: 'ol-face' }, !sl.ready && mine ? h('i', {}, '◀') : null, h('img', { src: this.app.portraits[c.id] || '' }), !sl.ready && mine ? h('i', {}, '▶') : null),
         h('b', {}, c.name),
+        h('span', { class: 'ol-skin' }, (!sl.ready && mine ? '▲ ' : '') + skinById(sl.skin).name + (!sl.ready && mine ? ' ▼' : '')),
+        mine ? keysLine(sl.dev, 'ol-keys') : null,
         h('span', { class: 'ol-state' }, sl.ready ? 'Prêt !' : 'Choisit…')));
     });
     const cfg = L.cfg;

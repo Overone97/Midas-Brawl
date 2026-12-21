@@ -10,6 +10,7 @@ import { SelectScreen } from './ui/select.js';
 import { VersusSetup, TEAM_MODES } from './ui/setup.js';
 import { MatchScreen } from './modes/versus.js';
 import { GAMES, gameById } from './minigames/index.js';
+import { ShopScreen } from './ui/shop.js';
 import { OnlineMenu, OnlineLobby, JoinScreen, NetOverlay } from './ui/online.js';
 
 const canvas = document.getElementById('gl');
@@ -30,6 +31,7 @@ const app = {
     match: (o) => new MatchScreen(o),
     mainMenu: () => new MainMenu(),
     onlineMenu: (o) => new OnlineMenu(o),
+    shop: () => new ShopScreen(),
     onlineLobby: (s) => new OnlineLobby(s),
   },
   net: null,
