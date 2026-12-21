@@ -23,7 +23,7 @@ export class RealtimeChannel {
         this.joinRef = String(this.ref++);
         ws.send(JSON.stringify({
           topic: this.topic, event: 'phx_join', ref: this.joinRef, join_ref: this.joinRef,
-          payload: { config: { broadcast: { self: false, ack: false }, presence: { key: '' }, private: false }, access_token: apiKey },
+          payload: { config: { broadcast: { self: false, ack: false }, presence: { key: '' }, private: false }, ...(apiKey.split('.').length === 3 ? { access_token: apiKey } : {}) },
         }));
       };
       ws.onmessage = (e) => {
