@@ -262,7 +262,12 @@ kbd { display: inline-block; font: 13px/1 var(--font); letter-spacing: .5px; col
 .sc-keys kbd, .ol-keys kbd { font-size: 12px; margin: 0 1px; }
 .pc-keys { display: flex; gap: 2px; margin-top: 3px; }
 .pcard.tr .pc-keys, .pcard.br .pc-keys { justify-content: flex-end; }
-.pc-keys kbd { font-size: 10px; padding: 2px 5px 1px; margin: 0 1px; border-bottom-width: 2px; }
+.pc-keys { flex-wrap: wrap; gap: 2px 8px; font: 11px var(--font); opacity: .95; }
+.pc-keys kbd { font-size: 10px; padding: 2px 5px 1px; margin: 0 3px 0 0; border-bottom-width: 2px; }
+.coach { position: absolute; left: 50%; bottom: calc(100% + 12px); transform: translateX(-50%) scale(.6); opacity: 0; display: flex; flex-direction: column; gap: 3px; white-space: nowrap; background: rgba(30, 14, 44, .88); border: 2px solid var(--pc); border-radius: 12px; padding: 6px 10px; font: 15px var(--font); transition: opacity .3s, transform .3s; pointer-events: none; }
+.coach.on { opacity: 1; transform: translateX(-50%) scale(1); animation: coachBob 1s ease-in-out infinite; }
+.coach kbd { font-size: 13px; margin-right: 6px; }
+@keyframes coachBob { 50% { margin-bottom: 4px; } }
 .tag small { margin-left: 5px; font-size: 10px; opacity: .9; }
 .ic-shared { margin-top: 10px; font: 16px var(--font); color: #ffe27a; text-align: center; }
 .shop-panel { min-width: 520px; }

@@ -25,6 +25,7 @@ import { account, levelOf, ROUND_XP, MATCH_XP, MATCH_WIN_XP } from '../meta/acco
 const STEP = 1 / 60;
 const PLACE_POINTS = [4, 2, 1, 0];
 const ORD = ['1er', '2e', '3e', '4e'];
+const SUDDEN_GAME = 'peinture';
 
 export class MatchScreen {
   constructor(opts) {
@@ -79,11 +80,13 @@ export class MatchScreen {
     const pool = this.opts.games || GAMES;
     let G = pick(pool);
     if (pool.length > 1) while (G === this.lastGame) G = pick(pool);
+    // Mort subite : manche courte et nerveuse pour départager le sommet.
+    if (this.sudden) G = GAMES.find((x) => x.meta.id === SUDDEN_GAME) || G;
     this.lastGame = G;
     // Roue du chaos toutes les N manches (jamais en classé).
-    const every = this.opts.ranked ? 0 : this.opts.chaos ?? 3;
+    const every = this.opts.ranked || this.sudden ? 0 : this.opts.chaos ?? 3;
     this.chaos = every && this.roundNo % every === 0 ? (this.opts.forceMod && CHAOS_MODS.find((m) => m.id === this.opts.forceMod)) || pickChaos(G) : null;
-    this.crowned = this.crownFighter();
+    this.crowned = this.sudden ? null : this.crownFighter();
     const game = (this.game = new G({ stage: this.app.stage, fx: this.app.fx, fighters: this.fighters, variant: this.opts.variant, teamMode: this.teamMode, mods: this.chaos ? this.chaos.mods : null, crown: this.crowned }));
     game.setup();
     music.play(G.meta.world);
@@ -109,6 +112,7 @@ export class MatchScreen {
     const game = this.game;
     this.card = introCard(this.app, game, this, this.fighters.filter((f) => !f.isBot));
     const extra = [];
+    if (this.sudden) extra.push(h('div', { class: 'ic-chaos', style: { '--mc': '#ff5a5a' } }, 'Mort subite !', h('small', {}, 'Égalité entre ' + this.sudden.map((t) => this.sideName(t)).join(', ') + ' : le mieux classé de cette manche remporte le combat.')));
     if (this.chaos) extra.push(h('div', { class: 'ic-chaos', style: { '--mc': this.chaos.color } }, 'Chaos : ' + this.chaos.name, h('small', {}, this.chaos.desc)));
     if (this.crowned) extra.push(h('div', { class: 'ic-crown' }, this.crowned.label + ' (' + this.crowned.def.name + ') porte la couronne de Midas', h('small', {}, 'Frappe-le pour la voler : +1 point !')));
     const bar = this.card.el.querySelector('.ic-bar');
@@ -193,7 +197,14 @@ export class MatchScreen {
     const sides = result.sides;
     const n = sides.length;
     this.lastGains = new Map();
-    for (const s of sides) {
+    if (this.sudden) {
+      // Seul le camp à égalité le mieux placé marque, s'il est seul à cette place.
+      const tied = sides.filter((s) => this.sudden.includes(s.team));
+      const best = Math.min(...tied.map((s) => s.place));
+      const top = tied.filter((s) => s.place === best);
+      for (const s of sides) this.lastGains.set(s.team, 0);
+      if (top.length === 1) { this.points.set(top[0].team, this.points.get(top[0].team) + 1); this.lastGains.set(top[0].team, 1); }
+    } else for (const s of sides) {
       const pts = n === 2 ? (s.place === 1 ? 3 : 0) : PLACE_POINTS[s.place - 1] || 0;
       this.points.set(s.team, this.points.get(s.team) + pts);
       this.lastGains.set(s.team, pts);
@@ -285,7 +296,7 @@ export class MatchScreen {
         h('span', { class: 'rr-total' }, this.points.get(team)));
     });
     this.resultsEl = h('div', { class: 'results' },
-      h('h2', {}, 'Manche ' + this.roundNo + ' / ' + this.opts.rounds),
+      h('h2', {}, this.sudden ? 'Mort subite' : 'Manche ' + this.roundNo + ' / ' + this.opts.rounds),
       h('div', { class: 'rr-list' }, rows),
       this.lastCoins ? h('div', { class: 'rr-coins' }, '+' + this.lastCoins + ' pièces d\'or', h('small', {}, (this.lastLoot ? 'Dont ' + this.lastLoot + ' ramassées sur l\'arène · ' : '') + (this.chaos && this.chaos.mods.coins ? 'Pièces doubles ! · ' : '') + 'Total : ' + wallet.or + ' · à dépenser dans la Boutique')) : null,
       this.challengeScore ? (this.chEl = h('div', { class: 'rr-challenge' }, 'Score du défi : ' + this.challengeScore, h('small', {}, 'Record du jour : ' + this.challengeBest))) : null,
@@ -314,8 +325,20 @@ export class MatchScreen {
   continue() {
     if (this.phase !== 'results') return;
     sfx.confirm();
-    if (this.roundNo >= this.opts.rounds) this.startPodium();
-    else this.nextRound();
+    if (this.roundNo >= this.opts.rounds) {
+      this.sudden = null;
+      const tie = this.topTie();
+      if (tie && !this.opts.challenge && (this.suddenN || 0) < 2) { this.suddenN = (this.suddenN || 0) + 1; this.sudden = tie; this.nextRound(); } else this.startPodium();
+    } else this.nextRound();
+  }
+
+  // Camps à égalité parfaite (points puis manches gagnées) en tête, sinon null.
+  topTie() {
+    const ts = [...this.points.keys()];
+    const key = (t) => this.points.get(t) * 100 + this.wins.get(t);
+    const best = Math.max(...ts.map(key));
+    const top = ts.filter((t) => key(t) === best);
+    return top.length > 1 ? top : null;
   }
 
   // ---------- Podium ----------
@@ -336,16 +359,6 @@ export class MatchScreen {
     ground.position.y = -0.4;
     ground.receiveShadow = true;
     g.add(ground);
-    const blocks = [[0, 1.7, gold], [-2.4, 1.15, silver], [2.4, 0.7, bronze]];
-    blocks.forEach(([x, hgt, mat], i) => {
-      const b = new THREE.Mesh(new THREE.BoxGeometry(2.3, hgt, 2.0), mat);
-      b.position.set(x, hgt / 2, 0);
-      b.castShadow = b.receiveShadow = true;
-      g.add(b);
-      const num = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.05), new THREE.MeshStandardMaterial({ color: 0x3a1a4a }));
-      num.position.set(x, hgt * 0.5, 1.03);
-      void num; void i;
-    });
     g.position.x = -2.3;
     const crown = decorCrown(0.42);
     crown.position.set(0, 5.5, 0);
@@ -369,16 +382,30 @@ export class MatchScreen {
       if (!byStep.has(s)) byStep.set(s, []);
       byStep.get(s).push(f);
     }
+    // Marches : la largeur suit le nombre de personnages posés dessus.
+    const n0 = (byStep.get(0) || []).length;
+    const sc0 = n0 > 2 ? 1 : 1.25;
+    const gap = (s) => (s === 0 ? 1.15 * sc0 : 1.15);
+    const wOf = (s) => Math.max(2.3, ((byStep.get(s) || []).length) * gap(s) + 0.5);
+    const w0 = wOf(0), w1 = wOf(1), w2 = wOf(2);
+    const blocks = [[0, 1.7, gold, w0], [-(w0 + w1) / 2 - 0.1, 1.15, silver, w1], [(w0 + w2) / 2 + 0.1, 0.7, bronze, w2]];
+    blocks.forEach(([x, hgt, mat, w], i) => {
+      if (i > 0 && !byStep.get(i)) return;
+      const b = new THREE.Mesh(new THREE.BoxGeometry(w, hgt, 2.0), mat);
+      b.position.set(x, hgt / 2, 0);
+      b.castShadow = b.receiveShadow = true;
+      g.add(b);
+    });
     for (const [s, fs] of byStep) {
       fs.forEach((f, i) => {
-        const off = (i - (fs.length - 1) / 2) * 0.9;
+        const off = (i - (fs.length - 1) / 2) * (s < 3 ? gap(s) : 0.9);
         let x, y, z;
         if (s < 3) { x = blocks[s][0] + off; y = blocks[s][1]; z = 0; } else { x = off - 4.4; y = 0; z = 0.9; }
         f.reset(x, z, 0);
         f.y = y;
         f.model.root.position.set(x, y, z);
         f.model.root.rotation.y = 0;
-        f.model.root.scale.setScalar(s === 0 ? 1.25 : 1);
+        f.model.root.scale.setScalar(s === 0 ? sc0 : 1);
         if (s >= 3) f.model.setGold(1, true);
         f.podiumStep = s;
         f.victory = s === 0 ? 0 : null;
@@ -387,7 +414,8 @@ export class MatchScreen {
       });
     }
     stage.setView(new THREE.Vector3(0, 8, 16), new THREE.Vector3(0, 2, 0), true);
-    stage.setView(new THREE.Vector3(0.2, 3.6, 10.5), new THREE.Vector3(0.2, 2.1, 0), false, 1.2);
+    const back = Math.max(0, w0 + w1 + w2 - 7.4) * 0.9;
+    stage.setView(new THREE.Vector3(0.2, 3.6 + back * 0.15, 10.5 + back), new THREE.Vector3(0.2, 2.1, 0), false, 1.2);
     music.play('podium');
     sfx.fanfare();
     const winners = byStep.get(0) || [];
@@ -464,6 +492,7 @@ export class MatchScreen {
       if (f.podiumStep === 0) f.victory += dt;
       else if (f.podiumStep < 3 && this.phaseT > 2.5) f.victory = f.victory == null ? 0 : f.victory + dt * 0.6;
       f.model.update(dt, { victory: f.victory, statue: f.podiumStep >= 3 });
+      if (f.podiumStep === 0 && f.victory > 0.5) podiumFx(fx, f, this.podiumGroup.position.x);
     }
     if (Math.random() < 0.25) fx.coinBurst((Math.random() - 0.5) * 9 - 2.3, 9, (Math.random() - 0.5) * 3, 1, 0.5, 0);
     if (Math.random() < 0.3) fx.glitter((Math.random() - 0.5) * 2 - 2.3, 1.8, 0, 2, 0.8);
@@ -548,4 +577,21 @@ export class MatchScreen {
 
 function game_over_word(reason) {
   return reason === 'time' ? 'Temps écoulé' : 'K.-O. doré';
+}
+
+// Petite touche propre à chaque vainqueur sur le podium (purement visuelle).
+const FX_OF = {
+  rouage: (fx, x, y, z) => fx.sparkBurst(x, y + 1.6, z, 3, [1, 0.8, 0.3], 5, 0.4, 0.25),
+  moutardo: (fx, x, y, z) => fx.sparkBurst(x + 0.3, y + 2.1, z, 2, [1, 0.85, 0.1], 3, 0.8, 0.35, -9),
+  ombrax: (fx, x, y, z) => fx.sparkBurst(x, y + 0.6, z, 2, [1, 0.3, 0.1], 2, 0.7, 0.3, 3),
+  seraphin: (fx, x, y, z) => fx.glitter(x, y + 1.6, z, 2, 0.6),
+  nixie: (fx, x, y, z) => fx.sparkBurst(x, y + 1.2, z, 1, [0.6, 0.9, 1], 1.5, 1.2, 0.35, 2),
+  pepita: (fx, x, y, z) => fx.coinBurst(x, y + 2, z, 1, 3, y),
+  selena: (fx, x, y, z) => fx.sparkBurst(x, y + 2.2, z, 1, [0.8, 0.8, 1], 2, 0.9, 0.3, 0),
+  bambou: (fx, x, y, z) => fx.dust(x, z, 1, y + 0.1),
+  jlcrabs: (fx, x, y, z) => fx.sparkBurst(x, y + 2.2, z, 1, [1, 0.5, 0.4], 3, 0.3, 0.25),
+};
+function podiumFx(fx, f, gx) {
+  const fn = FX_OF[f.def.id];
+  if (fn && Math.random() < 0.35) fn(fx, f.model.root.position.x + gx, f.model.root.position.y, f.model.root.position.z);
 }

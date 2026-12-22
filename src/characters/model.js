@@ -942,7 +942,54 @@ export class CharacterModel {
   _victory(t) {
     const body = this.body;
     const bounce = Math.abs(Math.sin(t * 5));
-    switch (this.def.victory) {
+    // Chaque aventurier a sa propre célébration (les doublons ont la leur).
+    switch (VICTORY_OF[this.def.id] || this.def.victory) {
+      case 'devil': // Ombrax : plane, bras écartés, queue qui fouette
+        body.position.y = 0.35 + Math.sin(t * 4) * 0.12;
+        body.rotation.y = Math.sin(t * 1.5) * 0.6;
+        this.armL.rotation.set(-0.4, 0, 1.6 + Math.sin(t * 8) * 0.15);
+        this.armR.rotation.set(-0.4, 0, -1.6 - Math.sin(t * 8) * 0.15);
+        if (this.tail) this.tail.rotation.y = Math.sin(t * 12) * 0.7;
+        break;
+      case 'chest': { // Gorgo : se frappe le torse
+        const k = Math.sin(t * 12);
+        body.position.y = Math.max(0, Math.sin(t * 3)) * 0.15;
+        this.armL.rotation.set(-1.0 - Math.max(0, k) * 0.5, 0, -0.25);
+        this.armR.rotation.set(-1.0 - Math.max(0, -k) * 0.5, 0, 0.25);
+        this.head.rotation.x = -0.3;
+        break;
+      }
+      case 'pinch': // JL Crabs : pinces qui claquent au-dessus de la tête
+        body.position.y = bounce * 0.15;
+        this.armL.rotation.set(-2.7, 0, 0.35 + Math.sin(t * 16) * 0.25);
+        this.armR.rotation.set(-2.7, 0, -0.35 - Math.sin(t * 16) * 0.25);
+        body.rotation.z = Math.sin(t * 4) * 0.12;
+        break;
+      case 'roll': { // Bambou : roulade avant
+        const c = (t % 2) / 2, k = clamp((c - 0.1) / 0.6, 0, 1);
+        body.rotation.x = k * TAU;
+        body.position.y = Math.sin(k * Math.PI) * 0.5;
+        this.armL.rotation.set(-1.2, 0, 0.4); this.armR.rotation.set(-1.2, 0, -0.4);
+        break;
+      }
+      case 'wiggle': // Nanou : se trémousse
+        body.rotation.z = Math.sin(t * 14) * 0.25;
+        body.position.y = bounce * 0.2;
+        this.squash = Math.sin(t * 10) * 0.08;
+        this.armL.rotation.set(-2.4, 0, 0.6 + Math.sin(t * 14) * 0.3); this.armR.rotation.set(-2.4, 0, -0.6 + Math.sin(t * 14) * 0.3);
+        break;
+      case 'squirt': // Moutardo : lève le bras et s'arrose de moutarde
+        body.rotation.x = -0.25 + Math.sin(t * 6) * 0.05;
+        this.armR.rotation.set(-2.9, 0, -0.3);
+        this.armL.rotation.set(-0.8 + Math.sin(t * 6) * 0.4, 0, 0.6);
+        body.position.y = bounce * 0.1;
+        break;
+      case 'ascend': // Séraphin : s'élève en tournant, bras ouverts
+        body.position.y = 0.7 + Math.sin(t * 2) * 0.2;
+        body.rotation.y = Math.sin(t * 1.2) * 0.8;
+        this.armL.rotation.set(-2.2, 0, 1.0); this.armR.rotation.set(-2.2, 0, -1.0);
+        this.legL.rotation.x = 0.3; this.legR.rotation.x = -0.2;
+        break;
       case 'flex':
         body.position.y = bounce * 0.2;
         this.armL.rotation.set(-1.6, 0, 1.2 + Math.sin(t * 10) * 0.2);
@@ -1003,6 +1050,8 @@ export class CharacterModel {
     }
   }
 }
+
+const VICTORY_OF = { ombrax: 'devil', gorgo: 'chest', jlcrabs: 'pinch', bambou: 'roll', nanou: 'wiggle', moutardo: 'squirt', seraphin: 'ascend' };
 
 // Petite file d'attente pour rendre les portraits des personnages (interface).
 export function renderPortraits(defs, size = 192) {

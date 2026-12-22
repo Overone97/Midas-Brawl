@@ -92,6 +92,10 @@ export class Pomme extends MiniGame {
     sfx.throw();
     this.fx.sparkBurst(to.x, 2.2, to.z, 14, [1, 0.5, 0.2], 4, 0.4, 0.35);
     this.knock(to, Math.sin(from.facing), Math.cos(from.facing), 4, 0.15, from, false);
+    // Celui qui reçoit la pomme est sonné un instant : pas de renvoi immédiat.
+    to.stun = Math.max(to.stun, 0.5);
+    to.passCd = 1.1;
+    this.fx.ring(to.x, 2.4, to.z, 0xffe08a, 1.2, 0.5);
   }
 
   onAction(f) {

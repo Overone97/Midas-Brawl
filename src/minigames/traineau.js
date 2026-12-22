@@ -9,8 +9,9 @@ import { SHARED_GOLD } from './decor.js';
 import { sfx, cry } from '../audio/audio.js';
 import { rand } from '../engine/util.js';
 
-const START = -12.5, EDGE = 8.5, LANE = 2.3;
-const COAST = 0.35, BRAKE = 3.4;
+// Piste longue : on a le temps de voir venir le bord et de choisir son moment.
+const START = -40, EDGE = 8.5, LANE = 2.3;
+const COAST = 0.35, BRAKE = 5.2;
 
 function makeSled(color) {
   const g = new THREE.Group();
@@ -87,7 +88,7 @@ export class Traineau extends MiniGame {
         this.group.add(m);
       }
       for (let x = Math.ceil(START); x < EDGE; x += 2) {
-        const tick = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 1.5), new THREE.MeshBasicMaterial({ color: 0xd8b07a }));
+        const tick = new THREE.Mesh(this.tickGeo || (this.tickGeo = new THREE.BoxGeometry(0.06, 0.05, 1.5)), this.tickMat || (this.tickMat = new THREE.MeshBasicMaterial({ color: 0xd8b07a })));
         tick.position.set(x, 0.045, z);
         this.group.add(tick);
       }
@@ -133,7 +134,14 @@ export class Traineau extends MiniGame {
     });
   }
 
-  camera() { return { pos: new THREE.Vector3(0.5, 14, 18.5), look: new THREE.Vector3(0.5, -1.2, 0) }; }
+  // La caméra suit le traîneau de tête, puis se cale sur le bord.
+  camera() {
+    let lead = START;
+    if (this.sleds && this.phase !== 'ready') for (const s of this.sleds) if (!s.fell) lead = Math.max(lead, s.x);
+    if (this.phase === 'show') lead = EDGE;
+    const cx = Math.max(START + 9.5, Math.min(0.5, lead + 4));
+    return { pos: new THREE.Vector3(cx, 14, 18.5), look: new THREE.Vector3(cx, -1.2, 0) };
+  }
   speedMul() { return 0; }
   canJump() { return false; }
   isGround() { return true; }

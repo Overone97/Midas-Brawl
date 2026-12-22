@@ -17,7 +17,7 @@ export class Hud {
     this.el = h('div', { class: 'hud' });
     this.timer = h('div', { class: 'hud-timer' });
     this.gname = h('div', { class: 'hud-game' }, game.meta.name + (game.variant ? ' · Corsée' : ''));
-    this.round = h('div', { class: 'hud-round' }, 'Manche ' + match.roundNo + ' / ' + match.opts.rounds);
+    this.round = h('div', { class: 'hud-round' }, match.sudden ? 'Mort subite' : 'Manche ' + match.roundNo + ' / ' + match.opts.rounds);
     this.el.appendChild(h('div', { class: 'hud-top' }, this.round, this.timer, this.gname));
     this.cards = game.fighters.map((f, i) => {
       const status = h('div', { class: 'pc-status' });
@@ -25,13 +25,16 @@ export class Hud {
       const card = h('div', { class: 'pcard ' + CORNERS[i], style: { '--pc': f.color } },
         h('img', { src: app.portraits[f.def.id] || '' }),
         h('div', { class: 'pc-body' }, h('div', { class: 'pc-line' }, h('b', {}, f.label), h('span', {}, f.def.name), teamTag), status,
-          !f.isBot ? h('div', { class: 'pc-keys' }, h('kbd', {}, input.label(f.dev, 'move')), h('kbd', {}, input.label(f.dev, 'action')), h('kbd', {}, input.label(f.dev, 'jump'))) : null),
+          !f.isBot ? h('div', { class: 'pc-keys' }, keyHints(game, f).map(([k, v]) => h('span', {}, h('kbd', {}, k), v))) : null),
         h('div', { class: 'pc-out' }, 'EN OR'), h('div', { class: 'pc-crown' }));
       this.el.appendChild(card);
       return { card, status, last: '' };
     });
     this.tags = game.fighters.map((f) => {
-      const t = h('div', { class: 'tag' + (f.isBot ? ' bot' : ''), style: { '--pc': f.color } }, f.label, !f.isBot ? h('small', {}, input.label(f.dev, 'move')) : null);
+      // Au début de la manche, une bulle rappelle les touches au-dessus de chaque joueur.
+      const coach = !f.isBot ? h('div', { class: 'coach' }, keyHints(game, f, true).map(([k, v]) => h('span', {}, h('kbd', {}, k), v))) : null;
+      const t = h('div', { class: 'tag' + (f.isBot ? ' bot' : ''), style: { '--pc': f.color } }, f.label, !f.isBot ? h('small', {}, input.label(f.dev, 'move')) : null, coach);
+      if (coach) t.coach = coach;
       this.el.appendChild(t);
       return t;
     });
@@ -83,6 +86,7 @@ export class Hud {
       this._v.set(f.x, f.y + (g.crownHolder === f ? 3.0 : 2.25) * f.model.root.scale.y, f.z);
       const p = this.app.stage.project(this._v, this._p);
       tag.style.opacity = '1';
+      if (tag.coach) tag.coach.classList.toggle('on', g.time < 7 && g.state !== 'end');
       tag.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -100%)`;
     });
     // Annonce d'un mini-jeu (ex. la couleur de la Mémoire du Roi)
@@ -109,13 +113,25 @@ export class Hud {
   dispose() { this.el.remove(); }
 }
 
+// Touches utiles dans ce mini-jeu : [touche, ce qu'elle fait].
+export function keyHints(game, f, short = false) {
+  const m = game.meta;
+  const out = [];
+  let moves = 1;
+  try { moves = game.speedMul(f); } catch (e) { moves = 1; }
+  if (moves !== 0) out.push([input.label(f.dev, 'move'), 'Bouger']);
+  if (m.controls.action && m.controls.action !== '—') out.push([input.label(f.dev, short ? 'action' : 'action'), m.controls.action]);
+  if (m.controls.jump && m.controls.jump !== '—') out.push([input.label(f.dev, 'jump'), m.controls.jump]);
+  return out;
+}
+
 // Carte de règles + tutoriel de 3 secondes avant chaque manche.
 export function introCard(app, game, match, humans) {
   const m = game.meta;
   const fam = FAMILIES[m.family];
   const ctrl = humans.length
     ? humans.map((f) => h('div', { class: 'ic-ctrl', style: { '--pc': f.color } }, h('b', {}, f.label),
-      h('span', {}, h('kbd', {}, input.label(f.dev, 'move')), 'Bouger'),
+      keyHints(game, f).some(([, v]) => v === 'Bouger') ? h('span', {}, h('kbd', {}, input.label(f.dev, 'move')), 'Bouger') : null,
       h('span', {}, h('kbd', {}, input.label(f.dev, 'actionLong')), m.controls.action),
       m.controls.jump !== '—' ? h('span', {}, h('kbd', {}, input.label(f.dev, 'jumpLong')), m.controls.jump) : null))
     : [h('div', { class: 'ic-ctrl' }, 'Démonstration : 4 bots')];
@@ -124,7 +140,7 @@ export function introCard(app, game, match, humans) {
   const shared = devs.includes('kb1') && devs.includes('kb2');
   const bar = h('i');
   const el = h('div', { class: 'intro-card' },
-    h('div', { class: 'ic-top' }, h('span', { class: 'fam', style: { background: fam.color } }, fam.name), h('span', { class: 'ic-round' }, 'Manche ' + match.roundNo + ' / ' + match.opts.rounds)),
+    h('div', { class: 'ic-top' }, h('span', { class: 'fam', style: { background: fam.color } }, fam.name), h('span', { class: 'ic-round' }, match.sudden ? 'Mort subite' : 'Manche ' + match.roundNo + ' / ' + match.opts.rounds)),
     h('h1', {}, m.name),
     game.variant ? h('div', { class: 'ic-variant' }, 'Variante corsée') : null,
     h('p', { class: 'ic-rule' }, m.rule),
