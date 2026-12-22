@@ -47,6 +47,7 @@ export class Memoire extends MiniGame {
     this.sign = new THREE.Mesh(new THREE.PlaneGeometry(8, 2), new THREE.MeshBasicMaterial({ map: this.signTex, transparent: true }));
     this.sign.position.set(0, 4.2, -STEP * 1.9);
     this.sign.rotation.x = -0.5;
+    this.sign.visible = false; // l'annonce passe par le bandeau de l'interface (toujours visible)
     this.group.add(this.sign);
     this.drawSign('Regarde bien…', '#ffffff');
     this.round = 0;
@@ -66,6 +67,8 @@ export class Memoire extends MiniGame {
     g.lineWidth = 10; g.strokeStyle = '#2a1530'; g.strokeText(text, 256, 68);
     g.fillStyle = color; g.fillText(text, 256, 68);
     this.signTex.needsUpdate = true;
+    // Bandeau en haut de l'écran : grand, avec une pastille de la couleur annoncée.
+    this.callout = { text, color, swatch: this.phase === 'call' || this.phase === 'drop' ? color : null, key: text + this.round };
   }
 
   spawn() {
@@ -87,6 +90,21 @@ export class Memoire extends MiniGame {
     const t = this.tileAt(x, z);
     if (!t || t.y < -0.25) return false;
     return Math.abs(x - t.x) < T / 2 + 0.2 && Math.abs(z - t.z) < T / 2 + 0.2;
+  }
+
+  // Sur la bonne dalle, on résiste mieux : poussée divisée par deux pendant l'annonce,
+  // et plus aucune poussée quand il ne reste que cette dalle.
+  onSafeTile(f) {
+    const t = this.tileAt(f.x, f.z);
+    return !!t && t.color === this.target && Math.abs(f.x - t.x) < T / 2 && Math.abs(f.z - t.z) < T / 2;
+  }
+
+  knock(f, nx, nz, power, stun, by, friendly) {
+    if (this.state === 'play' && (this.phase === 'call' || this.phase === 'drop') && this.onSafeTile(f)) {
+      if (this.phase === 'drop') { this.fx.ring(f.x, 0.3, f.z, 0xffe27a, 1.4, 0.3); return; }
+      power *= 0.5;
+    }
+    super.knock(f, nx, nz, power, stun, by, friendly);
   }
 
   onAction(f) {
@@ -132,6 +150,7 @@ export class Memoire extends MiniGame {
         this.phase = 'call';
         this.target = Math.floor(rand(0, 9));
         this.phaseT = Math.max(1.7, 3.0 - r * 0.15);
+        this.phase = 'call';
         this.drawSign(COLORS[this.target][0] + ' !', COLORS[this.target][1]);
         sfx.count();
         break;

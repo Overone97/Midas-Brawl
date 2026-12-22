@@ -18,6 +18,7 @@ import { rankOnline } from '../net/rankonline.js';
 import { LOOT_VALUE } from '../minigames/base.js';
 import { pickChaos, chaosWheel, WHEEL_TIME, CHAOS_MODS } from './chaos.js';
 import { Emotes } from '../ui/emotes.js';
+import { account, levelOf, ROUND_XP, MATCH_XP, MATCH_WIN_XP } from '../meta/account.js';
 
 const STEP = 1 / 60;
 const PLACE_POINTS = [4, 2, 1, 0];
@@ -213,6 +214,15 @@ export class MatchScreen {
     this.lastLoot = 0;
     for (const f of this.fighters) if (this.isLocalHuman(f)) this.lastLoot += (f.loot || 0) * LOOT_VALUE;
     this.lastCoins += this.lastLoot;
+    // Niveau de compte : XP selon la meilleure place des joueurs de cet appareil.
+    this.lastXp = null;
+    const mine = sides.filter((sd) => sd.fighters.some((f) => this.isLocalHuman(f)));
+    if (mine.length) {
+      const best = Math.min(...mine.map((sd) => sd.place));
+      const xp = n === 2 ? (best === 1 ? ROUND_XP[0] : ROUND_XP[3]) : ROUND_XP[best - 1] || ROUND_XP[3];
+      this.lastXp = account.add(xp, { rounds: 1, roundWins: best === 1 ? 1 : 0 });
+      this.levelUp(this.lastXp);
+    }
     const cm = (this.chaos && this.chaos.mods.coins) || 1;
     this.lastCoins *= cm;
     this.lastLoot *= cm;
@@ -260,10 +270,20 @@ export class MatchScreen {
       h('h2', {}, 'Manche ' + this.roundNo + ' / ' + this.opts.rounds),
       h('div', { class: 'rr-list' }, rows),
       this.lastCoins ? h('div', { class: 'rr-coins' }, '+' + this.lastCoins + ' pièces d\'or', h('small', {}, (this.lastLoot ? 'Dont ' + this.lastLoot + ' ramassées sur l\'arène · ' : '') + (this.chaos && this.chaos.mods.coins ? 'Pièces doubles ! · ' : '') + 'Total : ' + wallet.or + ' · à dépenser dans la Boutique')) : null,
+      this.lastXp ? h('div', { class: 'rr-xp' }, '+' + this.lastXp.xp + ' XP · Niveau ' + this.lastXp.after + ' (' + Math.round(levelOf(account.xp).k * 100) + ' %)') : null,
       h('div', { class: 'rr-next' }, last ? 'Valider pour voir le podium' : 'Valider pour la manche suivante'),
       this.emoteHint());
     this.app.ui.appendChild(this.resultsEl);
     rows.forEach((r, i) => setTimeout(() => { r.classList.add('in'); sfx.point(); }, 150 + i * 140));
+  }
+
+  // Passage de niveau : bandeau, fanfare et pièces d'or.
+  levelUp(r) {
+    if (!r || r.after <= r.before) return;
+    setTimeout(() => {
+      sfx.fanfare();
+      this.app.toast('Niveau ' + r.after + ' atteint ! +' + r.coins + ' pièces d\'or');
+    }, 1400);
   }
 
   emoteHint() {
@@ -353,6 +373,11 @@ export class MatchScreen {
     sfx.fanfare();
     const winners = byStep.get(0) || [];
     const bonus = winners.filter((f) => this.isLocalHuman(f)).length * PODIUM_BONUS;
+    if (this.fighters.some((f) => this.isLocalHuman(f)) && !this.xpDone) {
+      this.xpDone = true;
+      const won = winners.some((f) => this.isLocalHuman(f));
+      this.levelUp(account.add(MATCH_XP + (won ? MATCH_WIN_XP : 0), { matches: 1, wins: won ? 1 : 0 }));
+    }
     if (bonus) { wallet.add('or', bonus); setTimeout(() => sfx.coin(3), 1200); }
     setTimeout(() => winners.forEach((f, i) => setTimeout(() => cry(f.def.cry), i * 500)), 900);
     for (const f of this.fighters) if (f.isBot) setTimeout(() => this.emotes && this.emotes.maybeBot(f, f.podiumStep === 0 ? 0.9 : 0.35), 2200);

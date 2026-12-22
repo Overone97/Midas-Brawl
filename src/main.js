@@ -16,6 +16,8 @@ import { PhonePad } from './ui/phonepad.js';
 import { phones } from './net/phones.js';
 import { ContactsScreen, presence } from './ui/contacts.js';
 import { OnlineMenu, OnlineLobby, JoinScreen, NetOverlay } from './ui/online.js';
+import { ProfileScreen } from './ui/profile.js';
+import { cloud } from './net/cloud.js';
 
 const canvas = document.getElementById('gl');
 const stage = new Stage(canvas);
@@ -40,8 +42,11 @@ const app = {
     contacts: () => new ContactsScreen(),
     join: (code) => new JoinScreen(code),
     onlineLobby: (s) => new OnlineLobby(s),
+    profile: () => new ProfileScreen(),
   },
   net: null,
+  // Petit message en haut de l'écran (hors combat).
+  toast(text) { const t = document.createElement('div'); t.className = 'gtoast'; t.textContent = text; document.body.appendChild(t); setTimeout(() => t.remove(), 2600); },
   go(next) {
     if (this.screen) this.screen.exit();
     this.screen = next;
@@ -95,7 +100,8 @@ if (demo) {
 }
 document.getElementById('boot')?.remove();
 phones.app = app;
-if (!demo && !params.get('pad')) presence.start(app);
+if (!demo && !params.get('pad')) { presence.start(app); cloud.init(app); }
+app.cloud = cloud;
 
 let last = performance.now();
 function frame(now) {

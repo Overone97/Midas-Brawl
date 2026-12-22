@@ -35,6 +35,8 @@ export class Hud {
       this.el.appendChild(t);
       return t;
     });
+    this.callout = h('div', { class: 'callout' });
+    this.el.appendChild(this.callout);
     this.toasts = h('div', { class: 'toasts' });
     this.el.appendChild(this.toasts);
     app.ui.appendChild(this.el);
@@ -83,6 +85,18 @@ export class Hud {
       tag.style.opacity = '1';
       tag.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -100%)`;
     });
+    // Annonce d'un mini-jeu (ex. la couleur de la Mémoire du Roi)
+    const co = g.callout;
+    const ck = co ? co.key + (co.swatch || '') : '';
+    if (ck !== this.calloutKey) {
+      this.calloutKey = ck;
+      this.callout.innerHTML = '';
+      this.callout.className = 'callout' + (co ? ' on' : '') + (co && co.swatch ? ' big' : '');
+      if (co) {
+        if (co.swatch) this.callout.style.setProperty('--cc', co.swatch);
+        this.callout.append(co.swatch ? h('i', {}) : '', h('b', { style: { color: co.color } }, co.text), co.swatch ? h('i', {}) : '');
+      }
+    }
     // Annonces d'élimination
     while (g.events.length) {
       const e = g.events.shift();

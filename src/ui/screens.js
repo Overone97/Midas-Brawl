@@ -50,6 +50,8 @@ export class TitleScreen {
   exit() { this.el.remove(); }
 }
 
+import { levelChip } from './profile.js';
+
 export class MainMenu {
   enter(app) {
     this.app = app;
@@ -60,6 +62,7 @@ export class MainMenu {
       { label: 'Jouer en ligne', sub: 'Crée un salon et invite tes amis avec un code', onSelect: () => app.go(app.screens.onlineMenu()) },
       { label: 'Classé', sub: 'De Bronze à Challenger, contre des bots de niveau 1 à 20', onSelect: () => app.go(app.screens.ranked()) },
       { label: 'Amis', sub: 'Ton code ami, tes contacts en ligne et les invitations', onSelect: () => app.go(app.screens.contacts()) },
+      { label: 'Profil', sub: 'Ton niveau et la sauvegarde avec Google', onSelect: () => app.go(app.screens.profile()) },
       { label: 'Boutique', sub: 'Des tenues à acheter avec tes pièces d\'or', onSelect: () => app.go(app.screens.shop()), badge: '● ' + wallet.or },
       { label: 'Options', sub: 'Son, image et commandes', onSelect: () => app.go(new OptionsScreen()) },
     ], { onBack: () => app.go(new TitleScreen()) });
@@ -67,6 +70,7 @@ export class MainMenu {
     this.el = h('div', { class: 'screen main-menu' },
       h('div', { class: 'mm-panel' },
         logo(true),
+        levelChip(),
         h('div', { class: 'mm-orn' }),
         this.menu.el,
         h('div', { class: 'mm-orn' }),

@@ -79,5 +79,7 @@ export const store = {
     } catch {
       /* ignore */
     }
+    if (this.onSet) this.onSet(key);
   },
+  onSet: null, // appelé après chaque écriture (sauvegarde en ligne)
 };
