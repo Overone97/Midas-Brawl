@@ -12,6 +12,7 @@ export const SKINS = [
   { id: 'fantome', name: 'Fantôme', price: 500, cur: 'or', hue: 0.5, sat: 0.35, light: 1.25, emissive: '#5fd8ff', ei: 0.3 },
   { id: 'royal', name: 'Or royal', price: 0, cur: 'or', exclusive: 'Coffre du jour : 7 jours de suite', hue: 0.8, sat: 0.6, light: 0.7 },
   { id: 'eclat', name: 'Éclat du champion', price: 0, cur: 'or', exclusive: 'Débloque 5 badges', hue: 0.12, sat: 0.5, light: 1.2 },
+  { id: 'orrose', name: 'Or rose', price: 0, cur: 'or', exclusive: 'Parrainage : un ami venu par ton lien joue 3 parties', hue: 0.02, sat: 0.45, light: 1.05, metal: 0.75, rough: 0.25 },
   { id: 'diamant', name: 'Diamant', price: 300, cur: 'gemmes', premium: true, hue: 0.54, sat: 0.45, light: 1.3, metal: 0.55, rough: 0.05, emissive: '#bfefff', ei: 0.4 },
   { id: 'lave', name: 'Lave royale', price: 300, cur: 'gemmes', premium: true, hue: 0.03, sat: 0.9, light: 0.42, rough: 0.6, emissive: '#ff4a00', ei: 0.75 },
 ];

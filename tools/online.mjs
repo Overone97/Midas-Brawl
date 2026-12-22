@@ -106,6 +106,6 @@ try {
   await host.screenshot({ path: '/tmp/mb-online-host.jpg' });
   await guest.screenshot({ path: '/tmp/mb-online-guest.jpg' });
 }
-console.log('ERRORS', errors.length ? errors.filter((e) => !e.includes('GPU stall')).slice(0, 12).join('\n') : 'none');
+console.log('ERRORS', errors.length ? errors.filter((e) => !e.includes('GPU stall') && !e.includes('ERR_FILE_NOT_FOUND')).slice(0, 12).join('\n') : 'none');
 await browser.close();
 mock.close();

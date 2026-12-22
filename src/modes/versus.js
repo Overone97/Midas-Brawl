@@ -10,7 +10,7 @@ import { byId, TEAM_INFO } from '../characters/roster.js';
 import { GAMES } from '../minigames/index.js';
 import { buildBackdrop } from '../engine/backdrop.js';
 import { decorCrown } from '../minigames/decor.js';
-import { music, sfx, cry } from '../audio/audio.js';
+import { music, sfx, cry, trackFor } from '../audio/audio.js';
 import { store, pick } from '../engine/util.js';
 import { wallet, ROUND_COINS, PODIUM_BONUS } from '../meta/shop.js';
 import { ranked, rankOf } from '../meta/ranked.js';
@@ -20,7 +20,11 @@ import { pickChaos, chaosWheel, WHEEL_TIME, CHAOS_MODS } from './chaos.js';
 import { Emotes } from '../ui/emotes.js';
 import { trophy, cupWins } from './cups.js';
 import { badges } from '../meta/badges.js';
-import { challenge, challengeScore } from '../meta/challenge.js';
+import { challenge, challengeScore, todayChallenge } from '../meta/challenge.js';
+import { referral } from '../meta/social.js';
+import { sendDefi } from '../ui/defi.js';
+import { profile } from '../meta/profile.js';
+import { presence } from '../ui/contacts.js';
 import { account, levelOf, ROUND_XP, MATCH_XP, MATCH_WIN_XP } from '../meta/account.js';
 
 const STEP = 1 / 60;
@@ -92,7 +96,7 @@ export class MatchScreen {
     this.crowned = this.sudden ? null : this.crownFighter();
     const game = (this.game = new G({ stage: this.app.stage, fx: this.app.fx, fighters: this.fighters, variant: this.opts.variant, teamMode: this.teamMode, mods: this.chaos ? this.chaos.mods : null, crown: this.crowned }));
     game.setup();
-    music.play(G.meta.world);
+    music.play(G.meta.world, trackFor(G.meta.family, !!this.sudden));
     this.hud = new Hud(this.app, game, this);
     this.acc = 0;
     if (this.chaos) {
@@ -255,15 +259,20 @@ export class MatchScreen {
       this.levelUp(this.lastXp);
     }
     // Défi du jour : score de l'essai, enregistré ici et envoyé au classement.
-    if (this.opts.challenge && !this.challengeScore) {
+    if ((this.opts.challenge || this.opts.defi) && !this.challengeScore) {
       const me = this.fighters.find((f) => !f.isBot);
       const sd = sides.find((x) => x.fighters.includes(me));
       const score = (this.challengeScore = challengeScore(sd ? sd.place : 4, me.alive, me.elimTime, this.game.rankScore(me)));
+    }
+    if (this.opts.challenge && this.challengeScore && this.challengeBest == null) {
+      const score = this.challengeScore;
       const d = challenge.record(score);
       this.challengeBest = d.best;
       rankOnline.dailySubmit(score, ranked.pts).then((r) => { this.challengeOnline = r; if (this.chEl && r && r.me) this.chEl.lastChild.textContent = 'Record du jour : ' + r.me.best + ' · ' + r.me.pos + 'e sur ' + r.total + ' joueurs'; }, () => {});
     }
-    const cm = (this.chaos && this.chaos.mods.coins) || 1;
+    // Entre amis (au moins 2 humains, sur ce PC ou en ligne) : pièces doublées.
+    this.duo = this.fighters.filter((f) => !f.isBot).length >= 2;
+    const cm = ((this.chaos && this.chaos.mods.coins) || 1) * (this.duo ? 2 : 1);
     this.lastCoins *= cm;
     this.lastLoot *= cm;
     if (this.lastCoins) wallet.add('or', this.lastCoins);
@@ -309,8 +318,8 @@ export class MatchScreen {
     this.resultsEl = h('div', { class: 'results' },
       h('h2', {}, this.sudden ? 'Mort subite' : 'Manche ' + this.roundNo + ' / ' + this.opts.rounds),
       h('div', { class: 'rr-list' }, rows),
-      this.lastCoins ? h('div', { class: 'rr-coins' }, '+' + this.lastCoins + ' pièces d\'or', h('small', {}, (this.lastLoot ? 'Dont ' + this.lastLoot + ' ramassées sur l\'arène · ' : '') + (this.chaos && this.chaos.mods.coins ? 'Pièces doubles ! · ' : '') + 'Total : ' + wallet.or + ' · à dépenser dans la Boutique')) : null,
-      this.challengeScore ? (this.chEl = h('div', { class: 'rr-challenge' }, 'Score du défi : ' + this.challengeScore, h('small', {}, 'Record du jour : ' + this.challengeBest))) : null,
+      this.lastCoins ? h('div', { class: 'rr-coins' }, '+' + this.lastCoins + ' pièces d\'or', h('small', {}, (this.lastLoot ? 'Dont ' + this.lastLoot + ' ramassées sur l\'arène · ' : '') + (this.chaos && this.chaos.mods.coins ? 'Pièces doubles ! · ' : '') + (this.duo ? 'Entre amis : ×2 · ' : '') + 'Total : ' + wallet.or + ' · à dépenser dans la Boutique')) : null,
+      this.challengeScore ? (this.chEl = h('div', { class: 'rr-challenge' }, 'Score du défi : ' + this.challengeScore, h('small', {}, this.opts.defi ? (this.challengeScore > this.opts.defi.score ? 'Tu bats ' + this.opts.defi.name + ' (' + this.opts.defi.score + ') !' : 'À battre : ' + this.opts.defi.score) : 'Record du jour : ' + this.challengeBest))) : null,
       this.lastXp ? h('div', { class: 'rr-xp' }, '+' + this.lastXp.xp + ' XP · Niveau ' + this.lastXp.after + ' (' + Math.round(levelOf(account.xp).k * 100) + ' %)') : null,
       h('div', { class: 'rr-next' }, last ? 'Valider pour voir le podium' : 'Valider pour la manche suivante'),
       this.emoteHint());
@@ -353,6 +362,12 @@ export class MatchScreen {
   }
 
   // ---------- Podium ----------
+  sendChallengeDefi() {
+    const me = this.fighters.find((f) => !f.isBot);
+    const ch = todayChallenge();
+    sendDefi(this.app, { g: ch.G.meta.id, m: ch.mod.id, r: ch.rivals, c: me.def.id, s: this.challengeScore, n: profile.name, G: ch.G });
+  }
+
   startPodium() {
     this.cleanupRound();
     this.phase = 'podium';
@@ -441,6 +456,8 @@ export class MatchScreen {
       this.mstats.won = won;
       this.newBadges = badges.check(this.mstats);
       this.newBadges.forEach((b, i) => setTimeout(() => { sfx.crown(); this.app.toast('Badge débloqué : ' + b.name + (b.coins ? ' (+' + b.coins + ' pièces d\'or)' : '')); }, 2600 + i * 2700));
+      // Parrainage : 3 parties après être arrivé par le lien d'un ami.
+      if (!this.opts.tutorial && referral.played()) { setTimeout(() => { sfx.crown(); this.app.toast('Parrainage réussi : tenue Or rose débloquée, pour toi et ton parrain !'); }, 2000 + this.newBadges.length * 2700); presence.beat(); }
     }
     if (bonus) { wallet.add('or', bonus); setTimeout(() => sfx.coin(3), 1200); }
     setTimeout(() => winners.forEach((f, i) => setTimeout(() => cry(f.def.cry), i * 500)), 900);
@@ -489,8 +506,12 @@ export class MatchScreen {
       { label: 'Rejouer', onSelect: () => app.quickPlay() },
       this.opts.first ? { label: 'Inviter un ami', onSelect: () => app.go(app.screens.onlineMenu()) } : { label: 'Changer de perso', onSelect: () => app.go(app.screens.select({ then: () => app.quickPlay() })) },
       { label: 'Menu principal', onSelect: () => app.go(app.screens.mainMenu()) },
+    ] : this.opts.defi ? [
+      { label: 'Continuer', onSelect: () => app.go(app.screens.defi(this.opts.defi, { last: this.challengeScore, best: this.opts.defi.best })) },
+      { label: 'Menu principal', onSelect: () => app.go(app.screens.mainMenu()) },
     ] : this.opts.challenge ? [
       { label: 'Retour au défi', onSelect: () => this.app.go(this.app.screens.challenge({ last: this.challengeScore })) },
+      { label: 'Défier un ami', sub: 'Envoie ce score à battre', onSelect: () => this.sendChallengeDefi() },
       { label: 'Menu principal', onSelect: () => this.app.go(this.app.screens.mainMenu()) },
     ] : this.opts.ranked ? [
       { label: 'Continuer', onSelect: () => this.app.go(this.app.screens.ranked({ last: rk })) },

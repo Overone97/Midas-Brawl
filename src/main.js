@@ -3,7 +3,7 @@ import { cupOpts } from './modes/cups.js';
 import { Stage } from './engine/stage.js';
 import { FX } from './engine/fx.js';
 import { input } from './input/input.js';
-import { unlockAudio } from './audio/audio.js';
+import { unlockAudio, music } from './audio/audio.js';
 import { ROSTER } from './characters/roster.js';
 import { renderPortraits, renderTurnaround } from './characters/model.js';
 import { preloadModels } from './characters/assets.js';
@@ -17,11 +17,14 @@ import { ShopScreen } from './ui/shop.js';
 import { RankedScreen } from './ui/ranked.js';
 import { PhonePad } from './ui/phonepad.js';
 import { phones } from './net/phones.js';
-import { ContactsScreen, presence } from './ui/contacts.js';
+import { ContactsScreen, presence, friends } from './ui/contacts.js';
+import { profile } from './meta/profile.js';
 import { OnlineMenu, OnlineLobby, JoinScreen, NetOverlay } from './ui/online.js';
 import { ProfileScreen } from './ui/profile.js';
 import { DailyScreen } from './ui/daily.js';
 import { ChallengeScreen } from './ui/challenge.js';
+import { DefiScreen } from './ui/defi.js';
+import { defi, referral } from './meta/social.js';
 import { cloud } from './net/cloud.js';
 
 const canvas = document.getElementById('gl');
@@ -50,6 +53,7 @@ const app = {
     profile: () => new ProfileScreen(),
     daily: () => new DailyScreen(),
     challenge: (o) => new ChallengeScreen(o),
+    defi: (d, o) => new DefiScreen(d, o),
   },
   net: null,
   onboarding,
@@ -66,7 +70,7 @@ const app = {
 };
 window.__midas = app;
 // Outils de test (galerie des personnages).
-app.dev = { renderTurnaround, ROSTER };
+app.dev = { renderTurnaround, ROSTER, music };
 // Avance rapide sans rendu (tests automatiques).
 app.ff = (sec, ev) => {
   for (let i = 0; i < sec * 60; i++) {
@@ -103,6 +107,9 @@ if (demo) {
 } else if (params.get('pad')) {
   // Ce téléphone devient une manette pour l'écran du jeu.
   app.go(new PhonePad(params.get('pad')));
+} else if (params.get('defi') && defi.decode(params.get('defi'))) {
+  // Lien de défi d'un ami : on arrive directement sur l'épreuve.
+  app.go(new DefiScreen(defi.decode(params.get('defi'))));
 } else if (params.get('salon')) {
   // Lien d'invitation : on rejoint directement le salon.
   app.go(new JoinScreen(params.get('salon')));
@@ -110,6 +117,11 @@ if (demo) {
   app.go(new TitleScreen());
 }
 document.getElementById('boot')?.remove();
+// Lien d'invitation d'un ami (?ami=CODE) : il devient ton ami et ton parrain.
+if (params.get('ami') && referral.arrive(params.get('ami'), profile.code)) {
+  friends.add(params.get('ami'));
+  setTimeout(() => app.toast('Un ami t\'a invité ! Joue 3 parties pour gagner la tenue Or rose, pour toi et pour lui.'), 1500);
+}
 phones.app = app;
 if (!demo && !params.get('pad')) { presence.start(app); cloud.init(app); }
 }

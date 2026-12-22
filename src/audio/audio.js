@@ -41,7 +41,7 @@ export function unlockAudio() {
   const d = noiseBuf.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = nativeRandom() * 2 - 1;
   applyVolumes();
-  if (music.pending) { const p = music.pending; music.pending = null; music.play(p); }
+  if (music.pending) { const p = music.pending; music.pending = null; music.play(p, music.pendingTrack); }
 }
 
 export function applyVolumes() {
@@ -263,6 +263,10 @@ function buildSong(th) {
   return { mel, chords: progAll.map((r) => [r, r + 2, r + 4].map((d) => th.key + deg(d))), roots: progAll.map((r) => th.key - 12 + deg(r)) };
 }
 
+// Morceau à essayer pour chaque thème (fichier docs/music/NOM.mp3).
+const FILE_OF = { menu: 'accueil', podium: 'victoire' };
+export const trackFor = (family, sudden) => (sudden ? 'mortsubite' : family === 'collecte' ? 'collecte' : family === 'reflexes' ? 'reflexes' : 'bagarre');
+
 const music = {
   current: null,
   timer: null,
@@ -270,13 +274,41 @@ const music = {
   nextT: 0,
   pending: null,
   song: null,
-  play(name) {
-    if (this.current === name) return;
-    if (!ctx) { this.pending = name; return; }
+  // Musiques d'Alan (fichiers MP3 dans music/) ; si le fichier manque,
+  // on garde la musique synthétisée du thème.
+  missing: new Set(),
+  play(name, track = FILE_OF[name]) {
+    const key = name + '|' + (track || '');
+    if (this.current === key) return;
+    if (!ctx) { this.pending = name; this.pendingTrack = track; return; }
     this.stop();
+    if (track && !this.missing.has(track)) { this.playFile(name, track, key); return; }
+    this.playSynth(name, key);
+  },
+  playFile(name, track, key) {
+    const a = new Audio('music/' + track + '.mp3');
+    a.loop = track !== 'victoire';
+    a.crossOrigin = 'anonymous';
+    this.current = key;
+    this.audio = a;
+    const bus = (this.bus = ctx.createGain());
+    bus.gain.value = 0.0001;
+    bus.gain.linearRampToValueAtTime(1, now() + 0.6);
+    bus.connect(musicBus);
+    try { ctx.createMediaElementSource(a).connect(bus); } catch { /* lecture directe */ }
+    const fail = () => {
+      if (this.audio !== a) return;
+      this.missing.add(track);
+      this.stop(0.05);
+      this.playSynth(name, key);
+    };
+    a.addEventListener('error', fail);
+    a.play().catch((e) => { if (e && e.name !== 'NotAllowedError') fail(); });
+  },
+  playSynth(name, key) {
     const th = THEMES[name];
     if (!th) return;
-    this.current = name;
+    this.current = key;
     this.th = th;
     this.song = buildSong(th);
     this.step = 0;
@@ -289,6 +321,7 @@ const music = {
     this.timer = setInterval(() => this.tick(), 25);
   },
   stop(fade = 0.4) {
+    if (this.audio) { const a = this.audio; this.audio = null; setTimeout(() => { a.pause(); a.src = ''; }, fade * 1000 + 50); }
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
     if (this.bus && ctx) {

@@ -73,6 +73,13 @@ const TEX = {
     g.fillStyle = gr; g.fillRect(0, 0, s, s);
     for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(255,255,255,${0.4 + R() * 0.6})`; g.beginPath(); const x = R() * s, y = R() * s, r = 1 + R() * 3; g.moveTo(x, y - r * 2); g.lineTo(x + r * 0.5, y); g.lineTo(x, y + r * 2); g.lineTo(x - r * 0.5, y); g.fill(); }
   }),
+  // Or rose : récompense du parrainage (toi et l'ami que tu as fait venir).
+  orrose: () => canvasTex('orrose', (g, s) => {
+    const gr = g.createLinearGradient(0, 0, s, s);
+    gr.addColorStop(0, '#ffd9cf'); gr.addColorStop(0.5, '#f0a890'); gr.addColorStop(1, '#c87a68');
+    g.fillStyle = gr; g.fillRect(0, 0, s, s);
+    for (let i = 0; i < 18; i++) { g.strokeStyle = `rgba(255,240,235,${0.25 + R() * 0.35})`; g.lineWidth = 2 + R() * 4; g.beginPath(); const y = R() * s; g.moveTo(0, y); g.bezierCurveTo(s * 0.3, y - 30, s * 0.7, y + 30, s, y); g.stroke(); }
+  }),
   bronze: () => canvasTex('bronze', (g, s) => {
     g.fillStyle = '#b07a3a'; g.fillRect(0, 0, s, s);
     for (let i = 0; i < 40; i++) {
@@ -148,6 +155,7 @@ export const SKIN_LOOKS = {
   diamant: { map: 'diamant', emap: 'diamantE', ei: 1.4, metal: 0.6, rough: 0.04, flat: true, face: '#e6f8ff', faceMetal: 0.3, acc: 'cristaux' },
   royal: { map: 'royal', emap: 'royalE', ei: 0.6, metal: 0.25, rough: 0.55, face: '#ffe0c8', acc: 'couronne' },
   eclat: { map: 'eclat', metal: 0.7, rough: 0.2, face: '#fff4dc', faceMetal: 0.3, emissive: '#ffe9a8', ei: 0.25, acc: 'laurier' },
+  orrose: { map: 'orrose', metal: 0.8, rough: 0.25, face: '#ffe2d8', faceMetal: 0.3, acc: 'couronne' },
   lave: { map: 'lave', emap: 'laveE', ei: 1.6, metal: 0.1, rough: 0.8, face: '#5a3a34', pulse: true, acc: 'flammes' },
 };
 

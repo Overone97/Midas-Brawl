@@ -11,6 +11,7 @@ import { profile, cleanName } from '../meta/profile.js';
 import { store } from '../engine/util.js';
 import { rankOnline } from '../net/rankonline.js';
 import { sfx, music } from '../audio/audio.js';
+import { referral, shareLink, SITE, REF_GAMES } from '../meta/social.js';
 
 const cleanFriend = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
 const BEAT = 20000, ONLINE = 45000;
@@ -62,6 +63,9 @@ export const presence = {
   beat() {
     if (!this.online) return;
     this.ch.send({ k: 'here', code: profile.code, name: profile.name, salon: this.salon() });
+    // Parrainage : on prévient le parrain tant qu'il n'a pas confirmé.
+    const p = referral.get();
+    if (p && p.done && !p.acked) this.ch.send({ k: 'filleul', to: p.code, from: profile.code, name: profile.name });
   },
   onMessage(m) {
     if (!m || typeof m !== 'object') return;
@@ -72,6 +76,15 @@ export const presence = {
       // Un ami arrive : on lui répond tout de suite pour qu'il nous voie aussi.
       if (first) this.beat();
       this.changed();
+    } else if (m.k === 'filleul' && m.to === profile.code && typeof m.from === 'string') {
+      const from = m.from.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+      if (from.length !== 6) return;
+      if (!friends.has(from)) friends.add(from);
+      friends.rename(from, cleanName(m.name));
+      if (referral.rewardSponsor(from) && this.app) { sfx.crown(); this.app.toast((cleanName(m.name) || 'Ton ami') + ' a joué ' + REF_GAMES + ' parties grâce à toi : tenue Or rose débloquée !'); }
+      this.ch.send({ k: 'filleul-ok', to: from, from: profile.code });
+    } else if (m.k === 'filleul-ok' && m.to === profile.code) {
+      referral.ack();
     } else if (m.k === 'invite' && m.to === profile.code && friends.has(m.from) && typeof m.salon === 'string') {
       const f = friends.list().find((x) => x.code === m.from);
       const inv = { from: m.from, name: f ? f.name : m.from, salon: m.salon.slice(0, 4).toUpperCase(), t: Date.now() };
@@ -133,6 +146,17 @@ export class ContactsScreen {
     });
     const copy = h('button', { class: 'ol-copy', type: 'button' }, 'Copier');
     copy.addEventListener('click', () => navigator.clipboard?.writeText(me.code).then(() => { copy.textContent = 'Copié !'; setTimeout(() => (copy.textContent = 'Copier'), 1500); }, () => {}));
+    // Lien d'invitation : l'ami qui l'ouvre t'ajoute, et après 3 parties
+    // vous recevez tous les deux la tenue Or rose.
+    const invite = h('button', { class: 'ol-copy', type: 'button' }, 'Partager mon lien');
+    invite.addEventListener('click', () => shareLink(SITE + '?ami=' + me.code, 'Viens te battre pour la couronne de Midas avec moi !').then((r) => {
+      invite.textContent = r === 'copied' ? 'Lien copié !' : r === 'shared' ? 'Envoyé !' : invite.textContent;
+      if (r === 'shown') this.say('Ton lien : ' + SITE + '?ami=' + me.code);
+      setTimeout(() => (invite.textContent = 'Partager mon lien'), 1800);
+    }));
+    const p = referral.get();
+    const refNote = h('p', { class: 'ct-ref' }, 'Parrainage : un ami qui arrive par ton lien et joue ' + REF_GAMES + ' parties vous offre la tenue exclusive Or rose à tous les deux.' +
+      (referral.count() ? ' Amis parrainés : ' + referral.count() + '.' : '') + (p && !p.done ? ' Ton parrain t\'attend : partie ' + p.n + ' / ' + REF_GAMES + '.' : ''));
     this.status = h('p', { class: 'ol-status' });
     this.listWrap = h('div', { class: 'ct-list' });
     this.el = h('div', { class: 'screen main-menu contacts' },
@@ -141,6 +165,8 @@ export class ContactsScreen {
         h('div', { class: 'ct-row' }, h('label', {}, 'Pseudo'), this.nameField),
         h('div', { class: 'ct-row' }, h('label', {}, 'Ton code ami'), h('b', { class: 'ct-code' }, me.code), copy),
         h('div', { class: 'ct-row' }, h('label', {}, 'Ajouter'), this.addField, addBtn),
+        h('div', { class: 'ct-row' }, h('label', {}, 'Inviter'), invite),
+        refNote,
         this.status,
         this.listWrap)),
       hints([['▲ ▼', 'Choisir'], ['Valider', 'Ouvrir'], ['Retour', 'Menu']]));

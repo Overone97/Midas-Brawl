@@ -311,6 +311,7 @@ kbd { display: inline-block; font: 13px/1 var(--font); letter-spacing: .5px; col
 .ct-row { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
 .ct-row label { width: 120px; font: 600 15px system-ui; opacity: .9; }
 .ct-input { flex: 1; font: 20px var(--font); padding: 6px 10px; border-radius: 10px; border: 3px solid var(--ink); background: #fff8e6; color: var(--ink); min-width: 0; }
+.ct-ref { font: 13px system-ui; opacity: .85; margin: 4px 0 8px; line-height: 1.35; }
 .ct-input.code { letter-spacing: 4px; text-transform: uppercase; }
 .ct-code { font: 26px var(--font); letter-spacing: 4px; color: #ffe27a; flex: 1; }
 .ct-list { max-height: 40vh; overflow-y: auto; padding: 4px 14px 4px 0; }
@@ -486,3 +487,5 @@ body.phone-mode #gl, body.phone-mode #ui { display: none; }
 .intro-video { position: fixed; inset: 0; background: #000; display: grid; place-items: center; z-index: 50; pointer-events: auto; }
 .intro-video video { width: 100%; height: 100%; object-fit: contain; }
 .iv-skip { position: absolute; right: 28px; bottom: 24px; font: 22px var(--font); padding: 10px 22px; border-radius: 14px; border: 3px solid var(--ink); background: linear-gradient(#fff0a8, #ffc83d); color: var(--ink); cursor: pointer; }
+.df-verdict { font: 700 16px system-ui; margin: 6px 0; color: #ffd9a0; }
+.df-verdict.win { color: #8dff9a; }

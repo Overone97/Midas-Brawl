@@ -11,6 +11,8 @@ import { ranked } from '../meta/ranked.js';
 import { rankOnline } from '../net/rankonline.js';
 import { music, sfx } from '../audio/audio.js';
 import { store } from '../engine/util.js';
+import { sendDefi } from './defi.js';
+import { profile } from '../meta/profile.js';
 
 export class ChallengeScreen {
   constructor(opts = {}) { this.opts = opts; }
@@ -26,8 +28,9 @@ export class ChallengeScreen {
     this.menu = new MenuList([
       { label: 'Personnage', options: ROSTER.map((r) => r.name), value: this.char, onChange: (v) => { this.char = v; } },
       { label: left ? 'Jouer (essai ' + (c.tries + 1) + ' / ' + TRIES + ')' : 'Plus d\'essai aujourd\'hui', sub: left ? 'Une manche contre 3 bots difficiles' : 'Nouveau défi demain', big: true, disabled: !left, onSelect: () => this.play() },
+      c.best ? { label: 'Défier un ami', sub: 'Envoie ton record (' + c.best + ') à battre', onSelect: () => { sfx.confirm(); sendDefi(app, { g: this.ch.G.meta.id, m: this.ch.mod.id, r: this.ch.rivals, c: ROSTER[this.char].id, s: c.best, n: profile.name, G: this.ch.G }); } } : null,
       { label: 'Retour', onSelect: () => app.go(app.screens.mainMenu()) },
-    ], { onBack: () => app.go(app.screens.mainMenu()) });
+    ].filter(Boolean), { onBack: () => app.go(app.screens.mainMenu()) });
     const m = this.ch.G.meta, mod = this.ch.mod;
     this.board = h('div', { class: 'lb-list ch-board' }, h('p', { class: 'lb-note' }, 'Classement du jour…'));
     this.el = h('div', { class: 'screen main-menu challenge' },

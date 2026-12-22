@@ -1,0 +1,7 @@
+Musiques du jeu (MP3). Si un fichier manque, le jeu joue sa musique synthétisée.
+accueil.mp3     menus
+bagarre.mp3     mini-jeux de poussée, lancer, but, survie
+collecte.mp3    mini-jeux de collecte et de course
+reflexes.mp3    réflexes et mémoire
+mortsubite.mp3  mort subite
+victoire.mp3    podium (jouée une fois)
