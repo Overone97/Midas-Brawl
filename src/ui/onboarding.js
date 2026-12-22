@@ -10,7 +10,7 @@ import { Tuto } from '../minigames/tuto.js';
 import { input } from '../input/input.js';
 import { account } from '../meta/account.js';
 import { settings } from '../engine/settings.js';
-import { music, sfx } from '../audio/audio.js';
+import { music, sfx, vol } from '../audio/audio.js';
 
 export const onboarding = {
   done() { return !!store.get('onboarded', false) || (account.get ? (account.get().matches || 0) > 0 : false); },
@@ -54,7 +54,8 @@ export class IntroVideo {
     this.app = app;
     music.stop?.();
     const v = h('video', { src: 'intro.mp4', playsinline: '', autoplay: '' });
-    v.muted = false;
+    v.volume = Math.min(1, vol.master() * Math.max(vol.music() / 0.7, 0.0001));
+    v.muted = v.volume === 0;
     this.el = h('div', { class: 'intro-video' }, v, h('button', { class: 'iv-skip', onclick: () => this.skip() }, 'Passer ▶'));
     v.addEventListener('ended', () => this.skip());
     v.addEventListener('error', () => this.skip());

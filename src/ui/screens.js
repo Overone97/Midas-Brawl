@@ -131,9 +131,10 @@ export class MainMenu {
 export class OptionsScreen {
   enter(app) {
     this.app = app;
-    const vols = Array.from({ length: 11 }, (_, i) => i * 10 + ' %');
+    const vols = Array.from({ length: 11 }, (_, i) => (i ? i * 10 + ' %' : 'Coupé'));
     const q = ['auto', 'haute', 'moyenne', 'basse'];
     this.menu = new MenuList([
+      { label: 'Volume général', options: vols, value: Math.round((settings.master ?? 1) * 10), onChange: (v) => { settings.master = v / 10; applyVolumes(); saveSettings(); sfx.confirm(); } },
       { label: 'Musique', options: vols, value: Math.round(settings.music * 10), onChange: (v) => { settings.music = v / 10; applyVolumes(); saveSettings(); } },
       { label: 'Effets sonores', options: vols, value: Math.round(settings.sfx * 10), onChange: (v) => { settings.sfx = v / 10; applyVolumes(); saveSettings(); sfx.coin(); } },
       { label: 'Sons des menus', options: vols, value: Math.round((settings.ui ?? 0.8) * 10), onChange: (v) => { settings.ui = v / 10; applyVolumes(); saveSettings(); sfx.confirm(); } },

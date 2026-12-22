@@ -1,0 +1,31 @@
+// Réglages du son : à zéro, tout est coupé (bus, échos et musique MP3).
+import { createRequire } from 'node:module';
+import http from 'node:http';
+import { readFileSync, existsSync } from 'node:fs';
+import { join, extname } from 'node:path';
+const { chromium } = createRequire(import.meta.url)('playwright');
+// Petit serveur local : le site réel est servi en http (même origine pour les MP3).
+const root = join(process.cwd(), 'dist');
+const types = { '.html': 'text/html', '.mp3': 'audio/mpeg', '.bin': 'application/octet-stream' };
+const srv = http.createServer((q, r) => { const p = join(root, decodeURIComponent(q.url.split('?')[0]).replace(/^\/+/, '') || 'index.html'); if (!existsSync(p)) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'content-type': types[extname(p)] || 'application/octet-stream' }); r.end(readFileSync(p)); }).listen(0);
+const port = srv.address().port;
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
+const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+await page.addInitScript(() => { localStorage.setItem('midas.onboarded', 'true'); });
+const errors = [];
+page.on('pageerror', (e) => errors.push(e.message));
+await page.goto(`http://localhost:${port}/index.html?nomodels=1`);
+await page.waitForFunction(() => window.__midas && window.__midas.screen, null, { timeout: 60000 });
+await page.waitForFunction(() => window.__midas.screen.t > 0.6, null, { timeout: 30000 }).catch(() => {});
+await page.mouse.click(640, 360);
+await page.waitForTimeout(2500);
+const st = () => page.evaluate(() => JSON.stringify(window.__midas.dev.audioState()));
+console.log('menu :', await st());
+await page.evaluate(() => { for (const k of ['music', 'sfx', 'ui']) window.__midas.dev.settings[k] = 0; window.__midas.dev.applyVolumes(); });
+await page.waitForTimeout(400);
+console.log('à zéro :', await st());
+await page.evaluate(() => { window.__midas.dev.settings.music = 0.7; window.__midas.dev.settings.sfx = 0.9; window.__midas.dev.settings.master = 0; window.__midas.dev.applyVolumes(); });
+await page.waitForTimeout(400);
+console.log('général à zéro :', await st());
+console.log('ERRORS', errors.length ? errors.join('\n') : 'none');
+await browser.close(); srv.close();

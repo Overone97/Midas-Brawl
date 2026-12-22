@@ -3,7 +3,8 @@ import { cupOpts } from './modes/cups.js';
 import { Stage } from './engine/stage.js';
 import { FX } from './engine/fx.js';
 import { input } from './input/input.js';
-import { unlockAudio, music } from './audio/audio.js';
+import { unlockAudio, music, audioState, applyVolumes } from './audio/audio.js';
+import { settings } from './engine/settings.js';
 import { ROSTER } from './characters/roster.js';
 import { renderPortraits, renderTurnaround } from './characters/model.js';
 import { preloadModels } from './characters/assets.js';
@@ -70,7 +71,7 @@ const app = {
 };
 window.__midas = app;
 // Outils de test (galerie des personnages).
-app.dev = { renderTurnaround, ROSTER, music };
+app.dev = { renderTurnaround, ROSTER, music, audioState, applyVolumes, settings };
 // Avance rapide sans rendu (tests automatiques).
 app.ff = (sec, ev) => {
   for (let i = 0; i < sec * 60; i++) {

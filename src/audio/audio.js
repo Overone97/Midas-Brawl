@@ -5,7 +5,7 @@ import { THEMES } from './themes.js';
 import { nativeRandom } from '../engine/util.js';
 
 let ctx = null;
-let master, comp, musicBus, sfxBus, uiBus, reverb, reverbSend;
+let master, comp, musicBus, sfxBus, uiBus, reverb, reverbSend, sfxRev, musRev, uiRev;
 let noiseBuf = null;
 
 function mkReverb(c) {
@@ -36,6 +36,10 @@ export function unlockAudio() {
   reverbSend = ctx.createGain(); reverbSend.gain.value = 0.22;
   musicBus.connect(master); sfxBus.connect(master);
   reverbSend.connect(reverb); reverb.connect(master);
+  // Chaque famille de sons a son propre départ d'écho, réglé par son curseur :
+  // à zéro, plus rien ne passe (ni le son, ni son écho).
+  sfxRev = ctx.createGain(); musRev = ctx.createGain(); uiRev = ctx.createGain();
+  for (const r of [sfxRev, musRev, uiRev]) r.connect(reverbSend);
   master.connect(comp); comp.connect(ctx.destination);
   noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
   const d = noiseBuf.getChannelData(0);
@@ -44,12 +48,25 @@ export function unlockAudio() {
   if (music.pending) { const p = music.pending; music.pending = null; music.play(p, music.pendingTrack); }
 }
 
+// Courbe d'écoute : le curseur suit l'oreille (au carré) ; 0 = silence total.
+const curve = (v) => Math.max(0, Math.min(1, Number(v) || 0)) ** 2;
+export const vol = {
+  master: () => curve(settings.master ?? 1),
+  music: () => curve(settings.music) * 0.7,
+  sfx: () => curve(settings.sfx),
+  ui: () => curve(settings.ui ?? 0.8),
+};
 export function applyVolumes() {
+  if (music.audio) { music.audio.volume = music.direct ? Math.min(1, vol.music() * vol.master() * 1.6) : 1; music.audio.muted = vol.music() * vol.master() === 0; }
   if (!ctx) return;
-  musicBus.gain.value = settings.music * 0.55;
-  sfxBus.gain.value = settings.sfx;
-  uiBus.gain.value = settings.ui ?? 0.8;
+  const t = ctx.currentTime;
+  const set = (node, v) => { node.gain.cancelScheduledValues(t); node.gain.value = v; node.gain.setValueAtTime(v, t); };
+  set(master, 0.9 * vol.master());
+  set(musicBus, vol.music()); set(musRev, vol.music());
+  set(sfxBus, vol.sfx()); set(sfxRev, vol.sfx());
+  set(uiBus, vol.ui()); set(uiRev, vol.ui());
 }
+const revOf = (dest) => (dest === uiBus ? uiRev : dest === musicBus ? musRev : sfxRev);
 
 const now = () => ctx.currentTime;
 
@@ -74,7 +91,7 @@ function tone({ type = 'sine', f0 = 440, f1 = null, dur = 0.15, vol = 0.3, a = 0
   const g = ctx.createGain();
   env(g, st, a, vol, dur, rel);
   o.connect(g); g.connect(dest);
-  if (send) { const s = ctx.createGain(); s.gain.value = send; g.connect(s); s.connect(reverbSend); }
+  if (send) { const s = ctx.createGain(); s.gain.value = send; g.connect(s); s.connect(revOf(dest)); }
   o.start(st); o.stop(st + dur + rel * 6 + 0.05);
 }
 
@@ -91,7 +108,7 @@ function noise({ dur = 0.2, vol = 0.3, type = 'bandpass', f0 = 1000, f1 = null, 
   const g = ctx.createGain();
   env(g, st, a, vol, dur, rel);
   src.connect(f); f.connect(g); g.connect(dest);
-  if (send) { const s = ctx.createGain(); s.gain.value = send; g.connect(s); s.connect(reverbSend); }
+  if (send) { const s = ctx.createGain(); s.gain.value = send; g.connect(s); s.connect(revOf(dest)); }
   src.start(st, nativeRandom() * 0.5); src.stop(st + dur + rel * 6 + 0.05);
 }
 
@@ -204,7 +221,7 @@ export function cry(def, pitchMul = 1) {
     }
     if (def.raw) { const rg = ctx.createGain(); rg.gain.value = def.raw; src.connect(rg); rg.connect(out); }
     out.connect(sfxBus);
-    const s = ctx.createGain(); s.gain.value = 0.25; out.connect(s); s.connect(reverbSend);
+    const s = ctx.createGain(); s.gain.value = 0.25; out.connect(s); s.connect(sfxRev);
     src.start(t); src.stop(t + dur + 0.25);
     t += dur + (def.gap || 0.02);
   }
@@ -288,14 +305,17 @@ const music = {
   playFile(name, track, key) {
     const a = new Audio('music/' + track + '.mp3');
     a.loop = track !== 'victoire';
-    a.crossOrigin = 'anonymous';
     this.current = key;
     this.audio = a;
+    this.direct = false;
     const bus = (this.bus = ctx.createGain());
     bus.gain.value = 0.0001;
     bus.gain.linearRampToValueAtTime(1, now() + 0.6);
     bus.connect(musicBus);
-    try { ctx.createMediaElementSource(a).connect(bus); } catch { /* lecture directe */ }
+    // Sur le site (même origine) le morceau passe par les réglages de volume ;
+    // sinon (fichier local), on règle directement le volume du lecteur.
+    if (location.protocol.startsWith('http')) { try { ctx.createMediaElementSource(a).connect(bus); } catch { this.direct = true; } } else this.direct = true;
+    applyVolumes();
     const fail = () => {
       if (this.audio !== a) return;
       this.missing.add(track);
@@ -317,7 +337,7 @@ const music = {
     this.bus.gain.value = 0.0001;
     this.bus.gain.linearRampToValueAtTime(1, now() + 0.6);
     this.bus.connect(musicBus);
-    const sendG = ctx.createGain(); sendG.gain.value = 0.35; this.bus.connect(sendG); sendG.connect(reverbSend);
+    const sendG = ctx.createGain(); sendG.gain.value = 0.35; this.bus.connect(sendG); sendG.connect(musRev);
     this.timer = setInterval(() => this.tick(), 25);
   },
   stop(fade = 0.4) {
@@ -397,3 +417,6 @@ const music = {
 };
 
 export { music };
+
+// Pour les tests : gains réels des bus.
+export const audioState = () => (ctx ? { master: master.gain.value, music: musicBus.gain.value, sfx: sfxBus.gain.value, ui: uiBus.gain.value, musRev: musRev.gain.value, sfxRev: sfxRev.gain.value, uiRev: uiRev.gain.value, file: music.audio ? { src: music.audio.src.split('/').pop(), vol: music.audio.volume, muted: music.audio.muted, direct: music.direct, paused: music.audio.paused } : null, current: music.current } : null);
