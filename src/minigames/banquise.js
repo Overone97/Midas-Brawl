@@ -11,7 +11,7 @@ const R0 = 7.6, RMIN = 1.7;
 
 export class Banquise extends MiniGame {
   static meta = {
-    id: 'banquise', name: 'Banquise d\'Or', family: 'pousse', world: 'plaine', duration: 80,
+    id: 'banquise', name: 'Banquise d\'Or', family: 'pousse', world: 'plaine', duration: 80, calmStart: 6,
     rule: 'La banquise d\'or fond et glisse : pousse les autres à l\'eau sans tomber toi-même !',
     controls: { action: 'Pousser', jump: 'Sauter' },
     tips: ['Ça glisse : anticipe tes virages', 'La glace rétrécit sans arrêt'],

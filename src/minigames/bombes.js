@@ -329,6 +329,11 @@ export class Bombes extends MiniGame {
         path = r && r.path;
         if (path && path.length && danger[path[0]] < 99) path = null;
       }
+      if (!path && Math.random() < 0.35) {
+        // Rien à faire : flâner vers une case libre et sûre (évite les face-à-face figés)
+        const free = DIRS.map(([dx, dz]) => [i + dx, j + dz]).filter(([a, c]) => this.cell(a, c) === 0 && danger[a * NZ + c] >= 99 && !this.bombs.some((x) => x.i === a && x.j === c));
+        if (free.length) { const [a, c] = free[Math.floor(Math.random() * free.length)]; path = [a * NZ + c]; }
+      }
     }
     if (path && path.length) {
       const n = path[0];

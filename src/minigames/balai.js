@@ -112,7 +112,7 @@ export class Balai extends MiniGame {
       // Bots : sauter juste avant le passage de la barre.
       if (f.isBot && f.onGround) {
         const t = this.timeToBar(f);
-        if (t > Math.min(0.7, (this.period / this.omega) * 0.6)) { f.botMiss = Math.random() < [0.045, 0.018, 0.005][f.botLevel] * (0.6 + this.omega * 0.3); f.botJumpAt = 0.32 + rand(-1, 1) * [0.14, 0.09, 0.04][f.botLevel]; }
+        if (t > Math.min(0.7, (this.period / this.omega) * 0.6)) { f.botMiss = Math.random() < [0.022, 0.01, 0.004][f.botLevel] * (0.6 + this.omega * 0.3); f.botJumpAt = 0.32 + rand(-1, 1) * [0.08, 0.05, 0.03][f.botLevel]; }
         else if (!f.botMiss && t <= f.botJumpAt) this.doJump(f);
       }
       if (f.y > BAR_Y) continue;

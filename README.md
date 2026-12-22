@@ -1,6 +1,6 @@
 # Midas Brawl
 
-Party game d'arène pour 1 à 4 joueurs, jouable dans le navigateur. Un trésor maudit change en or tout ce qu'il touche : huit aventuriers rivaux s'affrontent dans des mini-jeux courts et nerveux pour la couronne d'or.
+Party game d'arène pour 1 à 4 joueurs, jouable dans le navigateur. Un trésor maudit change en or tout ce qu'il touche : quatorze aventuriers rivaux s'affrontent dans des mini-jeux courts et nerveux pour la couronne d'or.
 
 Univers, personnages, musiques et visuels sont 100 % originaux et générés par le code (aucun fichier externe hormis la police Lilita One, licence OFL).
 
@@ -18,7 +18,7 @@ Pause : Échap ou Start. Sur l'écran de sélection, chaque joueur rejoint en ap
 
 ## Contenu (étape 1)
 
-- 8 personnages : Orso, Nixie, Baron Clinquant, Pépita, Tutti Bandelette, Capitaine Krokus, Séléna, Rouage.
+- 14 personnages : Orso, Nixie, Baron Clinquant, Pépita, Tutti Bandelette, Capitaine Krokus, Séléna, Rouage, Séraphin (ange), Ombrax (diablotin), Bambou (panda), Gorgo (gorille), Nanou (banane), Moutardo (hot-dog).
 - 20 mini-jeux en 6 familles (variante corsée débloquée en gagnant une fois le mini-jeu) :
   - Pousse-pousse : Dalles d'Or, Ring Tournant, Banquise d'Or, Trône du Roi
   - Lancer : Caisses en Folie, Labyrinthe à Bombes, Balles Rebondissantes
@@ -42,7 +42,7 @@ npm run build        # construit dist/index.html (un seul fichier autonome)
 npm run publish      # build + copie dans docs/ (GitHub Pages)
 ```
 
-Tests (Chromium via Playwright) : `node tools/flow.mjs` (combat de bots complet jusqu'au podium), `node tools/menus.mjs` (parcours des menus au clavier), `node tools/pad.mjs` (manette simulée), `node tools/shots.mjs` (captures des mini-jeux), `node tools/allgames.mjs` (une manche de bots par jeu), `node tools/human.mjs` (appuis clavier réels ; `?demo=<jeu>&human=1` met le joueur 1 au clavier), `node tools/online.mjs [--relay]`, `node tools/shop.mjs`, `node tools/skins.mjs` (galerie des tenues), `node tools/ranked.mjs`, `node tools/contacts.mjs` (amis et invitations via le faux serveur), `node tools/phones.mjs [--relay]` (téléphone-manette), `tools/api-mock.mjs` (faux serveur du classement, utilisé par ranked.mjs).
+Tests (Chromium via Playwright) : `node tools/flow.mjs` (combat de bots complet jusqu'au podium), `node tools/menus.mjs` (parcours des menus au clavier), `node tools/pad.mjs` (manette simulée), `node tools/shots.mjs` (captures des mini-jeux), `node tools/allgames.mjs` (une manche de bots par jeu), `node tools/human.mjs` (appuis clavier réels ; `?demo=<jeu>&human=1` met le joueur 1 au clavier), `node tools/online.mjs [--relay]`, `node tools/shop.mjs`, `node tools/skins.mjs` (galerie des tenues), `node tools/ranked.mjs`, `node tools/contacts.mjs` (amis et invitations via le faux serveur), `node tools/phones.mjs [--relay]` (téléphone-manette), `tools/api-mock.mjs` (faux serveur du classement, utilisé par ranked.mjs), `node tools/playtest.mjs [jeux] [variantes] [équipes]` (playtest des bots sur les 20 jeux × variantes × modes d'équipe : erreurs, NaN, manches bloquées ou trop courtes), `node tools/chars.mjs [sortie] [ids]` (planches de personnages sous 4 angles).
 
 ### Organisation du code
 

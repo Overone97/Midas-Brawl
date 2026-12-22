@@ -25,7 +25,7 @@ function xzToAxial(x, z) {
 
 export class Dalles extends MiniGame {
   static meta = {
-    id: 'dalles', name: 'Dalles d\'Or', family: 'pousse', world: 'plaine', duration: 75,
+    id: 'dalles', name: 'Dalles d\'Or', family: 'pousse', world: 'plaine', duration: 75, calmStart: 6,
     rule: 'Pousse tes rivaux hors du plateau : les dalles dorées vont tomber !',
     controls: { action: 'Pousser', jump: 'Sauter' },
     tips: ['Approche-toi et pousse', 'Les dalles qui brillent vont tomber', 'Saute pour esquiver'],

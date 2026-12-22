@@ -1,4 +1,4 @@
-// Les 8 aventuriers de Midas Brawl. Tous originaux.
+// Les 14 aventuriers de Midas Brawl. Tous originaux.
 // speed / weight : petites différences de ressenti (1 = moyenne).
 export const ROSTER = [
   {
@@ -48,6 +48,42 @@ export const ROSTER = [
     desc: 'Automate d\'horlogerie programmé pour gagner.',
     speed: 1.0, weight: 1.08, victory: 'robot',
     cry: { base: 220, notes: [[1, 0.09, 'e'], [1.5, 0.09, 'i'], [0.75, 0.09, 'o'], [1.5, 0.18, 'i']], wave: 'square', gap: 0.04 },
+  },
+  {
+    id: 'seraphin', name: 'Séraphin', title: 'l\'Ange Doré', color: '#f2c94c',
+    desc: 'Petit ange gardien des trésors, ailes rapides.',
+    speed: 1.06, weight: 0.86, victory: 'float',
+    cry: { base: 560, notes: [[1, 0.12, 'a'], [1.5, 0.12, 'a'], [2, 0.3, 'a', 0.05]], wave: 'triangle', vibrato: 6 },
+  },
+  {
+    id: 'ombrax', name: 'Ombrax', title: 'le Diablotin', color: '#e2403e',
+    desc: 'Diablotin farceur qui adore piquer l\'or des autres.',
+    speed: 1.05, weight: 0.95, victory: 'flex',
+    cry: { base: 240, notes: [[1, 0.1, 'e'], [0.8, 0.1, 'e'], [1.2, 0.3, 'a', -0.1]], raw: 0.2 },
+  },
+  {
+    id: 'bambou', name: 'Bambou', title: 'le Panda Zen', color: '#4cbf5a',
+    desc: 'Panda calme et rond, presque impossible à pousser.',
+    speed: 0.9, weight: 1.32, victory: 'spin',
+    cry: { base: 150, notes: [[1, 0.2, 'o'], [1.1, 0.3, 'o', -0.1]], raw: 0.1 },
+  },
+  {
+    id: 'gorgo', name: 'Gorgo', title: 'le Gorille Costaud', color: '#8d6e63',
+    desc: 'Gorille au grand cœur et aux gros bras.',
+    speed: 0.9, weight: 1.38, victory: 'flex',
+    cry: { base: 95, notes: [[1, 0.12, 'o'], [1, 0.12, 'o'], [1.3, 0.3, 'a', -0.2]], raw: 0.25 },
+  },
+  {
+    id: 'nanou', name: 'Nanou', title: 'la Banane Agile', color: '#ffc93a',
+    desc: 'Banane glissante et rapide, très légère.',
+    speed: 1.14, weight: 0.78, victory: 'dance',
+    cry: { base: 470, notes: [[1, 0.08, 'i'], [1.3, 0.08, 'a'], [1.6, 0.22, 'i', 0.2]] },
+  },
+  {
+    id: 'moutardo', name: 'Moutardo', title: 'le Hot-Dog', color: '#e8743a',
+    desc: 'Hot-dog bavard, toujours une pointe de moutarde.',
+    speed: 1.0, weight: 1.05, victory: 'bow',
+    cry: { base: 200, notes: [[1, 0.1, 'o'], [1.25, 0.1, 'u'], [1, 0.25, 'o', 0.1]], wave: 'square', gap: 0.03 },
   },
 ];
 

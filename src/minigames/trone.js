@@ -87,11 +87,11 @@ export class Trone extends MiniGame {
       this.gainT += dt * (this.contested ? 0.5 : 1);
       if (this.gainT >= 0.4) {
         this.gainT = 0;
-        for (const f of scorers) {
-          f.score++;
-          sfx.coin(f.score);
-          this.fx.sparkBurst(f.x, 1.8, f.z, 5, [1, 0.85, 0.35], 2.5, 0.35, 0.3);
-        }
+        // Un seul point par tic pour l'équipe qui tient le trône (sinon une équipe de 3 gagnait en 4 s)
+        const f = scorers[(this.tick = (this.tick || 0) + 1) % scorers.length];
+        f.score++;
+        sfx.coin(this.teamScore(f));
+        for (const o of scorers) this.fx.sparkBurst(o.x, 1.8, o.z, 5, [1, 0.85, 0.35], 2.5, 0.35, 0.3);
         const best = Math.max(...this.fighters.map((f) => this.teamScore(f)));
         if (best >= this.goal) this.duration = this.time;
       }
@@ -111,7 +111,7 @@ export class Trone extends MiniGame {
     this.crown.rotation.y += dt * 1.2;
   }
 
-  hudInfo(f) { return { kind: 'coins', value: f.score + ' / ' + this.goal + ' or' }; }
+  hudInfo(f) { return { kind: 'coins', value: this.teamScore(f) + ' / ' + this.goal + ' or' }; }
 
   botThink(f, b, lvl) {
     b.face = null;

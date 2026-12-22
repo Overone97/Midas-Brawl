@@ -21,6 +21,8 @@ const cyl = (seg = 16) => geo('c' + seg, () => new THREE.CylinderGeometry(1, 1, 
 const cone = (seg = 16) => geo('k' + seg, () => new THREE.ConeGeometry(1, 1, seg));
 const box = () => geo('b', () => new THREE.BoxGeometry(1, 1, 1));
 const torus = () => geo('t', () => new THREE.TorusGeometry(1, 0.22, 10, 28));
+const beltTorus = () => geo('belt', () => new THREE.TorusGeometry(1, 0.09, 10, 36));
+const hemi = (seg = 24) => geo('h' + seg, () => new THREE.SphereGeometry(1, seg, Math.round(seg / 2), 0, TAU, 0, Math.PI / 2));
 const star = () => geo('star', () => {
   const s = new THREE.Shape();
   for (let i = 0; i < 10; i++) {
@@ -76,7 +78,10 @@ function baseBody(b, o) {
   const ts = o.torso ?? [0.42, 0.45, 0.38];
   m.torso = b.part(sphere(), o.torsoSkin ? skin : cloth, body, [0, torsoY, 0], ts);
   // Ceinture dorée : la touche Midas
-  b.part(torus(), b.mat('#ffcf4a', { metal: 1, rough: 0.25 }), body, [0, torsoY - ts[1] * 0.35, 0], [ts[0] * 0.92, ts[2] * 0.92, 0.5], [Math.PI / 2, 0, 0], false);
+  // (fine, ajustée au torse à cette hauteur)
+  const by = o.beltY ?? -0.35;
+  const bk = Math.sqrt(1 - by * by) * 1.0;
+  m.belt = b.part(beltTorus(), b.mat('#ffcf4a', { metal: 1, rough: 0.25 }), body, [0, torsoY + ts[1] * by, 0], [ts[0] * bk, ts[2] * bk, 0.75], [Math.PI / 2, 0, 0], false);
 
   const headY = o.headY ?? torsoY + ts[1] + 0.26;
   m.head = b.pivot(body, [0, headY, 0]);
@@ -134,24 +139,26 @@ const BUILDERS = {
     b.part(sphere(16), light, m.head, [0, -0.1, 0.27], [0.17, 0.12, 0.13]);
     b.part(sphere(10), b.mat('#2a1418'), m.head, [0, -0.04, 0.39], [0.06, 0.045, 0.04], [0, 0, 0], false);
     // Tablier de forgeron
-    b.part(box(), b.mat('#e4572e', { rough: 0.8 }), m.body, [0, 0.62, 0.36], [0.62, 0.55, 0.08], [0.18, 0, 0]);
-    b.part(box(), b.mat('#ffcf4a', { metal: 1, rough: 0.3 }), m.body, [0, 0.66, 0.41], [0.18, 0.12, 0.04], [0.18, 0, 0], false);
-    // Bandana
-    b.part(torus(), b.mat('#e4572e'), m.head, [0, 0.12, 0], [0.35, 0.35, 0.6], [Math.PI / 2 - 0.15, 0, 0], false);
+    // Tablier : calotte qui épouse le ventre
+    b.part(sphere(24), b.mat('#e4572e', { rough: 0.8 }), m.body, [0, 0.72, 0], [0.52, 0.5, 0.465], [0, 0, 0], false).geometry = geo('apron', () => new THREE.SphereGeometry(1, 24, 16, Math.PI / 2 - 0.95, 1.9, 0.55, 1.75));
+    b.part(box(), b.mat('#ffcf4a', { metal: 1, rough: 0.3 }), m.body, [0, 0.86, 0.44], [0.14, 0.09, 0.03], [-0.25, 0, 0], false);
+    // Bandana noué sur le front
+    b.part(beltTorus(), b.mat('#e4572e'), m.head, [0, 0.15, 0], [0.365, 0.355, 0.9], [Math.PI / 2 - 0.12, 0, 0], false);
+    for (const s of [-1, 1]) b.part(sphere(10), b.mat('#e4572e'), m.head, [s * 0.06, 0.2, -0.36], [0.07, 0.05, 0.05], [0, 0, s * 0.6], false);
   },
   nixie(b) {
     const r = baseBody(b, { skin: '#ffd9c2', cloth: '#18b6a6', torso: [0.34, 0.36, 0.3], head: [0.36, 0.34, 0.33], torsoY: 0.62, eyeH: 0.14, shoe: '#13605a' });
     const m = b.m;
     const hood = b.mat('#18b6a6', { rough: 0.7 });
-    b.part(sphere(20), hood, m.head, [0, 0.06, -0.04], [0.4, 0.38, 0.38]).scale.set(0.4, 0.38, 0.38);
+    b.part(sphere(24), hood, m.head, [0, 0.06, -0.06], [0.4, 0.38, 0.38]);
     b.part(cone(14), hood, m.head, [0, 0.38, -0.2], [0.18, 0.5, 0.18], [-0.7, 0, 0]);
     // Visage dégagé dans la capuche
-    b.part(sphere(16), r.skin, m.head, [0, -0.02, 0.12], [0.31, 0.27, 0.26], [0, 0, 0], false);
-    // Masque de voleuse
-    b.part(box(), b.mat('#123b4a'), m.head, [0, 0.05, 0.3], [0.44, 0.09, 0.08], [0, 0, 0], false);
-    for (const e of m.eyes) e.position.z = 0.36;
+    b.part(sphere(28), r.skin, m.head, [0, -0.03, 0.17], [0.29, 0.26, 0.23], [0, 0, 0], false);
+    // Bord de capuche (anneau tissu autour du visage)
+    b.part(beltTorus(), hood, m.head, [0, -0.02, 0.2], [0.31, 0.28, 1.0], [0, 0, 0], false);
+    for (const e of m.eyes) e.position.z = 0.37;
     // Écharpe dorée
-    b.part(torus(), b.mat('#ffcf4a', { metal: 0.8, rough: 0.35 }), m.body, [0, 0.95, 0], [0.26, 0.26, 0.9], [Math.PI / 2, 0, 0], false);
+    b.part(torus(), b.mat('#ffcf4a', { metal: 0.8, rough: 0.35 }), m.body, [0, 0.93, 0], [0.24, 0.22, 0.7], [Math.PI / 2, 0, 0], false);
     m.tail = b.part(box(), b.mat('#ffcf4a', { metal: 0.8, rough: 0.35 }), m.body, [0.1, 0.85, -0.3], [0.1, 0.3, 0.04], [0.5, 0, 0.2], false);
   },
   clinquant(b) {
@@ -171,14 +178,14 @@ const BUILDERS = {
     b.part(box(), b.mat('#ffffff'), m.body, [0, 1.0, 0.27], [0.18, 0.3, 0.05], [0.1, 0, 0], false);
     for (let i = 0; i < 3; i++) b.part(sphere(8), gold, m.body, [0, 0.62 + i * 0.12, 0.33], [0.035, 0.035, 0.035], [0, 0, 0], false);
     // Basques de la redingote
-    b.part(box(), r.cloth, m.body, [0, 0.42, -0.2], [0.5, 0.4, 0.06], [-0.25, 0, 0]);
+    b.part(box(), r.cloth, m.body, [0, 0.45, -0.22], [0.44, 0.42, 0.05], [-0.18, 0, 0]);
   },
   pepita(b) {
     const r = baseBody(b, { skin: '#d99b74', cloth: '#3b6fb6', torso: [0.4, 0.42, 0.36], head: [0.35, 0.33, 0.33], legColor: '#2d5590', shoe: '#5a3418' });
     const m = b.m;
     const helmet = b.mat('#f59a1b', { rough: 0.35, metal: 0.1 });
-    b.part(sphere(20), helmet, m.head, [0, 0.08, -0.02], [0.38, 0.3, 0.38]);
-    b.part(cyl(20), helmet, m.head, [0, 0.07, 0.02], [0.42, 0.03, 0.44], [0, 0, 0], false);
+    b.part(hemi(28), helmet, m.head, [0, 0.03, -0.01], [0.385, 0.37, 0.38]);
+    b.part(cyl(28), helmet, m.head, [0, 0.04, 0.03], [0.43, 0.035, 0.45]);
     b.part(cyl(14), b.mat('#ffffff', { emissive: '#fff4b0', ei: 2.2 }), m.head, [0, 0.2, 0.36], [0.08, 0.06, 0.08], [Math.PI / 2, 0, 0], false);
     // Couettes
     for (const s of [-1, 1]) b.part(sphere(12), b.mat('#5a2e14'), m.head, [s * 0.36, -0.12, -0.08], [0.1, 0.14, 0.1]);
@@ -227,7 +234,7 @@ const BUILDERS = {
     const hatMat = b.mat('#2a1a2e', { rough: 0.6 });
     b.part(cyl(3), hatMat, m.hat, [0, 0.04, 0], [0.5, 0.1, 0.5], [0, Math.PI, 0]);
     b.part(sphere(16), hatMat, m.hat, [0, 0.12, 0], [0.28, 0.16, 0.28]);
-    b.part(torus(), b.mat('#ffcf4a', { metal: 1, rough: 0.25 }), m.hat, [0, 0.08, 0], [0.29, 0.29, 0.3], [Math.PI / 2, 0, 0], false);
+    b.part(beltTorus(), b.mat('#ffcf4a', { metal: 1, rough: 0.25 }), m.hat, [0, 0.07, 0], [0.285, 0.285, 1], [Math.PI / 2, 0, 0], false);
     // Queue
     m.tail = b.part(cone(10), r.skin, m.body, [0, 0.35, -0.5], [0.16, 0.6, 0.16], [-1.9, 0, 0]);
     // Veste à boutons dorés
@@ -245,7 +252,10 @@ const BUILDERS = {
     const moon = b.part(torus(), b.mat('#ffd75a', { metal: 1, rough: 0.2, emissive: '#5a3a00', ei: 0.6 }), m.hat, [0, 0.3, 0.22], [0.1, 0.1, 0.1], [0, 0, 0.6], false);
     moon.geometry = geo('moon', () => new THREE.TorusGeometry(1, 0.35, 8, 20, Math.PI * 1.3));
     // Cheveux
-    b.part(sphere(16), b.mat('#f2f4ff'), m.head, [0, -0.05, -0.15], [0.36, 0.34, 0.26]);
+    const hairM = b.mat('#f2f4ff', { rough: 0.55 });
+    b.part(sphere(24), hairM, m.head, [0, 0.01, -0.01], [0.36, 0.355, 0.34]).geometry = geo('hairback', () => new THREE.SphereGeometry(1, 28, 18, Math.PI * 1.5 - 1.5, 3.0, 0, 2.3));
+    b.part(sphere(16), hairM, m.head, [0, 0.2, 0.12], [0.3, 0.12, 0.2], [0.3, 0, 0], false);
+    b.part(sphere(16), hairM, m.head, [0, -0.2, -0.16], [0.3, 0.2, 0.2], [0, 0, 0], false);
     // Cape
     m.cape = b.part(cone(16), b.mat('#1c2a6a', { rough: 0.7 }), m.body, [0, 0.62, -0.12], [0.48, 0.85, 0.3]);
     // Robe évasée
@@ -276,6 +286,183 @@ const BUILDERS = {
     for (const s of [-1, 1]) b.part(sphere(8), b.mat('#ffcf4a', { metal: 1, rough: 0.25 }), m.body, [s * 0.25, 0.95, 0.31], [0.04, 0.04, 0.04], [0, 0, 0], false);
     void r;
   },
+  // ---------- Nouveaux aventuriers ----------
+  seraphin(b) {
+    const r = baseBody(b, { skin: '#ffe2cc', cloth: '#fbf6ff', torso: [0.38, 0.44, 0.34], head: [0.35, 0.34, 0.33], legColor: '#efe6ff', shoe: '#e8c25a' });
+    const m = b.m;
+    // Boucles blondes
+    const hair = b.mat('#ffe07a', { rough: 0.5 });
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 1.6 - Math.PI * 0.3;
+      b.part(sphere(14), hair, m.head, [Math.cos(a) * 0.27, 0.2 + Math.sin(a) * 0.06, -0.05 + Math.sin(a + 1) * 0.12], [0.12, 0.11, 0.12], [0, 0, 0], false);
+    }
+    b.part(sphere(20), hair, m.head, [0, 0.14, -0.08], [0.33, 0.24, 0.3], [0, 0, 0], false);
+    // Auréole d'or flottante
+    m.halo = b.pivot(m.head, [0, 0.5, -0.02]);
+    b.part(beltTorus(), b.mat('#ffd95a', { metal: 1, rough: 0.15, emissive: '#ffb000', ei: 0.9 }), m.halo, [0, 0, 0], [0.24, 0.24, 0.35], [Math.PI / 2 - 0.15, 0, 0], false);
+    // Tunique : col doré et pans évasés
+    b.part(cone(20), r.cloth, m.body, [0, 0.42, 0], [0.44, 0.56, 0.4]);
+    b.part(beltTorus(), b.mat('#ffcf4a', { metal: 1, rough: 0.25 }), m.body, [0, 1.06, 0], [0.24, 0.22, 1], [Math.PI / 2, 0, 0], false);
+    // Ailes à plumes
+    const feather = b.mat('#ffffff', { rough: 0.6 });
+    const tip = b.mat('#ffe9a8', { rough: 0.5 });
+    m.wings = [];
+    for (const s of [-1, 1]) {
+      const w = b.pivot(m.body, [s * 0.12, 0.92, -0.3]);
+      for (let i = 0; i < 4; i++) {
+        b.part(sphere(14), i === 3 ? tip : feather, w, [s * (0.16 + i * 0.13), 0.06 - i * 0.07, -0.02], [0.17 - i * 0.02, 0.07, 0.3 - i * 0.04], [0.2, 0, s * (0.3 + i * 0.12)]);
+      }
+      w.userData.side = s;
+      m.wings.push(w);
+    }
+  },
+  ombrax(b) {
+    const r = baseBody(b, { skin: '#e2403e', cloth: '#2a1a2e', torso: [0.4, 0.42, 0.36], head: [0.36, 0.34, 0.34], legColor: '#2a1a2e', shoe: '#1a0e12', eyeH: 0.13 });
+    const m = b.m;
+    // Sourcils méchants mais rigolos
+    for (const s of [-1, 1]) b.part(box(), b.mat('#4a0a14'), m.head, [s * 0.13, 0.17, 0.3], [0.13, 0.03, 0.03], [0, 0, s * -0.35], false);
+    // Petites cornes recourbées
+    const horn = b.mat('#fff0d0', { rough: 0.35 });
+    for (const s of [-1, 1]) {
+      const h = b.pivot(m.head, [s * 0.2, 0.25, 0]);
+      b.part(cone(12), horn, h, [0, 0.1, 0], [0.07, 0.24, 0.07], [0, 0, s * -0.35]);
+      b.part(cone(10), horn, h, [s * 0.07, 0.26, 0], [0.04, 0.12, 0.04], [0, 0, s * -1.1], false);
+    }
+    // Sourire pointu
+    b.part(box(), b.mat('#4a0a14'), m.head, [0, -0.12, 0.31], [0.16, 0.035, 0.03], [0, 0, 0], false);
+    for (const s of [-1, 1]) b.part(cone(4), b.mat('#ffffff'), m.head, [s * 0.05, -0.14, 0.32], [0.022, 0.05, 0.02], [Math.PI, 0, 0], false);
+    // Gilet sombre à boutons d'or
+    for (let i = 0; i < 2; i++) b.part(sphere(8), b.mat('#ffcf4a', { metal: 1, rough: 0.2 }), m.body, [0, 0.66 + i * 0.16, 0.35], [0.04, 0.04, 0.04], [0, 0, 0], false);
+    // Queue terminée en flèche
+    m.tail = b.pivot(m.body, [0, 0.45, -0.32]);
+    const tailMat = b.mat('#e2403e');
+    b.part(capsule(), tailMat, m.tail, [0, -0.05, -0.18], [0.04, 0.16, 0.04], [-1.2, 0, 0], false);
+    b.part(capsule(), tailMat, m.tail, [0, 0.12, -0.4], [0.04, 0.12, 0.04], [-0.4, 0, 0], false);
+    b.part(cone(4), b.mat('#2a1a2e'), m.tail, [0, 0.3, -0.46], [0.09, 0.16, 0.04], [0, 0, 0]);
+    // Petites ailes de chauve-souris
+    const wingM = b.mat('#3a1a3e', { rough: 0.6 });
+    m.wings = [];
+    for (const s of [-1, 1]) {
+      const w = b.pivot(m.body, [s * 0.15, 0.95, -0.3]);
+      for (let i = 0; i < 3; i++) b.part(cone(3), wingM, w, [s * (0.12 + i * 0.1), 0.05 - i * 0.04, 0], [0.09, 0.28 - i * 0.04, 0.02], [0, 0, s * (1.2 + i * 0.35)]);
+      w.userData.side = s;
+      m.wings.push(w);
+    }
+  },
+  bambou(b) {
+    const r = baseBody(b, { skin: '#fbfbf6', cloth: '#fbfbf6', torsoSkin: true, torso: [0.46, 0.46, 0.42], head: [0.38, 0.35, 0.35], legColor: '#1e1e24', shoe: '#1e1e24', armColor: '#1e1e24', hand: '#1e1e24', armR: 0.11 });
+    const m = b.m;
+    const black = b.mat('#1e1e24', { rough: 0.7 });
+    // Oreilles rondes et taches autour des yeux
+    for (const s of [-1, 1]) b.part(sphere(14), black, m.head, [s * 0.26, 0.26, -0.02], [0.11, 0.11, 0.07]);
+    for (const s of [-1, 1]) b.part(sphere(14), black, m.head, [s * 0.13, 0.03, 0.27], [0.1, 0.12, 0.06], [0, 0, s * -0.5], false);
+    for (const e of m.eyes) { e.position.z = 0.32; e.scale.setScalar(0.8); }
+    b.part(sphere(10), black, m.head, [0, -0.08, 0.34], [0.05, 0.035, 0.03], [0, 0, 0], false);
+    // Épaules noires (comme une veste naturelle)
+    b.part(beltTorus(), black, m.body, [0, 1.0, 0], [0.32, 0.28, 3.2], [Math.PI / 2, 0, 0], false);
+    // Bandeau vert et bâton de bambou sur le dos
+    b.part(beltTorus(), b.mat('#4cbf5a'), m.head, [0, 0.16, 0], [0.37, 0.355, 0.9], [Math.PI / 2 - 0.1, 0, 0], false);
+    const st = b.pivot(m.body, [0, 0.85, -0.42]);
+    st.rotation.set(0, 0, -0.6);
+    const bam = b.mat('#7fd06a', { rough: 0.45 });
+    b.part(cyl(10), bam, st, [0, 0, 0], [0.045, 1.2, 0.045], [0, 0, 0], false);
+    for (let i = -2; i <= 2; i++) b.part(cyl(10), b.mat('#4e9a40'), st, [0, i * 0.24, 0], [0.052, 0.03, 0.052], [0, 0, 0], false);
+    b.part(cone(6), bam, st, [0.08, 0.45, 0], [0.04, 0.16, 0.01], [0, 0, -0.9], false);
+    void r;
+  },
+  gorgo(b) {
+    const r = baseBody(b, { skin: '#4a4048', cloth: '#4a4048', torsoSkin: true, torso: [0.56, 0.52, 0.46], torsoY: 0.74, head: [0.34, 0.33, 0.33], headY: 1.38, armR: 0.15, legColor: '#4a4048', shoe: '#2a2228', eyeY: 0.08 });
+    const m = b.m;
+    const face = b.mat('#a8918a', { rough: 0.7 });
+    // Visage clair, gros museau, arcade marquée
+    b.part(sphere(20), face, m.head, [0, -0.02, 0.17], [0.27, 0.25, 0.2], [0, 0, 0], false);
+    b.part(sphere(16), face, m.head, [0, -0.13, 0.27], [0.2, 0.12, 0.13], [0, 0, 0], false);
+    for (const s of [-1, 1]) b.part(sphere(8), b.mat('#2a2228'), m.head, [s * 0.05, -0.09, 0.39], [0.025, 0.02, 0.02], [0, 0, 0], false);
+    b.part(box(), r.skin, m.head, [0, 0.16, 0.26], [0.42, 0.07, 0.12], [0.3, 0, 0], false);
+    for (const e of m.eyes) e.position.z = 0.33;
+    // Torse clair
+    b.part(sphere(20), face, m.body, [0, 0.8, 0.22], [0.36, 0.36, 0.26], [0, 0, 0], false);
+    // Gros bras et mains
+    for (const p of [m.armL, m.armR]) { p.children[0].scale.set(0.16, 0.24, 0.16); p.children[0].position.y = -0.24; p.children[1].scale.setScalar(0.18); p.children[1].position.y = -0.55; }
+    // Collier d'or et médaillon
+    b.part(beltTorus(), b.mat('#ffcf4a', { metal: 1, rough: 0.2 }), m.body, [0, 1.12, 0.06], [0.3, 0.27, 0.8], [Math.PI / 2 - 0.35, 0, 0], false);
+    b.part(cyl(20), b.mat('#ffcf4a', { metal: 1, rough: 0.2 }), m.body, [0, 0.98, 0.42], [0.09, 0.025, 0.09], [Math.PI / 2 - 0.35, 0, 0], false);
+  },
+  nanou(b) {
+    const r = baseBody(b, { skin: '#ffe14a', cloth: '#ffe14a', torso: [0.3, 0.3, 0.3], head: [0.3, 0.3, 0.3], legColor: '#5a3a1a', shoe: '#ff4d6d', armColor: '#5a3a1a', hand: '#ffffff', armR: 0.05, eyeY: 0.0 });
+    const m = b.m;
+    m.torso.visible = false;
+    m.headMesh.visible = false;
+    m.belt.visible = false;
+    // Le corps est une banane courbée (tube effilé aux deux bouts)
+    const g = geo('banana', () => {
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.12, -0.05, -0.05), new THREE.Vector3(0.0, 0.35, 0.04), new THREE.Vector3(-0.02, 0.8, 0.06), new THREE.Vector3(0.06, 1.25, 0.0), new THREE.Vector3(0.2, 1.55, -0.12),
+      ]);
+      const tg = new THREE.TubeGeometry(curve, 40, 1, 18, false);
+      const pos = tg.attributes.position;
+      const pt = new THREE.Vector3(), v = new THREE.Vector3();
+      for (let i = 0; i <= 40; i++) {
+        const t = i / 40;
+        curve.getPointAt(t, pt);
+        const rad = 0.06 + 0.26 * Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.05)), 0.7);
+        for (let j = 0; j <= 18; j++) {
+          const k = i * 19 + j;
+          v.fromBufferAttribute(pos, k).sub(pt).multiplyScalar(rad).add(pt);
+          pos.setXYZ(k, v.x, v.y, v.z);
+        }
+      }
+      tg.computeVertexNormals();
+      return tg;
+    });
+    m.banana = b.part(g, r.skin, m.body, [0, 0.1, 0], [1, 1, 1]);
+    // Bouts bruns et petite tige
+    const brown = b.mat('#6a4420', { rough: 0.7 });
+    b.part(sphere(10), brown, m.body, [0.12, 0.06, -0.05], [0.06, 0.05, 0.06], [0, 0, 0], false);
+    b.part(cyl(8), brown, m.body, [0.24, 1.72, -0.15], [0.04, 0.18, 0.04], [0.4, 0, -0.6], false);
+    // Taches de mûrissement
+    for (const [x, y, z] of [[0.24, 0.55, 0.12], [-0.25, 0.9, 0.05], [0.2, 1.2, -0.12]]) b.part(sphere(8), brown, m.body, [x, y, z], [0.03, 0.04, 0.02], [0, 0, 0], false);
+    // Visage sur la banane
+    m.head.position.set(0, 1.0, 0.16);
+    for (const e of m.eyes) e.position.z = 0.2;
+    b.part(beltTorus(), b.mat('#6a2a1a'), m.head, [0, -0.16, 0.22], [0.08, 0.06, 0.6], [0.3, 0, Math.PI], false).geometry = geo('smile', () => new THREE.TorusGeometry(1, 0.18, 8, 16, Math.PI));
+    // Bras et jambes plus haut sur le fruit
+    m.armL.position.set(-0.3, 0.75, 0.05);
+    m.armR.position.set(0.3, 0.75, 0.05);
+    void r;
+  },
+  moutardo(b) {
+    const r = baseBody(b, { skin: '#d9633a', cloth: '#e8b06a', torso: [0.3, 0.3, 0.3], head: [0.3, 0.3, 0.3], legColor: '#d9633a', shoe: '#3a2a6a', armColor: '#d9633a', hand: '#ffffff', eyeY: 0.02 });
+    const m = b.m;
+    m.torso.visible = false;
+    m.headMesh.visible = false;
+    m.belt.visible = false;
+    // Pain : deux moitiés de chaque côté, saucisse au milieu, debout
+    const bun = b.mat('#e8a65a', { rough: 0.6 });
+    const bunTop = b.mat('#c97a34', { rough: 0.5 });
+    for (const s of [-1, 1]) {
+      b.part(capsule(), bun, m.body, [s * 0.2, 0.82, 0], [0.2, 0.42, 0.3], [0, 0, s * 0.04]);
+      b.part(capsule(), bunTop, m.body, [s * 0.27, 0.82, 0], [0.13, 0.4, 0.26], [0, 0, s * 0.04], false);
+    }
+    m.sausage = b.part(capsule(), r.skin, m.body, [0, 0.9, 0.04], [0.2, 0.5, 0.2]);
+    b.part(sphere(10), b.mat('#b04a2a'), m.body, [0, 1.55, 0.04], [0.08, 0.05, 0.08], [0, 0, 0], false);
+    // Moutarde en zigzag sur le devant
+    const mus = b.mat('#ffd21a', { rough: 0.35 });
+    const pts = [];
+    for (let i = 0; i <= 8; i++) pts.push(new THREE.Vector3(i % 2 ? 0.1 : -0.1, 0.45 + i * 0.1, 0.235 - Math.abs(i - 4) * 0.004));
+    b.part(geo('mustard', () => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 64, 0.03, 8)), mus, m.body, [0, 0, 0], [1, 1, 1], [0, 0, 0], false);
+    // Visage sur la saucisse
+    m.head.position.set(0, 1.22, 0.1);
+    for (const e of m.eyes) e.position.z = 0.15;
+    b.part(beltTorus(), b.mat('#5a1a0a'), m.head, [0, -0.13, 0.17], [0.07, 0.05, 0.6], [0.2, 0, Math.PI], false).geometry = geo('smile', () => new THREE.TorusGeometry(1, 0.18, 8, 16, Math.PI));
+    // Petite toque de chef dorée
+    m.hat = b.pivot(m.head, [0, 0.4, -0.04]);
+    b.part(cyl(16), b.mat('#ffffff'), m.hat, [0, 0, 0], [0.13, 0.12, 0.13]);
+    b.part(sphere(14), b.mat('#ffffff'), m.hat, [0, 0.12, 0], [0.18, 0.11, 0.18]);
+    m.armL.position.set(-0.4, 0.95, 0.02);
+    m.armR.position.set(0.4, 0.95, 0.02);
+  },
+
 };
 
 export class CharacterModel {
@@ -452,6 +639,8 @@ export class CharacterModel {
     if (this.cape) this.cape.rotation.x = 0.1 + run * 0.35;
     if (this.antenna) this.antenna.rotation.z = Math.sin(this.t * 9) * 0.15 * (0.3 + run);
     if (this.key) this.key.rotation.z += dt * 3;
+    if (this.wings) for (const w of this.wings) w.rotation.y = w.userData.side * (0.55 + Math.sin(this.t * (5 + run * 8)) * (0.15 + this.airK * 0.3));
+    if (this.halo) { this.halo.position.y = 0.5 + Math.sin(this.t * 2.5) * 0.03; this.halo.rotation.y += dt * 0.8; }
 
     // Clignement des yeux
     this.blinkT -= dt;
@@ -573,4 +762,29 @@ export function renderPortraits(defs, size = 192) {
   r.dispose();
   r.forceContextLoss?.();
   return out;
+}
+
+// Outil de test : un personnage vu de face, de trois quarts, de profil et de dos.
+export function renderTurnaround(renderer, env, def, w = 1200, h = 400) {
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color('#5a3a8e');
+  scene.environment = env;
+  scene.environmentIntensity = 0.8;
+  scene.add(new THREE.HemisphereLight(0xfff0d0, 0x6b4a8e, 1.1));
+  const sun = new THREE.DirectionalLight(0xfff0d8, 2.6);
+  sun.position.set(-4, 8, 6);
+  scene.add(sun);
+  [0, -0.8, -Math.PI / 2, Math.PI].forEach((ang, i) => {
+    const m = new CharacterModel(def);
+    m.update(0.016, { speed: 0 });
+    m.root.position.set((i - 1.5) * 1.25, 0, 0);
+    m.root.rotation.y = ang;
+    scene.add(m.root);
+  });
+  const cam = new THREE.PerspectiveCamera(30, w / h, 0.1, 100);
+  cam.position.set(0, 1.05, 4.9);
+  cam.lookAt(0, 0.85, 0);
+  renderer.setPixelRatio(1);
+  renderer.setSize(w, h, false);
+  renderer.render(scene, cam);
 }

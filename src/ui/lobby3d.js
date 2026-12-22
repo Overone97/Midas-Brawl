@@ -33,8 +33,11 @@ export function buildLobby(app) {
   g.add(crown);
   const models = ROSTER.map((def, i) => {
     const m = new CharacterModel(def);
-    const a = Math.PI + ((i + 0.5) / ROSTER.length) * Math.PI;
-    m.root.position.set(Math.cos(a) * -4.6, 0, Math.sin(a) * 3.0 + 0.6);
+    // Deux rangées en arc : 8 au fond, le reste devant
+    const back = i < 8, n = back ? 8 : ROSTER.length - 8, k = back ? i : i - 8;
+    const a = Math.PI + ((k + 0.5) / n) * Math.PI;
+    const R = back ? 5.4 : 4.3;
+    m.root.position.set(Math.cos(a) * -R, 0, Math.sin(a) * (back ? 3.3 : 1.2) + (back ? 0.4 : 2.0));
     m.root.rotation.y = Math.atan2(-m.root.position.x * 0.4, 6 - m.root.position.z) ;
     g.add(m.root);
     m.vt = Math.random() * 8;

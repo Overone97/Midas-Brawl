@@ -165,7 +165,7 @@ export class Memoire extends MiniGame {
     b.face = null;
     let goal = null;
     if (this.phase === 'call') {
-      const k = (b.mem.recall ??= Math.random() < [0.55, 0.8, 0.95][f.botLevel] - this.round * 0.04);
+      const k = (b.mem.recall ??= Math.random() < [0.85, 0.93, 0.98][f.botLevel] - this.round * [0.07, 0.045, 0.025][f.botLevel]);
       const tile = k ? this.tiles.find((t) => t.color === this.target) : (b.mem.guess ??= this.tiles[Math.floor(rand(0, 9))]);
       goal = tile;
     } else {
@@ -174,7 +174,7 @@ export class Memoire extends MiniGame {
     }
     if (this.phase === 'call' && f.actCd <= 0) {
       const ne = this.nearestEnemy(f);
-      if (ne && ne.d < 1.6 && Math.random() < lvl.aggr * 0.5) { b.face = Math.atan2(ne.f.x - f.x, ne.f.z - f.z); b.act = true; }
+      if (ne && ne.d < 1.6 && Math.random() < lvl.aggr * (this.round < 2 ? 0.15 : 0.5)) { b.face = Math.atan2(ne.f.x - f.x, ne.f.z - f.z); b.act = true; }
     }
     this.steer(b, f.x, f.z, goal.x + ((f.slot % 2) - 0.5) * 0.9, goal.z + (Math.floor(f.slot / 2) - 0.5) * 0.9, 0.2);
   }

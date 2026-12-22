@@ -13,7 +13,7 @@ const RAD = 7;
 
 export class Ring extends MiniGame {
   static meta = {
-    id: 'ring', name: 'Ring Tournant', family: 'pousse', world: 'volcan', duration: 75,
+    id: 'ring', name: 'Ring Tournant', family: 'pousse', world: 'volcan', duration: 75, calmStart: 6,
     rule: 'Le ring tourne et un bras d\'or le balaie : saute par-dessus et pousse les autres dehors !',
     controls: { action: 'Pousser', jump: 'Sauter' },
     tips: ['Saute quand le bras arrive', 'Le bras accélère avec le temps'],
@@ -50,13 +50,13 @@ export class Ring extends MiniGame {
     const nArms = this.variant ? 2 : 1;
     for (let k = 0; k < nArms; k++) {
       const g = new THREE.Group();
-      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, RAD, 16), SHARED_GOLD);
+      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, RAD, 16), SHARED_GOLD);
       bar.userData.sharedMat = true;
       bar.rotation.z = Math.PI / 2;
-      bar.position.set(RAD / 2, 0.45, 0);
+      bar.position.set(RAD / 2, 0.3, 0);
       bar.castShadow = true;
-      const tip = new THREE.Mesh(new THREE.SphereGeometry(0.45, 16, 12), new THREE.MeshStandardMaterial({ color: 0xff5a3a, emissive: 0x6a1a00 }));
-      tip.position.set(RAD, 0.45, 0);
+      const tip = new THREE.Mesh(new THREE.SphereGeometry(0.38, 16, 12), new THREE.MeshStandardMaterial({ color: 0xff5a3a, emissive: 0x6a1a00 }));
+      tip.position.set(RAD, 0.3, 0);
       g.add(bar, tip);
       this.group.add(g);
       this.arms.push({ g, a: (k / nArms) * TAU });
@@ -119,14 +119,14 @@ export class Ring extends MiniGame {
       for (const arm of this.arms) {
         const ax = Math.cos(arm.a), az = Math.sin(arm.a);
         for (const f of this.fighters) {
-          if (!f.alive || f.falling || f.y > 0.65 || f.invul > 0) continue;
+          if (!f.alive || f.falling || f.y > 0.48 || f.invul > 0) continue;
           const along = f.x * ax + f.z * az;
           if (along < 0.6 || along > RAD + 0.4) continue;
           const perp = -f.x * az + f.z * ax;
-          if (Math.abs(perp) < f.radius + 0.3) {
+          if (Math.abs(perp) < f.radius * 0.55 + 0.22) {
             // Projeté dans le sens de rotation, un peu vers l'extérieur
             const tx = -az, tz = ax;
-            this.knock(f, tx + ax * 0.25, tz + az * 0.25, 6.5 + w * 1.5, 0.35);
+            this.knock(f, tx + ax * 0.15, tz + az * 0.15, 5.5 + w * 1.2, 0.35);
             f.invul = 0.4;
             sfx.bonk();
           }
@@ -151,13 +151,19 @@ export class Ring extends MiniGame {
   botThink(f, b, lvl) {
     b.face = null;
     // Saut au passage du bras
-    for (const arm of this.arms) {
+    // Saut au passage du bras : décision une fois par passage, puis réflexion
+    // plus fréquente à l'approche pour sauter au bon moment.
+    const rr = Math.max(1, Math.hypot(f.x, f.z));
+    this.arms.forEach((arm, k) => {
       const fa = Math.atan2(f.z, f.x);
       let d = fa - arm.a;
       d = ((d % TAU) + TAU) % TAU;
-      const t = d / this.armSpeed();
-      if (t < 0.32 && t > 0.08 && Math.random() < lvl.dodge + 0.1) b.jump = true;
-    }
+      const te = (d - (f.radius * 0.55 + 0.22) / rr) / this.armSpeed();
+      const key = 'arm' + k;
+      if (te > 0.6) b.mem[key] = Math.random() < 0.45 + lvl.dodge * 0.55;
+      else if (te < 0.55) b.t = Math.min(b.t, 0.04);
+      if (b.mem[key] && te > 0.04 && te < 0.2 && f.onGround) b.jump = true;
+    });
     const r = Math.hypot(f.x, f.z);
     const ne = this.nearestEnemy(f);
     let gx, gz;

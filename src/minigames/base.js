@@ -122,6 +122,7 @@ export class MiniGame {
         b.t = f.bot.react * rand(0.7, 1.3);
         b.act = false; b.jump = false;
         this.botThink(f, b, f.bot);
+        if (this.meta.calmStart && this.time < this.meta.calmStart && Math.random() > 0.06) b.act = false;
         I.actionPressed = !!b.act;
         I.jumpPressed = !!b.jump;
       }
