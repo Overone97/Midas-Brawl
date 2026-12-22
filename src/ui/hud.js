@@ -129,11 +129,13 @@ export function keyHints(game, f, short = false) {
 export function introCard(app, game, match, humans) {
   const m = game.meta;
   const fam = FAMILIES[m.family];
+  const rows = new Map();
   const ctrl = humans.length
-    ? humans.map((f) => h('div', { class: 'ic-ctrl', style: { '--pc': f.color } }, h('b', {}, f.label),
+    ? humans.map((f) => { const row = h('div', { class: 'ic-ctrl', style: { '--pc': f.color } }, h('b', {}, f.label),
       keyHints(game, f).some(([, v]) => v === 'Bouger') ? h('span', {}, h('kbd', {}, input.label(f.dev, 'move')), 'Bouger') : null,
       h('span', {}, h('kbd', {}, input.label(f.dev, 'actionLong')), m.controls.action),
-      m.controls.jump !== '—' ? h('span', {}, h('kbd', {}, input.label(f.dev, 'jumpLong')), m.controls.jump) : null))
+      m.controls.jump !== '—' ? h('span', {}, h('kbd', {}, input.label(f.dev, 'jumpLong')), m.controls.jump) : null,
+      h('em', { class: 'ic-ok' }, 'Prêt ?')); rows.set(f, row); return row; })
     : [h('div', { class: 'ic-ctrl' }, 'Démonstration : 4 bots')];
   // Deux joueurs sur le même clavier : on rappelle qui est de quel côté.
   const devs = humans.map((f) => input.real(f.dev));
@@ -147,9 +149,10 @@ export function introCard(app, game, match, humans) {
     h('div', { class: 'ic-tips' }, m.tips.map((t) => h('span', {}, t))),
     h('div', { class: 'ic-ctrls' }, ctrl),
     shared ? h('div', { class: 'ic-shared' }, 'Clavier partagé : ' + humans.filter((f) => input.real(f.dev) === 'kb1').map((f) => f.label).join(', ') + ' à gauche (' + input.label('kb1', 'move') + ' + Espace), ' + humans.filter((f) => input.real(f.dev) === 'kb2').map((f) => f.label).join(', ') + ' à droite (flèches + Entrée)') : null,
-    h('div', { class: 'ic-bar' }, bar));
+    humans.length ? h('div', { class: 'ic-go' }, humans.length > 1 ? 'Chacun appuie sur Action quand il est prêt' : 'Appuie sur ' + input.label(humans[0].dev, 'action') + ' quand tu es prêt') : null,
+    h('div', { class: 'ic-bar' + (humans.length ? ' off' : '') }, bar));
   app.ui.appendChild(el);
-  return { el, bar };
+  return { el, bar, rows };
 }
 
 export function countdown(app, n) {

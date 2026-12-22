@@ -282,19 +282,50 @@ function loadAsset(id) {
   return (assetCache[id] = { g, tex, s, bones, pivots: { head: P(R.headPivot[0], R.headPivot[1]), shoulder: P(R.shoulder[0], R.shoulder[1]), hip: P(R.hipPivot[0], R.hipPivot[1]), top: P(0, D.max[1]) }, mid: (R.midX - cx) * s });
 }
 // Contour cartoon qui suit le squelette : la coque est poussée le long des normales.
-let skinOutline = null;
-function skinnedOutlineMat() {
-  if (skinOutline) return skinOutline;
-  skinOutline = new THREE.MeshBasicMaterial({ color: 0x2a1530, side: THREE.BackSide });
-  skinOutline.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\n  transformed += normalize(objectNormal) * 0.018;'); };
-  skinOutline.userData.shared = true;
-  return skinOutline;
+// Sombre par défaut, plus épais et à la couleur du joueur pour un humain.
+const outlineMats = {};
+function skinnedOutlineMat(color = null) {
+  const key = color || 'dark';
+  if (outlineMats[key]) return outlineMats[key];
+  const m = (outlineMats[key] = new THREE.MeshBasicMaterial({ color: color || 0x2a1530, side: THREE.BackSide, toneMapped: !color }));
+  const w = color ? '0.042' : '0.018';
+  m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <skinning_vertex>', `#include <skinning_vertex>\n  transformed += normalize(objectNormal) * ${w};`);
+    // Contour coloré : repoussé derrière le perso, seule la silhouette dépasse.
+    if (color) sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+  mvPosition.xyz *= 1.0 + 0.7 / max(1.0, length(mvPosition.xyz));
+  gl_Position = projectionMatrix * mvPosition;`);
+  };
+  m.customProgramCacheKey = () => 'outline' + w;
+  m.userData.shared = true;
+  return m;
+}
+// Couleurs plus vives : les textures d'origine sont relevées dans les ombres et
+// un peu plus saturées, sans changer leurs teintes.
+function vivid(sh) {
+  sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+  #ifdef USE_MAP
+    diffuseColor.rgb = pow(diffuseColor.rgb, vec3(0.74));
+    diffuseColor.rgb = max(vec3(0.0), mix(vec3(dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114))), diffuseColor.rgb, 1.4));
+  #endif`);
+}
+// Anneau au sol à la couleur du joueur (large pour un humain, fin pour un bot).
+const ringMats = {};
+function groundRing(color, human) {
+  const g = human ? geo('ringHuman', () => new THREE.RingGeometry(0.62, 0.86, 40).rotateX(-Math.PI / 2)) : geo('ringBot', () => new THREE.RingGeometry(0.6, 0.68, 32).rotateX(-Math.PI / 2));
+  const key = color + human;
+  const mat = ringMats[key] || (ringMats[key] = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: human ? 0.95 : 0.55, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
+  mat.userData.shared = true;
+  const ring = new THREE.Mesh(g, mat);
+  ring.userData.sharedMat = true;
+  ring.position.y = 0.05;
+  return ring;
 }
 function buildAsset(b, id, { rough = 0.72 } = {}) {
   const m = b.m;
   const A = loadAsset(id);
   const mat = b.mat('#ffffff', { rough, role: 'skin' });
   mat.map = A.tex; mat.userData.baseMap = A.tex;
+  mat.onBeforeCompile = vivid;
   const bone = (parent, v) => { const o = new THREE.Bone(); o.position.copy(v); parent.add(o); return o; };
   const pv = A.pivots;
   let root, head, armL, armR, legL, legR, list, headAt = pv.head;
@@ -322,7 +353,7 @@ function buildAsset(b, id, { rough = 0.72 } = {}) {
   mesh.updateMatrixWorld(true);
   const sk = new THREE.Skeleton(list);
   mesh.bind(sk);
-  const ol = new THREE.SkinnedMesh(A.g, skinnedOutlineMat());
+  const ol = (m.outline = new THREE.SkinnedMesh(A.g, skinnedOutlineMat()));
   ol.userData.sharedMat = true;
   ol.frustumCulled = false;
   m.body.add(ol);
@@ -883,6 +914,14 @@ export class CharacterModel {
     const hb = new THREE.Box3().setFromObject(this.head);
     this.headTop = Math.min(0.9, hb.max.y - this.head.getWorldPosition(new THREE.Vector3()).y - 0.05);
     if (skin && skin !== 'base') this.setSkin(skin);
+  }
+
+  // Repères du joueur en jeu : anneau au sol, et contour coloré pour un humain.
+  setPlayer(color, human) {
+    if (this.ring) this.ring.removeFromParent();
+    this.ring = groundRing(color, human);
+    this.root.add(this.ring);
+    if (this.outline) this.outline.material = skinnedOutlineMat(human ? color : null);
   }
 
   // Tenue : vraie matière (texture, reflets, lueur) sur les tissus et

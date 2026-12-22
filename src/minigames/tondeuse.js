@@ -68,18 +68,36 @@ export class Tondeuse extends MiniGame {
     const I = f.in;
     if (this.state !== 'play' || !f.alive) return;
     if (Math.hypot(I.mx, I.mz) > 0.3) {
-      const want = Math.atan2(I.mx, I.mz);
-      const d = angleDiff(f.head, want);
-      f.head += Math.max(-TURN * dt, Math.min(TURN * dt, d));
+      // Au bord, un stick poussé vers la bordure fait longer celle-ci ; dans un
+      // coin, ou stick perpendiculaire au bord, la tondeuse repart vers le jardin.
+      const [wx, wz] = this.wallSide(f);
+      let mx = I.mx, mz = I.mz;
+      if (mx * wx > 0) mx = 0;
+      if (mz * wz > 0) mz = 0;
+      const blocked = mx !== I.mx || mz !== I.mz;
+      if (Math.hypot(mx, mz) < 0.25) { mx = wx ? -wx * 0.35 : Math.sin(f.head); mz = wz ? -wz * 0.35 : Math.cos(f.head); }
+      const d = angleDiff(f.head, Math.atan2(mx, mz));
+      const turn = (blocked ? TURN * 3 : TURN) * dt;
+      f.head += Math.max(-turn, Math.min(turn, d));
     }
     I.mx = Math.sin(f.head); I.mz = Math.cos(f.head);
     if (f.isBot) f.brain.face = null;
   }
 
+  // Bord touché : -1 ou 1 sur chaque axe, 0 sinon.
+  wallSide(f) {
+    const r = f.radius * 0.8 + 0.02;
+    return [Math.abs(f.x) >= W - r ? Math.sign(f.x) : 0, Math.abs(f.z) >= D - r ? Math.sign(f.z) : 0];
+  }
+
+  // Rebond sur les bords du jardin, seulement si la tondeuse fonce dedans
+  // (sinon elle se retournait à chaque image et restait collée).
   constrainHead(f) {
-    // Rebond sur les bords du jardin
-    if (Math.abs(f.x) >= W - f.radius - 0.02) f.head = Math.atan2(-Math.sin(f.head), Math.cos(f.head));
-    if (Math.abs(f.z) >= D - f.radius - 0.02) f.head = Math.atan2(Math.sin(f.head), -Math.cos(f.head));
+    const [wx, wz] = this.wallSide(f);
+    let hx = Math.sin(f.head), hz = Math.cos(f.head);
+    if (hx * wx > 0) { hx = -hx; f.vx = 0; }
+    if (hz * wz > 0) { hz = -hz; f.vz = 0; }
+    f.head = Math.atan2(hx, hz);
   }
 
   onAction(f) {

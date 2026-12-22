@@ -68,6 +68,13 @@ try {
     log('trace', a.length, b.length, shown ? 'divergence' : 'identique');
   }
   // L'ami se déplace pendant la manche.
+  // Explications : la manche attend que les deux joueurs aient validé.
+  for (const p of [host, guest]) await wait(p, () => window.__midas.screen.phase === 'intro' && window.__midas.screen.phaseT > 1, 'explications', 40000);
+  await guest.keyboard.press('Space');
+  await wait(host, () => window.__midas.screen.ready.size === 1, 'l\'hôte voit l\'ami prêt', 10000);
+  await host.waitForTimeout(3000);
+  log('un seul prêt, la manche attend :', await host.evaluate(() => window.__midas.screen.phase), await guest.evaluate(() => window.__midas.screen.phase));
+  await host.keyboard.press('Space');
   await wait(guest, () => window.__midas.screen.phase === 'play', 'manche en cours', 40000);
   await guest.keyboard.down('KeyD'); await guest.waitForTimeout(1500); await guest.keyboard.up('KeyD');
   log('roue du chaos :', await host.evaluate(() => window.__midas.screen.chaos && window.__midas.screen.chaos.id), await guest.evaluate(() => window.__midas.screen.chaos && window.__midas.screen.chaos.id));

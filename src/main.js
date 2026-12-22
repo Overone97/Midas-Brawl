@@ -76,6 +76,7 @@ app.dev = { renderTurnaround, renderPoses, renderClip, clipModel, ROSTER, music,
 app.ff = (sec, ev) => {
   for (let i = 0; i < sec * 60; i++) {
     if (ev && i % 30 === 0) app.screen.onEvent({ type: ev, dev: 'kb1' });
+    if (app.autoReady !== false && app.screen.readyAll) app.screen.readyAll();
     app.screen.update(1 / 60);
     fx.update(1 / 60);
   }

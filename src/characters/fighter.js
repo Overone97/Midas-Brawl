@@ -28,6 +28,7 @@ export class Fighter {
     this.team = team;
     this.color = SLOT_COLORS[slot];
     this.model = new CharacterModel(def, skin);
+    this.model.setPlayer(this.color, !this.isBot);
     this.skin = skin;
     this.radius = 0.55;
     this.mass = def.weight;

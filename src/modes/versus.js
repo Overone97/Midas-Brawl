@@ -25,9 +25,11 @@ import { referral } from '../meta/social.js';
 import { sendDefi } from '../ui/defi.js';
 import { profile } from '../meta/profile.js';
 import { presence } from '../ui/contacts.js';
+import { phones } from '../net/phones.js';
 import { account, levelOf, ROUND_XP, MATCH_XP, MATCH_WIN_XP } from '../meta/account.js';
 
 const STEP = 1 / 60;
+const READY_MIN = 0.7, READY_WAIT = 20, READY_WAIT_ABSENT = 4, READY_WAIT_NET = 45;
 const PLACE_POINTS = [4, 2, 1, 0];
 const ORD = ['1er', '2e', '3e', '4e'];
 const SUDDEN_GAME = 'peinture';
@@ -51,6 +53,7 @@ export class MatchScreen {
     this.roundNo = 0;
     this.lastGame = null;
     this.paused = false;
+    this.absent = new Set();
     this.emotes = new Emotes();
     // Statistiques du combat pour les badges (joueurs de cet appareil).
     this.mstats = { kos: 0, elims: 0, steals: 0, loot: 0, rounds: 0, roundWins: 0, chaosWins: 0, won: false, first: !!this.opts.first };
@@ -128,7 +131,53 @@ export class MatchScreen {
     for (const e of extra) this.card.el.insertBefore(e, bar);
     this.phase = 'intro';
     this.phaseT = 0;
+    this.ready = new Set();
+    this.readyT = 0;
+    phones.sendInfo();
   }
+
+  // La manche démarre quand tous les humains ont validé avec Action. Dès que
+  // l'un est prêt, les autres ont 20 s. Tout vient des commandes partagées :
+  // en ligne, chacun démarre à la même image.
+  introDone(dt) {
+    const humans = this.fighters.filter((f) => !f.isBot);
+    if (!humans.length) {
+      this.card.bar.style.width = Math.min(100, (this.phaseT / 3) * 100) + '%';
+      return this.phaseT >= 3;
+    }
+    if (this.phaseT < READY_MIN) return false;
+    for (const f of humans) {
+      const gone = !this.opts.net && !input.devices().includes(f.dev); // manette ou téléphone débranché
+      if (gone || input.state(f.dev).actionPressed) this.setReady(f);
+    }
+    if (this.ready.size >= humans.length) return true;
+    if (this.ready.size || this.opts.net) {
+      this.readyT += dt;
+      // Un joueur déjà absent à la manche d'avant ne fait plus attendre tout le monde.
+      const late = humans.filter((f) => !this.ready.has(f));
+      const max = this.ready.size ? (late.every((f) => this.absent.has(f)) ? READY_WAIT_ABSENT : READY_WAIT) : READY_WAIT_NET;
+      this.card.bar.parentNode.classList.remove('off');
+      this.card.bar.style.width = Math.min(100, (this.readyT / max) * 100) + '%';
+      if (this.readyT < max) return false;
+      for (const f of late) this.absent.add(f);
+      return true;
+    }
+    return false;
+  }
+
+  setReady(f) {
+    if (this.phase !== 'intro' || this.ready.has(f)) return;
+    if (!this.ready.size) this.readyT = 0;
+    this.ready.add(f);
+    this.absent.delete(f);
+    const row = this.card.rows.get(f);
+    if (row) { row.classList.add('ok'); row.querySelector('.ic-ok').textContent = 'Prêt !'; }
+    sfx.point();
+    phones.sendInfo();
+  }
+
+  // Tests automatiques (avance rapide) : tout le monde est prêt.
+  readyAll() { if (this.phase === 'intro' && this.phaseT >= READY_MIN) for (const f of this.fighters) if (!f.isBot) this.setReady(f); }
 
   update(dt) {
     this.pauseFresh = false;
@@ -147,13 +196,13 @@ export class MatchScreen {
       case 'intro':
         game.render(dt);
         this.hud.update();
-        this.card.bar.style.width = Math.min(100, (this.phaseT / 3) * 100) + '%';
-        if (this.phaseT >= 3) {
+        if (this.introDone(dt)) {
           this.card.el.classList.add('leave');
           const el = this.card.el;
           setTimeout(() => el.remove(), 350);
           this.card = null;
           this.phase = 'count';
+          phones.sendInfo();
           this.count = 3;
           this.phaseT = 0;
           countdown(this.app, 3);

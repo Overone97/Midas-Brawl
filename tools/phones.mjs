@@ -12,7 +12,7 @@ const base = 'file://' + process.cwd() + '/dist/index.html?rt=ws://127.0.0.1:401
 const wait = async (page, fn, what, ms = 30000) => {
   const t0 = Date.now();
   while (Date.now() - t0 < ms) { if (await page.evaluate(fn)) return true; await page.waitForTimeout(250); }
-  throw new Error('attente trop longue : ' + what);
+  throw new Error('attente trop longue : ' + what + ' ' + (await page.evaluate(() => (window.__midas.screen.constructor.name + ' ' + window.__midas.screen.phase))));
 };
 const tv = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
 tv.on('pageerror', (e) => errors.push('écran: ' + e.message));
@@ -43,7 +43,7 @@ try {
   const sx = box.x + box.width * 0.4, sy = box.y + box.height * 0.5;
   await phone.locator('.pp-stick').dispatchEvent('pointerdown', { pointerId: 7, clientX: sx, clientY: sy });
   await phone.locator('.pp-stick').dispatchEvent('pointermove', { pointerId: 7, clientX: sx + 80, clientY: sy });
-  await phone.waitForTimeout(250);
+  await phone.waitForTimeout(700); // rendu logiciel : 2 à 3 images par seconde
   await phone.locator('.pp-stick').dispatchEvent('pointerup', { pointerId: 7, clientX: sx + 80, clientY: sy });
   await phone.waitForTimeout(600);
   const after = await tv.evaluate(() => window.__midas.screen.slots.find((s) => s.dev === 'ph0').char);
@@ -54,6 +54,20 @@ try {
   console.log('téléphone affiche', await phone.evaluate(() => document.querySelector('.pp-who').textContent + ' | ' + document.querySelector('.pp-status').textContent));
   await tv.screenshot({ path: out + '-tv.jpg', type: 'jpeg', quality: 75 });
   await phone.screenshot({ path: out + '-phone.jpg', type: 'jpeg', quality: 75 });
+  // Explications de la manche : le téléphone demande A, puis la manche démarre.
+  const push = async (dx, dy) => { const st = phone.locator('.pp-stick'); await st.dispatchEvent('pointerdown', { pointerId: 7, clientX: sx, clientY: sy }); await st.dispatchEvent('pointermove', { pointerId: 7, clientX: sx + dx, clientY: sy + dy }); await phone.waitForTimeout(700); await st.dispatchEvent('pointerup', { pointerId: 7, clientX: sx + dx, clientY: sy + dy }); await phone.waitForTimeout(500); };
+  while (await tv.evaluate(() => !!window.__midas.screen.slots)) await tapA();
+  await tv.waitForTimeout(800);
+  for (let i = 0; i < 15 && !(await tv.evaluate(() => window.__midas.screen.phase === 'intro')); i++) { await push(0, -80); await tapA(); await tv.waitForTimeout(1200); } // haut : « Lancer le combat ! »
+  await wait(phone, () => document.querySelector('.pp-btn.a').classList.contains('call'), 'le téléphone demande de valider');
+  await tv.waitForTimeout(4000);
+  console.log('sans appui, la manche attend :', await tv.evaluate(() => window.__midas.screen.phase));
+  await tapA();
+  await wait(tv, () => window.__midas.screen.phase === 'play', 'la manche démarre après validation');
+  // Taper vite ne doit pas zoomer la page.
+  const bb = await phone.locator('.pp-btn.a').boundingBox();
+  for (let i = 0; i < 6; i++) await phone.touchscreen.tap(bb.x + bb.width / 2, bb.y + bb.height / 2);
+  console.log('zoom du téléphone', await phone.evaluate(() => window.visualViewport.scale));
   console.log('mode', await tv.evaluate(() => [...window.__midas.phonesLink.peers.values()].map((p) => (p.relay ? 'relais' : 'direct')).join(',')));
   console.log('OK');
 } catch (e) { console.log('ÉCHEC', e.message); await tv.screenshot({ path: out + '-fail.jpg' }); }

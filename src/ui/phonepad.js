@@ -21,7 +21,7 @@ export class PhonePad {
     this.btnB = h('button', { class: 'pp-btn b', type: 'button' }, h('b', {}, 'B'), h('small', {}, 'Saut'));
     const pause = h('button', { class: 'pp-pause', type: 'button' }, '❚❚');
     // Emotes : rire, clin d'œil, grimace, pièce.
-    const emotes = h('div', { class: 'pp-emotes' }, ['☺', '✦', '☹', '●'].map((t, i) => {
+    const emotes = h('div', { class: 'pp-emotes' }, ['☺\uFE0E', '✦\uFE0E', '☹\uFE0E', '●\uFE0E'].map((t, i) => {
       const b = h('button', { class: 'pp-emote', type: 'button', title: 'Emote' }, t);
       b.addEventListener('pointerdown', (e) => { e.preventDefault(); this.st.ec++; this.st.ei = i + 1; this.push(true); });
       return b;
@@ -30,6 +30,7 @@ export class PhonePad {
       h('div', { class: 'pp-top' }, this.who, this.status, emotes, pause),
       h('div', { class: 'pp-main' }, this.stickZone, h('div', { class: 'pp-btns' }, this.btnB, this.btnA)));
     document.body.appendChild(this.el);
+    this.lockZoom();
     this.bindStick();
     this.bindBtn(this.btnA, 'a', 'ac');
     this.bindBtn(this.btnB, 'j', 'jc');
@@ -37,6 +38,25 @@ export class PhonePad {
     // Garder l'écran allumé si possible.
     try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => {}); } catch { /* rien */ }
     this.connect();
+  }
+
+  // Taper vite ou poser deux pouces zoomait la page (iPhone surtout, qui ignore
+  // « user-scalable=no ») : on bloque tous les gestes du navigateur ici.
+  lockZoom() {
+    const meta = document.querySelector('meta[name=viewport]');
+    const lock = 'width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover';
+    if (meta) meta.setAttribute('content', lock);
+    const stop = (e) => { if (e.cancelable) e.preventDefault(); };
+    for (const t of ['touchstart', 'touchmove', 'touchend', 'gesturestart', 'gesturechange', 'gestureend', 'dblclick', 'contextmenu', 'selectstart']) document.addEventListener(t, stop, { passive: false });
+    // Page déjà zoomée (rotation, retour sur l'onglet) : on revient à la taille normale.
+    const vv = window.visualViewport;
+    const reset = () => {
+      if (!meta || !vv || vv.scale < 1.01) return;
+      meta.setAttribute('content', lock.replace('maximum-scale=1', 'maximum-scale=1.001'));
+      setTimeout(() => { meta.setAttribute('content', lock); window.scrollTo(0, 0); }, 60);
+    };
+    if (vv) vv.addEventListener('resize', reset);
+    window.addEventListener('orientationchange', () => setTimeout(reset, 300));
   }
 
   async connect() {
@@ -68,8 +88,10 @@ export class PhonePad {
     else if (m.t === 'me') {
       if (m.color) this.el.style.setProperty('--pc', m.color);
       this.who.textContent = m.slot >= 0 ? 'J' + (m.slot + 1) + (m.name ? ' · ' + m.name : '') : this.who.textContent;
-      if (m.slot >= 0) this.say(m.a ? 'A : ' + m.a + ' · B : ' + m.j : 'À toi de jouer !');
-      this.btnA.querySelector('small').textContent = m.a && m.a !== '—' ? m.a : 'Action';
+      this.btnA.classList.toggle('call', m.w === 1);
+      if (m.w) this.say(m.w === 1 ? 'Lis les règles à l\'écran, puis A = prêt !' : 'Prêt ! On attend les autres…');
+      else if (m.slot >= 0) this.say(m.a ? 'A : ' + m.a + ' · B : ' + m.j : 'À toi de jouer !');
+      this.btnA.querySelector('small').textContent = m.w === 1 ? 'Prêt !' : m.a && m.a !== '—' ? m.a : 'Action';
       this.btnB.querySelector('small').textContent = m.j && m.j !== '—' ? m.j : 'Saut';
     } else if (m.t === 'bye' || m.t === 'kick') this.say('Le jeu a été fermé.', true);
   }
