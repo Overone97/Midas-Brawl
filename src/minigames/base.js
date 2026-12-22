@@ -561,7 +561,7 @@ export class MiniGame {
       const k = Math.min(1, fl.t / (fl.dur || 0.55));
       const m = fl.to.model;
       const p = m.root.position;
-      const ty = p.y + (m.head.position.y + (m.headTop ?? 0.36) + 0.4) * m.root.scale.y;
+      const ty = p.y + (m.head.position.y + (m.headBase || 0) + (m.headTop ?? 0.36) + 0.4) * m.root.scale.y;
       if (fl.sky) {
         // Descente lente qui ralentit, en tournant sur elle-même, avec des paillettes.
         const e = 1 - Math.pow(1 - k, 3);

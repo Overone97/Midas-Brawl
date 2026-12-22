@@ -1,6 +1,7 @@
 // Modèles 3D des personnages, construits à partir de formes simples (aucun
 // fichier externe), avec contour cartoon, animations procédurales et
 // transformation en statue d'or.
+import { poseRig } from './rigpose.js';
 import * as THREE from 'three';
 import { TAU, damp, lerp, clamp, nativeRandom } from '../engine/util.js';
 import { skinById } from '../meta/shop.js';
@@ -259,7 +260,8 @@ function loadAsset(id) {
     const t = body + head + arm + leg || 1;
     sw.set([body / t, head / t, arm / t, leg / t], i * 4);
   }
-  refineWeights(D, q, idx, si, sw);
+  if (D.bones) for (let i = 0; i < n * 4; i++) { si[i] = D.skinJ[i]; sw[i] = D.skinW[i] / 255; }
+  else refineWeights(D, q, idx, si, sw);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
@@ -276,7 +278,8 @@ function loadAsset(id) {
   tex.anisotropy = 4;
   tex.userData.shared = true;
   const P = (ox, oy) => new THREE.Vector3((ox - cx) * s, (oy - D.min[1]) * s, 0);
-  return (assetCache[id] = { g, tex, s, pivots: { head: P(R.headPivot[0], R.headPivot[1]), shoulder: P(R.shoulder[0], R.shoulder[1]), hip: P(R.hipPivot[0], R.hipPivot[1]), top: P(0, D.max[1]) }, mid: (R.midX - cx) * s });
+  const bones = D.bones && D.bones.map(([name, parent, x, y, z]) => ({ name, parent, p: new THREE.Vector3((x - cx) * s, (y - D.min[1]) * s, (z - cz) * s) }));
+  return (assetCache[id] = { g, tex, s, bones, pivots: { head: P(R.headPivot[0], R.headPivot[1]), shoulder: P(R.shoulder[0], R.shoulder[1]), hip: P(R.hipPivot[0], R.hipPivot[1]), top: P(0, D.max[1]) }, mid: (R.midX - cx) * s });
 }
 // Contour cartoon qui suit le squelette : la coque est poussée le long des normales.
 let skinOutline = null;
@@ -293,20 +296,31 @@ function buildAsset(b, id, { rough = 0.72 } = {}) {
   const mat = b.mat('#ffffff', { rough, role: 'skin' });
   mat.map = A.tex; mat.userData.baseMap = A.tex;
   const bone = (parent, v) => { const o = new THREE.Bone(); o.position.copy(v); parent.add(o); return o; };
-  const root = new THREE.Bone();
   const pv = A.pivots;
-  const head = bone(root, pv.head);
-  const armL = bone(root, new THREE.Vector3(A.mid - (pv.shoulder.x - A.mid), pv.shoulder.y, 0));
-  const armR = bone(root, new THREE.Vector3(pv.shoulder.x, pv.shoulder.y, 0));
-  const legL = bone(root, new THREE.Vector3(A.mid - (pv.hip.x - A.mid), pv.hip.y, 0));
-  const legR = bone(root, new THREE.Vector3(pv.hip.x, pv.hip.y, 0));
+  let root, head, armL, armR, legL, legR, list, headAt = pv.head;
+  if (A.bones) {
+    list = A.bones.map((d) => { const o = new THREE.Bone(); o.name = d.name; o.position.copy(d.p); if (d.parent >= 0) o.position.sub(A.bones[d.parent].p); return o; });
+    A.bones.forEach((d, i) => { if (d.parent >= 0) list[d.parent].add(list[i]); });
+    const R = (m.rigBones = Object.fromEntries(list.map((o) => [o.name, o])));
+    ({ root, head, armL, armR, legL, legR } = R);
+    headAt = A.bones[2].p;
+    m.headBase = A.bones[1].p.y;
+  } else {
+    root = new THREE.Bone();
+    head = bone(root, pv.head);
+    armL = bone(root, new THREE.Vector3(A.mid - (pv.shoulder.x - A.mid), pv.shoulder.y, 0));
+    armR = bone(root, new THREE.Vector3(pv.shoulder.x, pv.shoulder.y, 0));
+    legL = bone(root, new THREE.Vector3(A.mid - (pv.hip.x - A.mid), pv.hip.y, 0));
+    legR = bone(root, new THREE.Vector3(pv.hip.x, pv.hip.y, 0));
+    list = [root, head, armL, armR, legL, legR];
+  }
   const mesh = new THREE.SkinnedMesh(A.g, mat);
   mesh.add(root);
   mesh.castShadow = true;
   mesh.frustumCulled = false;
   m.body.add(mesh);
   mesh.updateMatrixWorld(true);
-  const sk = new THREE.Skeleton([root, head, armL, armR, legL, legR]);
+  const sk = new THREE.Skeleton(list);
   mesh.bind(sk);
   const ol = new THREE.SkinnedMesh(A.g, skinnedOutlineMat());
   ol.userData.sharedMat = true;
@@ -317,7 +331,7 @@ function buildAsset(b, id, { rough = 0.72 } = {}) {
   const top = new THREE.Mesh(box(), mat);
   top.visible = false;
   top.scale.setScalar(0.01);
-  top.position.copy(pv.top).sub(pv.head);
+  top.position.copy(pv.top).sub(headAt);
   head.add(top);
   Object.assign(m, { head, armL, armR, legL, legR, eyes: [], assetMesh: mesh });
   return mesh;
@@ -982,8 +996,10 @@ export class CharacterModel {
     body.rotation.z = 0;
     body.rotation.y = 0;
     body.position.x = 0;
-    this.legL.rotation.x = sw * 0.9 * run - this.airK * 0.7;
-    this.legR.rotation.x = -sw * 0.9 * run - this.airK * 0.3;
+    if (!this.rigBones) {
+      this.legL.rotation.x = sw * 0.9 * run - this.airK * 0.7;
+      this.legR.rotation.x = -sw * 0.9 * run - this.airK * 0.3;
+    }
     let aL = -sw * 0.8 * run - this.airK * 2.2;
     let aR = sw * 0.8 * run - this.airK * 2.2;
     let zL = 0.12 + this.airK * 0.5;
@@ -999,9 +1015,11 @@ export class CharacterModel {
       aR = lerp(-2.2, 1.4, Math.min(1, k * 1.6));
       body.rotation.y = Math.sin(k * Math.PI) * -0.6;
     }
-    this.armL.rotation.set(aL, 0, zL);
-    this.armR.rotation.set(aR, 0, zR);
-    this.head.rotation.set(-this.lean * 0.5, 0, 0);
+    if (!this.rigBones) {
+      this.armL.rotation.set(aL, 0, zL);
+      this.armR.rotation.set(aR, 0, zR);
+      this.head.rotation.set(-this.lean * 0.5, 0, 0);
+    }
     if (this.tail) this.tail.rotation.y = Math.sin(this.t * 6) * 0.3 * (0.4 + run);
     if (this.cape) this.cape.rotation.x = 0.1 + run * 0.35;
     if (this.antenna) this.antenna.rotation.z = Math.sin(this.t * 9) * 0.15 * (0.3 + run);
@@ -1018,7 +1036,7 @@ export class CharacterModel {
     // Étourdi : étoiles qui tournent autour de la tête
     if (s.stun) {
       this.stars.visible = true;
-      const hy = this.head.position.y + 0.55;
+      const hy = this.head.position.y + (this.headBase || 0) + 0.55;
       this.stars.children.forEach((st, i) => {
         const a = this.t * 7 + (i / 3) * TAU;
         st.position.set(Math.cos(a) * 0.38, hy + Math.sin(this.t * 5 + i) * 0.05, Math.sin(a) * 0.38);
@@ -1027,6 +1045,7 @@ export class CharacterModel {
       body.rotation.z = Math.sin(this.t * 14) * 0.12;
     } else this.stars.visible = false;
 
+    if (this.rigBones) { poseRig(this, dt, s, { run, airK: this.airK, carryK: this.carryK, lean: this.lean, phase: this.phase }); return; }
     if (s.defeat != null) this._defeat(s.defeat);
     else if (s.victory != null) this._victory(s.victory);
     // Vrais modèles : un seul bloc sculpté, sans coude ni genou. Des gestes plus
@@ -1257,4 +1276,44 @@ export function renderTurnaround(renderer, env, def, w = 1200, h = 400, state = 
   renderer.setPixelRatio(1);
   renderer.setSize(w, h, false);
   renderer.render(scene, cam);
+}
+
+// Planche d'animation (outil) : 7 gestes en lignes, 8 instants en colonnes.
+export function renderPoses(renderer, env, def, ang = 0.5) {
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color('#5a3a8e');
+  scene.environment = env; scene.environmentIntensity = 0.8;
+  scene.add(new THREE.HemisphereLight(0xfff0d0, 0x6b4a8e, 1.1));
+  const sun = new THREE.DirectionalLight(0xfff0d8, 2.6); sun.position.set(-4, 8, 6); scene.add(sun);
+  const rows = [() => ({}), () => ({ speed: 1 }), () => ({ air: 1 }), () => ({ carry: 1, speed: 0.6 }), () => ({ stun: 1 }), (t) => ({ victory: t }), (t) => ({ defeat: t })];
+  const step = [0.3, 0.07, 0.06, 0.09, 0.1, 0.2, 0.4];
+  rows.forEach((f, r) => { for (let c = 0; c < 8; c++) {
+    const m = new CharacterModel(def), pre = r === 5 || r === 6 ? 0 : 0.6;
+    for (let t = 0; t < pre + c * step[r] + 0.1; t += 0.0166) m.update(0.0166, f(t));
+    m.root.position.set((c - 3.5) * 2.1, -r * 2.15, 0); m.root.rotation.y = ang; scene.add(m.root);
+  } });
+  const cam = new THREE.OrthographicCamera(-8.6, 8.6, 2.1, -12.95, 0.1, 100);
+  cam.position.set(0, 0, 30); cam.lookAt(0, 0, 0);
+  renderer.setPixelRatio(1); renderer.setSize(1600, 1400, false); renderer.render(scene, cam);
+}
+
+// Petit film d'animation (outil) : une image du perso à chaque appel.
+let clip = null;
+export function renderClip(renderer, env, def, state, dt, w, h, ang = 0.35) {
+  if (!clip) {
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#5a3a8e');
+    scene.environment = env; scene.environmentIntensity = 0.8;
+    scene.add(new THREE.HemisphereLight(0xfff0d0, 0x6b4a8e, 1.1));
+    const sun = new THREE.DirectionalLight(0xfff0d8, 2.6); sun.position.set(-4, 8, 6); scene.add(sun);
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(0.9, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x4a2e78 })); scene.add(floor);
+    const cam = new THREE.PerspectiveCamera(30, w / h, 0.1, 100); cam.position.set(0, 1.5, 5.4); cam.lookAt(0, 1.05, 0);
+    const m = new CharacterModel(def); scene.add(m.root);
+    clip = { scene, cam, m };
+    renderer.setPixelRatio(1); renderer.setSize(w, h, false);
+  }
+  if (state.punch) clip.m.swingT = 0.28;
+  clip.m.root.rotation.y = ang; clip.m.root.position.y = state.y || 0;
+  clip.m.update(dt, state);
+  renderer.render(clip.scene, clip.cam);
 }

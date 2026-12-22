@@ -33,13 +33,15 @@ async function loadOne(id) {
   const hl = dv.getUint32(4, true);
   const H = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, hl)));
   const base = 8 + hl;
-  const [p, u, n, ix, tx] = H.parts.map(([o, l]) => [base + o, l]);
+  const [p, u, n, ix, tx, sj, sw] = H.parts.map(([o, l]) => [base + o, l]);
   const img = new Blob([new Uint8Array(buf, tx[0], tx[1])], { type: 'image/jpeg' });
   const bmp = await createImageBitmap(img, { imageOrientation: 'none' });
   MODELS[id] = {
     ...RIGS[id], verts: H.verts, wide: H.wide, min: H.min, max: H.max,
     pos: new Uint16Array(buf, p[0], p[1] / 2), uv: new Uint16Array(buf, u[0], u[1] / 2), nrm: new Int8Array(buf, n[0], n[1]),
     idx: H.wide ? new Uint32Array(buf, ix[0], ix[1] / 4) : new Uint16Array(buf, ix[0], ix[1] / 2), image: bmp,
+    // Modèle à vrai squelette (tools/rig.py) : os et poids déjà dans le fichier.
+    ...(H.bones ? { bones: H.bones, skinJ: new Uint8Array(buf, sj[0], sj[1]), skinW: new Uint8Array(buf, sw[0], sw[1]) } : {}),
   };
 }
 
