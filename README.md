@@ -18,7 +18,7 @@ Pause : Échap ou Start. Sur l'écran de sélection, chaque joueur rejoint en ap
 
 ## Contenu (étape 1)
 
-- 14 personnages : Orso, Nixie, Baron Clinquant, Pépita, Tutti Bandelette, Capitaine Krokus, Séléna, Rouage, Séraphin (ange), Ombrax (diablotin), Bambou (panda), Gorgo (gorille), Nanou (banane), Moutardo (hot-dog).
+- 14 personnages : Orso, Nixie, Baron Clinquant, Pépita, Tutti Bandelette, Capitaine Krokus, Séléna, Rouage, Séraphin (ange), Ombrax (diablotin), Bambou (panda), Gorgo (gorille), Nanou (banane), Moutardo (hot-dog), JL Crabs (premier vrai modèle 3D : généré par IA image vers 3D, converti par `tools/glb2js.py`, squelette posé automatiquement).
 - 20 mini-jeux en 6 familles (variante corsée débloquée en gagnant une fois le mini-jeu) :
   - Pousse-pousse : Dalles d'Or, Ring Tournant, Banquise d'Or, Trône du Roi
   - Lancer : Caisses en Folie, Labyrinthe à Bombes, Balles Rebondissantes

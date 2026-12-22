@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { TAU, damp, lerp, clamp, nativeRandom } from '../engine/util.js';
 import { skinById } from '../meta/shop.js';
 import { SKIN_LOOKS, getTex, buildAccessory } from './skins.js';
+import { JLCRABS } from './jlcrabs-data.js';
 
 const GOLD = new THREE.Color('#ffc83d');
 const outlineMat = new THREE.MeshBasicMaterial({ color: 0x2a1530, side: THREE.BackSide });
@@ -128,6 +129,109 @@ function baseBody(b, o) {
     b.part(sphere(12), shoe, p, [0, -hipY + 0.07, 0.06], [0.13, 0.09, 0.18]);
   }
   return { skin, cloth, white, pupil, ts, hs, torsoY, headY };
+}
+
+// ---------- Vrais modèles 3D (sculptés, texturés) ----------
+// Le fichier est décodé une fois ; un squelette simple (corps, tête, pinces,
+// jambes) est posé automatiquement, avec des poids lissés par zones.
+const ASSETS = { jlcrabs: JLCRABS };
+const assetCache = {};
+const texWaiters = [];
+let texPending = 0;
+function b64bytes(s) { const bin = atob(s); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; }
+const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+// Appelle cb quand toutes les textures de modèles sont chargées (portraits).
+export function whenModelTextures(cb) { if (!texPending) cb(); else texWaiters.push(cb); }
+function loadAsset(id) {
+  if (assetCache[id]) return assetCache[id];
+  const D = ASSETS[id];
+  const q = new Uint16Array(b64bytes(D.pos)), uq = new Uint16Array(b64bytes(D.uv)), nq = new Int8Array(b64bytes(D.nrm));
+  const idx = D.wide ? new Uint32Array(b64bytes(D.idx)) : new Uint16Array(b64bytes(D.idx));
+  const n = D.verts;
+  const H = D.height, s = H / (D.max[1] - D.min[1]);
+  const cx = (D.min[0] + D.max[0]) / 2, cz = (D.min[2] + D.max[2]) / 2;
+  const pos = new Float32Array(n * 3), uv = new Float32Array(n * 2), nrm = new Float32Array(n * 3);
+  const si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
+  const R = D.rig;
+  for (let i = 0; i < n; i++) {
+    const ox = D.min[0] + (q[i * 3] / 65535) * (D.max[0] - D.min[0]);
+    const oy = D.min[1] + (q[i * 3 + 1] / 65535) * (D.max[1] - D.min[1]);
+    const oz = D.min[2] + (q[i * 3 + 2] / 65535) * (D.max[2] - D.min[2]);
+    pos[i * 3] = (ox - cx) * s; pos[i * 3 + 1] = (oy - D.min[1]) * s; pos[i * 3 + 2] = (oz - cz) * s;
+    uv[i * 2] = uq[i * 2] / 65535; uv[i * 2 + 1] = uq[i * 2 + 1] / 65535;
+    for (let k = 0; k < 3; k++) nrm[i * 3 + k] = nq[i * 3 + k] / 127;
+    // Poids : tête au-dessus du cou, pinces sur les côtés, jambes tout en bas.
+    const head = sstep(R.neck[0], R.neck[1], oy);
+    const side = ox - R.midX;
+    const arm = sstep(R.armX[0], R.armX[1], Math.abs(side)) * (1 - sstep(R.armTop[0], R.armTop[1], oy));
+    const leg = (1 - sstep(R.hip[0], R.hip[1], oy)) * (1 - arm);
+    const body = Math.max(0, 1 - head - arm - leg);
+    const L = side < 0;
+    si.set([0, 1, L ? 2 : 3, L ? 4 : 5], i * 4);
+    const t = body + head + arm + leg || 1;
+    sw.set([body / t, head / t, arm / t, leg / t], i * 4);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
+  g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
+  g.setIndex(new THREE.BufferAttribute(idx, 1));
+  g.computeBoundingSphere();
+  g.userData.shared = true;
+  texPending++;
+  const tex = new THREE.TextureLoader().load(D.tex, () => { texPending--; if (!texPending) texWaiters.splice(0).forEach((f) => f()); });
+  tex.flipY = false;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  tex.userData.shared = true;
+  const P = (ox, oy) => new THREE.Vector3((ox - cx) * s, (oy - D.min[1]) * s, 0);
+  return (assetCache[id] = { g, tex, s, pivots: { head: P(R.headPivot[0], R.headPivot[1]), shoulder: P(R.shoulder[0], R.shoulder[1]), hip: P(R.hipPivot[0], R.hipPivot[1]), top: P(0, D.max[1]) }, mid: (R.midX - cx) * s });
+}
+// Contour cartoon qui suit le squelette : la coque est poussée le long des normales.
+let skinOutline = null;
+function skinnedOutlineMat() {
+  if (skinOutline) return skinOutline;
+  skinOutline = new THREE.MeshBasicMaterial({ color: 0x2a1530, side: THREE.BackSide });
+  skinOutline.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\n  transformed += normalize(objectNormal) * 0.018;'); };
+  skinOutline.userData.shared = true;
+  return skinOutline;
+}
+function buildAsset(b, id, { rough = 0.72 } = {}) {
+  const m = b.m;
+  const A = loadAsset(id);
+  const mat = b.mat('#ffffff', { rough, role: 'skin' });
+  mat.map = A.tex; mat.userData.baseMap = A.tex;
+  const bone = (parent, v) => { const o = new THREE.Bone(); o.position.copy(v); parent.add(o); return o; };
+  const root = new THREE.Bone();
+  const pv = A.pivots;
+  const head = bone(root, pv.head);
+  const armL = bone(root, new THREE.Vector3(A.mid - (pv.shoulder.x - A.mid), pv.shoulder.y, 0));
+  const armR = bone(root, new THREE.Vector3(pv.shoulder.x, pv.shoulder.y, 0));
+  const legL = bone(root, new THREE.Vector3(A.mid - (pv.hip.x - A.mid), pv.hip.y, 0));
+  const legR = bone(root, new THREE.Vector3(pv.hip.x, pv.hip.y, 0));
+  const mesh = new THREE.SkinnedMesh(A.g, mat);
+  mesh.add(root);
+  mesh.castShadow = true;
+  mesh.frustumCulled = false;
+  m.body.add(mesh);
+  mesh.updateMatrixWorld(true);
+  const sk = new THREE.Skeleton([root, head, armL, armR, legL, legR]);
+  mesh.bind(sk);
+  const ol = new THREE.SkinnedMesh(A.g, skinnedOutlineMat());
+  ol.userData.sharedMat = true;
+  ol.frustumCulled = false;
+  m.body.add(ol);
+  ol.bind(sk, mesh.bindMatrix);
+  // Repère invisible au sommet de la tête (placement des accessoires).
+  const top = new THREE.Mesh(box(), mat);
+  top.visible = false;
+  top.scale.setScalar(0.01);
+  top.position.copy(pv.top).sub(pv.head);
+  head.add(top);
+  Object.assign(m, { head, armL, armR, legL, legR, eyes: [], assetMesh: mesh });
+  return mesh;
 }
 
 // Bouche ouverte et souriante (demi-disque posé sur le visage, langue, dents).
@@ -451,6 +555,8 @@ const BUILDERS = {
     for (const s of [-1, 1]) b.part(sphere(8), b.mat('#ffcf4a', { metal: 1, rough: 0.25 }), m.body, [s * 0.25, 0.95, 0.31], [0.04, 0.04, 0.04], [0, 0, 0], false);
     void r;
   },
+  // ---------- Vrai modèle 3D (essai) ----------
+  jlcrabs(b) { buildAsset(b, 'jlcrabs'); },
   // ---------- Nouveaux aventuriers ----------
   seraphin(b) {
     const r = baseBody(b, { skin: '#ffe2cc', cloth: '#fbf6ff', torso: [0.38, 0.44, 0.34], head: [0.35, 0.34, 0.33], legColor: '#efe6ff', shoe: '#e8c25a' });
@@ -686,7 +792,7 @@ export class CharacterModel {
     this.mats.forEach((m, i) => {
       const o = this.base[i];
       const u = (m.userData.orig = { ...o, color: o.color.clone(), emissive: o.emissive.clone() });
-      m.map = null; m.emissiveMap = null; m.transparent = false; m.opacity = 1; m.flatShading = false; m.depthWrite = true;
+      m.map = m.userData.baseMap || null; m.emissiveMap = null; m.transparent = false; m.opacity = 1; m.flatShading = false; m.depthWrite = true;
       m.userData.pulse = false;
       m.needsUpdate = true;
       const role = m.userData.role;
@@ -732,6 +838,8 @@ export class CharacterModel {
       m.roughness = lerp(o.rough, 0.2, k);
       m.emissive.copy(o.emissive).multiplyScalar(1 - k);
       m.emissiveIntensity = o.ei;
+      // Matière texturée : en statue d'or, la texture s'efface.
+      if (m.userData.baseMap) { const want = k > 0.5 ? null : m.userData.skinMap || m.userData.baseMap; if (m.map !== want) { m.map = want; m.needsUpdate = true; } }
       if (f > 0) { m.emissive.setRGB(f, f, f); m.emissiveIntensity = 1; }
     }
   }
@@ -933,7 +1041,7 @@ export function renderPortraits(defs, size = 192) {
 }
 
 // Outil de test : un personnage vu de face, de trois quarts, de profil et de dos.
-export function renderTurnaround(renderer, env, def, w = 1200, h = 400) {
+export function renderTurnaround(renderer, env, def, w = 1200, h = 400, state = null) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#5a3a8e');
   scene.environment = env;
@@ -944,7 +1052,8 @@ export function renderTurnaround(renderer, env, def, w = 1200, h = 400) {
   scene.add(sun);
   [0, -0.8, -Math.PI / 2, Math.PI].forEach((ang, i) => {
     const m = new CharacterModel(def);
-    m.update(0.016, { speed: 0 });
+    if (state) for (let k = 0; k < 8 + i * 5; k++) m.update(0.03, state); else m.update(0.016, { speed: 0 });
+    if (state && state.gold) m.setGold(1, true);
     m.root.position.set((i - 1.5) * 1.25, 0, 0);
     m.root.rotation.y = ang;
     scene.add(m.root);

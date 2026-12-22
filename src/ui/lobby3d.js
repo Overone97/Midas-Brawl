@@ -13,7 +13,7 @@ import { TAU } from '../engine/util.js';
 const SPOTS = {
   krokus: [-6.0, 1.4], nanou: [-3.6, 2.3], gorgo: [-1.1, 2.7], bambou: [1.5, 2.7], ombrax: [4.0, 2.3], moutardo: [6.3, 1.4],
   pepita: [-5.2, -2.1], bandelette: [-4.4, -0.6], orso: [-2.4, -0.2], clinquant: [0.2, -0.4], rouage: [2.4, -0.2],
-  nixie: [4.4, -0.6], seraphin: [6.4, -1.3], selena: [-1.1, -2.2],
+  nixie: [4.4, -0.6], seraphin: [6.4, -1.3], selena: [-1.1, -2.2], jlcrabs: [0.2, 3.6],
 };
 
 function marble(color = '#f4ebdc', rough = 0.38) {

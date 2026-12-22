@@ -1,4 +1,4 @@
-// Les 14 aventuriers de Midas Brawl. Tous originaux.
+// Les 15 aventuriers de Midas Brawl. Tous originaux.
 // speed / weight : petites différences de ressenti (1 = moyenne).
 export const ROSTER = [
   {
@@ -84,6 +84,12 @@ export const ROSTER = [
     desc: 'Hot-dog bavard, toujours une pointe de moutarde.',
     speed: 1.0, weight: 1.05, victory: 'bow',
     cry: { base: 200, notes: [[1, 0.1, 'o'], [1.25, 0.1, 'u'], [1, 0.25, 'o', 0.1]], wave: 'square', gap: 0.03 },
+  },
+  {
+    id: 'jlcrabs', name: 'JL Crabs', title: 'le Crabe en Chemise', color: '#e0402e',
+    desc: 'Crabe de bureau, lunettes et cravate. Ses pinces ne lâchent rien.',
+    speed: 0.95, weight: 1.25, victory: 'flex',
+    cry: { base: 180, notes: [[1, 0.1, 'a'], [1.2, 0.1, 'o'], [0.9, 0.28, 'a', -0.1]], raw: 0.15 },
   },
 ];
 

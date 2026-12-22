@@ -4,7 +4,7 @@ import { FX } from './engine/fx.js';
 import { input } from './input/input.js';
 import { unlockAudio } from './audio/audio.js';
 import { ROSTER } from './characters/roster.js';
-import { renderPortraits, renderTurnaround } from './characters/model.js';
+import { renderPortraits, renderTurnaround, whenModelTextures } from './characters/model.js';
 import { TitleScreen, MainMenu } from './ui/screens.js';
 import { SelectScreen } from './ui/select.js';
 import { VersusSetup, TEAM_MODES } from './ui/setup.js';
@@ -49,6 +49,8 @@ const app = {
     next.enter(this);
   },
 };
+// Les vrais modèles 3D ont une texture chargée à part : on refait leur portrait.
+whenModelTextures(() => Object.assign(app.portraits, renderPortraits(ROSTER.filter((d) => d.id === 'jlcrabs'))));
 window.__midas = app;
 // Outils de test (galerie des personnages).
 app.dev = { renderTurnaround, ROSTER };
