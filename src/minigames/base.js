@@ -69,7 +69,7 @@ export class MiniGame {
     this.spawn();
     const size = this.mods.size || 1;
     for (const f of this.fighters) {
-      f.loot = 0;
+      f.loot = 0; f.rkos = 0; f.relim = 0; f.rsteal = 0;
       if (size !== 1) { f.radius *= size > 1 ? 1.3 : 0.8; f.model.root.scale.setScalar(size); }
     }
     if (this.ctx.crown) this.giveCrown(this.ctx.crown, true);
@@ -373,6 +373,8 @@ export class MiniGame {
     this.fx.freeze(0.1);
     this.stage.addShake(0.7);
     this.spawnLoot(f);
+    f.relim = 1;
+    if (f.lastHitBy && f.lastHitBy.team !== f.team && this.time - f.lastHitT < 3) f.lastHitBy.rkos = (f.lastHitBy.rkos || 0) + 1;
     this.events.push({ type: 'elim', f, how });
     if (f.dev) input.rumble(f.dev, 1, 300);
     if (f === this.crownHolder) {
@@ -502,6 +504,7 @@ export class MiniGame {
     if (this.state !== 'play' || this.crownT > 0 || from.team === by.team) return;
     this.crownT = 3;
     this.crownThieves.add(by.team);
+    by.rsteal = (by.rsteal || 0) + 1;
     this.giveCrown(by);
     this.events.push({ type: 'crown', f: by, from, elim });
     sfx.crown();

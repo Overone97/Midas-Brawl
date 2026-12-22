@@ -49,6 +49,30 @@ const TEX = {
       g.bezierCurveTo(R() * s, s * 0.3, R() * s, s * 0.7, R() * s, s); g.stroke();
     }
   }),
+  // Or royal : velours pourpre brodé de fleurons d'or (récompense de la série de 7 jours).
+  royal: () => canvasTex('royal', (g, s) => {
+    const gr = g.createLinearGradient(0, 0, s, s);
+    gr.addColorStop(0, '#6a1f8a'); gr.addColorStop(1, '#3a0d5a');
+    g.fillStyle = gr; g.fillRect(0, 0, s, s);
+    for (let y = 0; y < s; y += 32) for (let x = (y / 32) % 2 ? 16 : 0; x < s; x += 32) {
+      g.fillStyle = '#ffc83d';
+      g.beginPath(); g.moveTo(x, y - 7); g.lineTo(x + 5, y); g.lineTo(x, y + 7); g.lineTo(x - 5, y); g.closePath(); g.fill();
+      g.fillStyle = 'rgba(255,240,180,.8)'; g.beginPath(); g.arc(x, y, 1.5, 0, 7); g.fill();
+    }
+    g.strokeStyle = 'rgba(255,200,61,.55)'; g.lineWidth = 2;
+    for (let y = 16; y < s; y += 32) { g.beginPath(); g.moveTo(0, y); g.lineTo(s, y); g.stroke(); }
+  }),
+  royalE: () => canvasTex('royal:e', (g, s) => {
+    g.fillStyle = '#000'; g.fillRect(0, 0, s, s);
+    for (let y = 0; y < s; y += 32) for (let x = (y / 32) % 2 ? 16 : 0; x < s; x += 32) { g.fillStyle = '#ffb000'; g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill(); }
+  }),
+  // Éclat du champion : or blanc nacré (récompense de 5 badges).
+  eclat: () => canvasTex('eclat', (g, s) => {
+    const gr = g.createRadialGradient(s * 0.3, s * 0.3, 10, s / 2, s / 2, s * 0.8);
+    gr.addColorStop(0, '#fffdf0'); gr.addColorStop(0.5, '#ffe9a8'); gr.addColorStop(1, '#f0c060');
+    g.fillStyle = gr; g.fillRect(0, 0, s, s);
+    for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(255,255,255,${0.4 + R() * 0.6})`; g.beginPath(); const x = R() * s, y = R() * s, r = 1 + R() * 3; g.moveTo(x, y - r * 2); g.lineTo(x + r * 0.5, y); g.lineTo(x, y + r * 2); g.lineTo(x - r * 0.5, y); g.fill(); }
+  }),
   bronze: () => canvasTex('bronze', (g, s) => {
     g.fillStyle = '#b07a3a'; g.fillRect(0, 0, s, s);
     for (let i = 0; i < 40; i++) {
@@ -122,6 +146,8 @@ export const SKIN_LOOKS = {
   argent: { map: 'argent', metal: 0.95, rough: 0.22, face: '#eef2f8', faceMetal: 0.4, acc: 'couronne' },
   fantome: { map: 'fantome', metal: 0, rough: 0.3, emissive: '#5fd8ff', ei: 0.45, face: '#e8fbff', ghost: true, acc: 'feux' },
   diamant: { map: 'diamant', emap: 'diamantE', ei: 1.4, metal: 0.6, rough: 0.04, flat: true, face: '#e6f8ff', faceMetal: 0.3, acc: 'cristaux' },
+  royal: { map: 'royal', emap: 'royalE', ei: 0.6, metal: 0.25, rough: 0.55, face: '#ffe0c8', acc: 'couronne' },
+  eclat: { map: 'eclat', metal: 0.7, rough: 0.2, face: '#fff4dc', faceMetal: 0.3, emissive: '#ffe9a8', ei: 0.25, acc: 'laurier' },
   lave: { map: 'lave', emap: 'laveE', ei: 1.6, metal: 0.1, rough: 0.8, face: '#5a3a34', pulse: true, acc: 'flammes' },
 };
 

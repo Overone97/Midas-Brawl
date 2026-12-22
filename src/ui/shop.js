@@ -14,7 +14,7 @@ export class ShopScreen {
     music.play('menu');
     const items = SKINS.filter((s) => s.id !== 'base').map((sk) => ({
       label: sk.name, skin: sk,
-      sub: sk.premium ? 'Tenue premium, en gemmes' : 'À porter sur tous les aventuriers',
+      sub: sk.exclusive ? 'Exclusive · ' + sk.exclusive : sk.premium ? 'Tenue premium, en gemmes' : 'À porter sur tous les aventuriers',
       onSelect: () => this.buy(sk),
     }));
     items.push({ label: 'Obtenir des gemmes', sub: 'Le paiement n\'est pas encore ouvert', disabled: true, badge: 'Bientôt' });
@@ -36,7 +36,7 @@ export class ShopScreen {
     for (const it of this.menu.items) {
       if (!it.skin) continue;
       const sk = it.skin;
-      it.badge = wallet.owns(sk.id) ? 'Possédée ✓' : sk.premium ? '◆ ' + sk.price : '● ' + sk.price;
+      it.badge = wallet.owns(sk.id) ? 'Possédée ✓' : sk.exclusive ? 'Exclusive' : sk.premium ? '◆ ' + sk.price : '● ' + sk.price;
     }
     this.menu.render();
   }
@@ -50,6 +50,7 @@ export class ShopScreen {
       this.app.fx.coinBurst(0, 3, 0, 24, 7, 0);
       this.say(sk.name + ' est à toi ! Choisis-la à la sélection des persos avec ▲ ▼.');
     } else if (r === 'owned') this.say('Tu as déjà cette tenue.');
+    else if (r === 'exclusive') { sfx.locked(); this.say('Tenue exclusive : ' + sk.exclusive.toLowerCase() + '.', true); }
     else if (r === 'premium') { sfx.locked(); this.say('Les tenues premium s\'achètent en gemmes. L\'achat de gemmes n\'est pas encore ouvert.', true); }
     else { sfx.locked(); this.say('Il te manque ' + (sk.price - wallet.or) + ' pièces d\'or. Gagne des manches pour en récolter !', true); }
     this.refresh();

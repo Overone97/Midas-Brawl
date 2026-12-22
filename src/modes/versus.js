@@ -18,6 +18,7 @@ import { rankOnline } from '../net/rankonline.js';
 import { LOOT_VALUE } from '../minigames/base.js';
 import { pickChaos, chaosWheel, WHEEL_TIME, CHAOS_MODS } from './chaos.js';
 import { Emotes } from '../ui/emotes.js';
+import { badges } from '../meta/badges.js';
 import { account, levelOf, ROUND_XP, MATCH_XP, MATCH_WIN_XP } from '../meta/account.js';
 
 const STEP = 1 / 60;
@@ -43,6 +44,8 @@ export class MatchScreen {
     this.lastGame = null;
     this.paused = false;
     this.emotes = new Emotes();
+    // Statistiques du combat pour les badges (joueurs de cet appareil).
+    this.mstats = { kos: 0, elims: 0, steals: 0, loot: 0, rounds: 0, roundWins: 0, chaosWins: 0, won: false };
     this.nextRound();
   }
 
@@ -221,6 +224,11 @@ export class MatchScreen {
       const best = Math.min(...mine.map((sd) => sd.place));
       const xp = n === 2 ? (best === 1 ? ROUND_XP[0] : ROUND_XP[3]) : ROUND_XP[best - 1] || ROUND_XP[3];
       this.lastXp = account.add(xp, { rounds: 1, roundWins: best === 1 ? 1 : 0 });
+      const ms = this.mstats;
+      ms.rounds++;
+      if (best === 1) { ms.roundWins++; if (this.chaos) ms.chaosWins++; }
+      for (const f of this.fighters) if (this.isLocalHuman(f)) { ms.kos += f.rkos || 0; ms.elims += f.relim || 0; ms.steals += f.rsteal || 0; ms.loot += f.loot || 0; }
+      badges.played(this.game.meta.id);
       this.levelUp(this.lastXp);
     }
     const cm = (this.chaos && this.chaos.mods.coins) || 1;
@@ -377,6 +385,9 @@ export class MatchScreen {
       this.xpDone = true;
       const won = winners.some((f) => this.isLocalHuman(f));
       this.levelUp(account.add(MATCH_XP + (won ? MATCH_WIN_XP : 0), { matches: 1, wins: won ? 1 : 0 }));
+      this.mstats.won = won;
+      this.newBadges = badges.check(this.mstats);
+      this.newBadges.forEach((b, i) => setTimeout(() => { sfx.crown(); this.app.toast('Badge débloqué : ' + b.name + (b.coins ? ' (+' + b.coins + ' pièces d\'or)' : '')); }, 2600 + i * 2700));
     }
     if (bonus) { wallet.add('or', bonus); setTimeout(() => sfx.coin(3), 1200); }
     setTimeout(() => winners.forEach((f, i) => setTimeout(() => cry(f.def.cry), i * 500)), 900);

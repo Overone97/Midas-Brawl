@@ -6,6 +6,8 @@ import { hints } from './screens.js';
 import { account, levelOf, levelReward } from '../meta/account.js';
 import { profile } from '../meta/profile.js';
 import { cloud } from '../net/cloud.js';
+import { BADGES, badges } from '../meta/badges.js';
+import { daily } from '../meta/daily.js';
 import { music, sfx } from '../audio/audio.js';
 
 // Pastille de niveau (menu principal, profil).
@@ -43,7 +45,9 @@ export class ProfileScreen {
         h('div', { class: 'pf-xp' }, h('span', { class: 'lv-bar big' }, h('i', { style: { width: Math.round(L.k * 100) + '%' } })), L.into + ' / ' + L.need + ' XP'),
         h('small', {}, 'Niveau ' + (L.level + 1) + ' : +' + levelReward(L.level + 1) + ' pièces d\'or'))),
       h('div', { class: 'pf-stats' },
-        [['Combats', a.matches], ['Victoires', a.wins], ['Manches', a.rounds], ['Manches gagnées', a.roundWins]].map(([k, v]) => h('span', {}, h('b', {}, v || 0), k))));
+        [['Combats', a.matches], ['Victoires', a.wins], ['Manches', a.rounds], ['Série du coffre', daily.get().streak]].map(([k, v]) => h('span', {}, h('b', {}, v || 0), k))),
+      h('div', { class: 'pf-badges' }, h('b', { class: 'pf-badge on' }, 'Badges ' + badges.owned().length + ' / ' + BADGES.length),
+        BADGES.map((b) => h('span', { class: 'pf-badge' + (badges.has(b.id) ? ' on' : ''), title: b.desc + ' · +' + b.coins + ' pièces' }, b.name))));
     const items = [];
     const st = cloud.state;
     if (st === 'unavailable') {

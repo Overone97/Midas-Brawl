@@ -51,6 +51,7 @@ export class TitleScreen {
 }
 
 import { levelChip } from './profile.js';
+import { daily } from '../meta/daily.js';
 
 export class MainMenu {
   enter(app) {
@@ -58,6 +59,7 @@ export class MainMenu {
     if (!app.lobby) app.lobby = buildLobby(app);
     music.play('menu');
     this.menu = new MenuList([
+      daily.ready() && { label: 'Coffre du jour', sub: 'Jour ' + daily.nextStreak() + ' de ta série : un cadeau gratuit', onSelect: () => app.go(app.screens.daily()), badge: 'Prêt !' },
       { label: 'Combat libre', sub: 'Choisis le mini-jeu, les manches et les équipes', onSelect: () => app.go(app.screens.select({ next: 'versus' })), big: true },
       { label: 'Jouer en ligne', sub: 'Crée un salon et invite tes amis avec un code', onSelect: () => app.go(app.screens.onlineMenu()) },
       { label: 'Classé', sub: 'De Bronze à Challenger, contre des bots de niveau 1 à 20', onSelect: () => app.go(app.screens.ranked()) },

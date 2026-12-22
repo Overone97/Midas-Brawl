@@ -17,6 +17,7 @@ import { phones } from './net/phones.js';
 import { ContactsScreen, presence } from './ui/contacts.js';
 import { OnlineMenu, OnlineLobby, JoinScreen, NetOverlay } from './ui/online.js';
 import { ProfileScreen } from './ui/profile.js';
+import { DailyScreen } from './ui/daily.js';
 import { cloud } from './net/cloud.js';
 
 const canvas = document.getElementById('gl');
@@ -43,6 +44,7 @@ const app = {
     join: (code) => new JoinScreen(code),
     onlineLobby: (s) => new OnlineLobby(s),
     profile: () => new ProfileScreen(),
+    daily: () => new DailyScreen(),
   },
   net: null,
   // Petit message en haut de l'écran (hors combat).

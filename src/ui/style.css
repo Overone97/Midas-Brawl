@@ -433,3 +433,30 @@ body.phone-mode #gl, body.phone-mode #ui { display: none; }
 .callout.big { padding: 10px 30px; border-color: var(--cc); box-shadow: 0 0 0 4px var(--ink), 0 0 40px var(--cc); }
 .callout.big b { font-size: 54px; }
 .callout i { width: 46px; height: 46px; border-radius: 12px; background: var(--cc); border: 4px solid var(--ink); }
+/* Coffre du jour */
+.daily { display: flex; align-items: center; justify-content: center; }
+.dc-panel { width: min(720px, 92vw); text-align: center; }
+.dc-sub { font: 600 15px/1.4 system-ui; opacity: .85; margin: 0 0 14px; }
+.dc-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; }
+.dc-day { border-radius: 14px; border: 3px solid #ffffff22; background: #0003; padding: 6px 4px; }
+.dc-day small { display: block; font: 600 12px system-ui; opacity: .8; }
+.dc-day b { font: 18px var(--font); font-weight: normal; color: #ffe27a; }
+.dc-day b.royal { font-size: 14px; color: #e6b8ff; }
+.dc-day.done { background: #ffc83d33; border-color: #ffc83d; }
+.dc-day.today { border-color: #fff; box-shadow: 0 0 0 3px #ffc83d, 0 0 20px #ffc83d88; animation: blink 1.4s infinite; }
+.dc-chest { position: relative; width: 150px; height: 120px; margin: 22px auto 8px; }
+.dc-chest .box { position: absolute; left: 0; right: 0; bottom: 0; height: 74px; border-radius: 10px; border: 5px solid var(--ink); background: linear-gradient(#b86a2a, #7a3e14); box-shadow: inset 0 -10px 0 #0003, 0 6px 0 var(--ink); }
+.dc-chest .box::before { content: ''; position: absolute; left: -5px; right: -5px; top: 18px; height: 10px; background: #ffc83d; border-top: 3px solid var(--ink); border-bottom: 3px solid var(--ink); }
+.dc-chest .lid { position: absolute; left: 0; right: 0; top: 4px; height: 48px; border-radius: 40px 40px 8px 8px; border: 5px solid var(--ink); background: linear-gradient(#d0843a, #9a5220); transform-origin: 50% 100%; transition: transform .45s cubic-bezier(.2, 1.6, .4, 1); z-index: 2; }
+.dc-chest .lock { position: absolute; left: 50%; top: 40px; width: 26px; height: 30px; margin-left: -13px; border-radius: 6px; border: 4px solid var(--ink); background: #ffc83d; z-index: 3; transition: opacity .3s; }
+.dc-chest.open .lid { transform: translateY(-26px) rotateX(70deg) rotate(-8deg); }
+.dc-chest.open .lock { opacity: 0; }
+.dc-chest.open .box { box-shadow: inset 0 -10px 0 #0003, 0 6px 0 var(--ink), 0 -30px 60px #ffe27a; }
+.dc-chest.shake { animation: dcshake .12s infinite; }
+@keyframes dcshake { 0% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } 100% { transform: rotate(-4deg); } }
+.dc-msg { font: 22px var(--font); color: var(--cream); text-shadow: 0 2px 0 var(--ink); min-height: 30px; }
+.dc-msg.win { color: #ffe27a; animation: pop .4s cubic-bezier(.2, 1.6, .4, 1); }
+/* Badges dans le profil */
+.pf-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.pf-badge { font: 600 12px system-ui; padding: 4px 9px; border-radius: 99px; background: #0004; border: 2px solid #ffffff22; opacity: .6; }
+.pf-badge.on { opacity: 1; background: linear-gradient(#fff3b0, #ffc83d); color: var(--ink); border-color: var(--ink); }

@@ -10,6 +10,8 @@ export const SKINS = [
   { id: 'bronze', name: 'Bronze antique', price: 300, cur: 'or', hue: 0.07, sat: 0.6, light: 0.8, metal: 0.8, rough: 0.35 },
   { id: 'argent', name: 'Argent lunaire', price: 350, cur: 'or', sat: 0.04, light: 1.08, metal: 0.85, rough: 0.26 },
   { id: 'fantome', name: 'Fantôme', price: 500, cur: 'or', hue: 0.5, sat: 0.35, light: 1.25, emissive: '#5fd8ff', ei: 0.3 },
+  { id: 'royal', name: 'Or royal', price: 0, cur: 'or', exclusive: 'Coffre du jour : 7 jours de suite', hue: 0.8, sat: 0.6, light: 0.7 },
+  { id: 'eclat', name: 'Éclat du champion', price: 0, cur: 'or', exclusive: 'Débloque 5 badges', hue: 0.12, sat: 0.5, light: 1.2 },
   { id: 'diamant', name: 'Diamant', price: 300, cur: 'gemmes', premium: true, hue: 0.54, sat: 0.45, light: 1.3, metal: 0.55, rough: 0.05, emissive: '#bfefff', ei: 0.4 },
   { id: 'lave', name: 'Lave royale', price: 300, cur: 'gemmes', premium: true, hue: 0.03, sat: 0.9, light: 0.42, rough: 0.6, emissive: '#ff4a00', ei: 0.75 },
 ];
@@ -28,10 +30,17 @@ export const wallet = {
     store.set('wallet', w);
     return w[cur];
   },
+  // Tenue offerte (récompense) : renvoie false si déjà possédée.
+  grant(id) {
+    if (this.owns(id)) return false;
+    store.set('skins', [...store.get('skins', []), id]);
+    return true;
+  },
   owned() { return ['base', ...store.get('skins', [])]; },
   owns(id) { return id === 'base' || store.get('skins', []).includes(id); },
   buy(skin) {
     if (this.owns(skin.id)) return 'owned';
+    if (skin.exclusive) return 'exclusive';
     if (skin.premium) return 'premium';
     if (this.or < skin.price) return 'poor';
     this.add('or', -skin.price);
