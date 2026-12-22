@@ -378,3 +378,33 @@ body.phone-mode #gl, body.phone-mode #ui { display: none; }
 .title-screen .logo { margin-top: 0; }
 .title-screen .logo-sub { display: inline-block; background: rgba(20, 18, 28, .55); padding: 4px 16px; border-radius: 99px; }
 .title-screen .press { position: absolute; bottom: 64px; background: linear-gradient(180deg, rgba(30, 28, 40, .85), rgba(20, 18, 28, .9)); border: 2px solid rgba(255, 207, 90, .6); padding: 8px 30px 6px; border-radius: 12px; font-size: 26px; }
+
+/* Couronne de Midas, roue du chaos, emotes */
+.pc-crown { display: none; position: absolute; top: -16px; left: 18px; width: 34px; height: 24px; background: linear-gradient(#fff3b0, #ffc83d 55%, #d08a10); clip-path: polygon(0 100%, 0 25%, 25% 60%, 50% 0, 75% 60%, 100% 25%, 100% 100%); filter: drop-shadow(0 2px 0 var(--ink)); }
+.pcard.tr .pc-crown, .pcard.br .pc-crown { left: auto; right: 18px; }
+.pcard.crowned { border-color: #ffc83d; box-shadow: 0 0 0 3px #ffc83d66, 0 5px 0 rgba(20, 8, 36, .6); }
+.pcard.crowned .pc-crown { display: block; animation: pop .4s cubic-bezier(.2, 1.6, .4, 1); }
+.ic-chaos, .ic-crown { margin: 8px auto 0; max-width: 92%; font: 16px var(--font); border-radius: 14px; padding: 6px 14px; border: 3px solid var(--ink); }
+.ic-chaos { background: var(--mc); color: #fff; text-shadow: 0 2px 0 var(--ink); }
+.ic-chaos small, .ic-crown small { display: block; font: 600 13px system-ui; text-shadow: none; opacity: .95; }
+.ic-crown { background: linear-gradient(#fff3b0, #ffc83d); color: var(--ink); }
+.chaos-wheel { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: radial-gradient(circle, rgba(30, 10, 50, .55), rgba(20, 6, 36, .85)); animation: cwfade .3s; z-index: 20; }
+.cw-title { font: 56px var(--font); color: #ffe27a; text-shadow: 0 5px 0 var(--ink); text-align: center; line-height: 1; }
+.cw-title small { display: block; font: 18px var(--font); color: var(--cream); letter-spacing: 3px; text-transform: uppercase; margin-bottom: 6px; }
+.cw-window { position: relative; width: 570px; max-width: 94vw; height: 170px; overflow: hidden; border: 5px solid var(--ink); border-radius: 24px; background: #1c0c2c; box-shadow: 0 8px 0 var(--ink), inset 0 0 30px #000a; }
+.cw-strip { position: absolute; left: calc(50% - 85px); top: 10px; display: flex; gap: 20px; will-change: transform; }
+.cw-card { flex: 0 0 170px; height: 140px; border-radius: 18px; border: 4px solid var(--ink); background: linear-gradient(160deg, #ffffff33, transparent), var(--mc); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: #fff; text-shadow: 0 2px 0 var(--ink); text-align: center; }
+.cw-card i { font: 48px var(--font); font-style: normal; line-height: 1; }
+.cw-card b { font: 19px var(--font); font-weight: normal; padding: 0 8px; }
+.cw-card.win { animation: cwwin .6s cubic-bezier(.2, 1.6, .4, 1); box-shadow: 0 0 0 4px #fff, 0 0 30px #ffe27a; }
+.cw-pin { position: absolute; left: 50%; top: -4px; width: 0; height: 0; margin-left: -14px; border: 14px solid transparent; border-top: 20px solid #ffe27a; filter: drop-shadow(0 2px 0 var(--ink)); }
+.cw-desc { min-height: 30px; font: 24px var(--font); color: var(--cream); text-shadow: 0 3px 0 var(--ink); text-align: center; }
+.chaos-wheel.done .cw-desc { animation: pop .4s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes cwwin { from { transform: scale(1); } 50% { transform: scale(1.12); } to { transform: scale(1); } }
+.rr-crown { display: inline-block; width: 20px; height: 14px; margin-left: 4px; background: linear-gradient(#fff3b0, #ffc83d 55%, #d08a10); clip-path: polygon(0 100%, 0 25%, 25% 60%, 50% 0, 75% 60%, 100% 25%, 100% 100%); vertical-align: -1px; }
+.rr-emotes { margin-top: 8px; text-align: center; font: 600 13px system-ui; opacity: .75; }
+.pp-emotes { display: flex; gap: 6px; }
+.pp-emote { width: 40px; height: 40px; border-radius: 10px; border: 3px solid var(--ink); background: #fff3; color: #fff; font: 20px var(--font); padding: 0; touch-action: none; }
+.pp-emote:active { background: #ffc83d; color: var(--ink); }
+@keyframes cwfade { from { opacity: 0; } }
+@media (orientation: portrait) { .pp-top { flex-wrap: wrap; } .pp-emotes { order: 5; width: 100%; justify-content: center; } }

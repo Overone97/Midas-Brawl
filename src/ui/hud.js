@@ -26,7 +26,7 @@ export class Hud {
         h('img', { src: app.portraits[f.def.id] || '' }),
         h('div', { class: 'pc-body' }, h('div', { class: 'pc-line' }, h('b', {}, f.label), h('span', {}, f.def.name), teamTag), status,
           !f.isBot ? h('div', { class: 'pc-keys' }, h('kbd', {}, input.label(f.dev, 'move')), h('kbd', {}, input.label(f.dev, 'action')), h('kbd', {}, input.label(f.dev, 'jump'))) : null),
-        h('div', { class: 'pc-out' }, 'EN OR'));
+        h('div', { class: 'pc-out' }, 'EN OR'), h('div', { class: 'pc-crown' }));
       this.el.appendChild(card);
       return { card, status, last: '' };
     });
@@ -62,6 +62,7 @@ export class Hud {
     g.fighters.forEach((f, i) => {
       const c = this.cards[i];
       c.card.classList.toggle('out', !f.alive);
+      c.card.classList.toggle('crowned', g.crownHolder === f);
       const info = g.hudInfo(f);
       let key = '';
       if (info) key = info.kind + info.value + '/' + (info.max || 0);
@@ -77,7 +78,7 @@ export class Hud {
       // Étiquette au-dessus de la tête
       const tag = this.tags[i];
       if (!f.alive || g.state === 'end') { tag.style.opacity = '0'; return; }
-      this._v.set(f.x, f.y + 2.25, f.z);
+      this._v.set(f.x, f.y + (g.crownHolder === f ? 3.0 : 2.25) * f.model.root.scale.y, f.z);
       const p = this.app.stage.project(this._v, this._p);
       tag.style.opacity = '1';
       tag.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -100%)`;
@@ -86,6 +87,7 @@ export class Hud {
     while (g.events.length) {
       const e = g.events.shift();
       if (e.type === 'msg') this.toast(e.text, e.color);
+      else if (e.type === 'crown') this.toast(e.f.label + ' (' + e.f.def.name + ') vole la couronne de Midas ! +1 pt', '#ffc83d');
       else if (e.type === 'elim') this.toast(e.f.def.name + (e.how === 'fall' ? ' tombe dans l\'or !' : ' est changé en or !'), e.f.color);
     }
   }

@@ -6,7 +6,7 @@
 import { input } from '../input/input.js';
 import { ROSTER } from '../characters/roster.js';
 import { GAMES } from '../minigames/index.js';
-import { TEAM_MODES, ROUNDS } from '../ui/setup.js';
+import { TEAM_MODES, ROUNDS, CHAOS_EVERY } from '../ui/setup.js';
 import { MatchScreen } from '../modes/versus.js';
 import { makeRng, withRng } from '../engine/util.js';
 import { sfx } from '../audio/audio.js';
@@ -30,7 +30,7 @@ export class NetSession {
     this.link = link;
     this.code = code;
     this.myIdx = role === 'host' ? 0 : -1;
-    this.lobby = { code, cfg: { game: 0, variant: 0, rounds: 1, teams: 0, bots: settings.botLevel }, slots: [null, null, null, null], peers: [] };
+    this.lobby = { code, cfg: { game: 0, variant: 0, rounds: 1, teams: 0, bots: settings.botLevel, chaos: 0 }, slots: [null, null, null, null], peers: [] };
     this.mode = 'lobby';
     this.listeners = new Set();
     this.held = new Map(); // clé "owner:dev" -> état des commandes
@@ -117,7 +117,7 @@ export class NetSession {
         const key = p.idx + ':' + d;
         const st = this.held.get(key) || blank();
         st.mx = mx / 100; st.mz = mz / 100; st.action = !!(b & 1); st.jump = !!(b & 2);
-        st.aP ||= !!(b & 4); st.jP ||= !!(b & 8); st.pP ||= !!(b & 16); st.bP ||= !!(b & 32);
+        st.aP ||= !!(b & 4); st.jP ||= !!(b & 8); st.pP ||= !!(b & 16); st.bP ||= !!(b & 32); st.eP ||= (b >> 6) & 7;
         this.held.set(key, st);
       }
     } else if (m.t === 'h') {
@@ -177,7 +177,7 @@ export class NetSession {
     const c = m.cfg;
     const opts = {
       games: c.game === 0 ? null : [GAMES[c.game - 1]],
-      variant: c.variant, rounds: ROUNDS[c.rounds], teamMode: TEAM_MODES[c.teams], botLevel: c.bots, net: this,
+      variant: c.variant, rounds: ROUNDS[c.rounds], teamMode: TEAM_MODES[c.teams], botLevel: c.bots, chaos: CHAOS_EVERY[c.chaos | 0], net: this,
     };
     this.local = new Map(); // dev local -> état « appuyé » accumulé
     withRng(this.rng, () => this.app.go(new MatchScreen(opts)));
@@ -193,13 +193,13 @@ export class NetSession {
       const quiet = !!this.overlay;
       st.mx = quiet ? 0 : s.mx; st.mz = quiet ? 0 : s.mz;
       st.action = !quiet && s.action; st.jump = !quiet && s.jump;
-      if (!quiet) { st.aP ||= s.actionPressed; st.jP ||= s.jumpPressed; st.bP ||= s.backPressed; }
+      if (!quiet) { st.aP ||= s.actionPressed; st.jP ||= s.jumpPressed; st.bP ||= s.backPressed; st.eP ||= s.emote || 0; }
       this.local.set(o.dev, st);
       void slot;
     }
   }
 
-  bits(st) { return (st.action ? 1 : 0) | (st.jump ? 2 : 0) | (st.aP ? 4 : 0) | (st.jP ? 8 : 0) | (st.pP ? 16 : 0) | (st.bP ? 32 : 0); }
+  bits(st) { return (st.action ? 1 : 0) | (st.jump ? 2 : 0) | (st.aP ? 4 : 0) | (st.jP ? 8 : 0) | (st.pP ? 16 : 0) | (st.bP ? 32 : 0) | ((st.eP || 0) << 6); }
 
   makeFrame() {
     const s = this.humans.map((slot) => {
@@ -207,7 +207,7 @@ export class NetSession {
       const st = o.owner === 0 ? this.local.get(o.dev) : this.held.get(o.owner + ':' + o.dev);
       if (!st) return [0, 0, 0];
       const r = [q(st.mx), q(st.mz), this.bits(st)];
-      st.aP = st.jP = st.pP = st.bP = false;
+      st.aP = st.jP = st.pP = st.bP = false; st.eP = 0;
       return r;
     });
     const fr = { t: 'f', n: this.frame, s };
@@ -225,7 +225,7 @@ export class NetSession {
       st.mx = mx / 100; st.mz = mz / 100;
       st.action = !!(b & 1); st.jump = !!(b & 2);
       st.actionPressed = !!(b & 4); st.jumpPressed = !!(b & 8);
-      st.pausePressed = !!(b & 16); st.backPressed = !!(b & 32);
+      st.pausePressed = !!(b & 16); st.backPressed = !!(b & 32); st.emote = (b >> 6) & 7;
       // Évènements de menu (résultats, podium), avec répétition, à pas fixe.
       const rep = this.menuRep.get(slot) || { up: 0, down: 0, left: 0, right: 0 };
       const dirs = { left: st.mx < -0.5, right: st.mx > 0.5, up: st.mz < -0.5, down: st.mz > 0.5 };
@@ -282,7 +282,7 @@ export class NetSession {
     } else {
       // Envoi des commandes locales, puis lecture des images reçues.
       const s = [];
-      for (const [dev, st] of this.local) { s.push([dev, q(st.mx), q(st.mz), this.bits(st)]); st.aP = st.jP = st.pP = st.bP = false; }
+      for (const [dev, st] of this.local) { s.push([dev, q(st.mx), q(st.mz), this.bits(st)]); st.aP = st.jP = st.pP = st.bP = false; st.eP = 0; }
       if (s.length) this.link.send({ t: 'in', s });
       this.acc += dt;
       const max = this.queue.length > 8 ? 10 : 3;

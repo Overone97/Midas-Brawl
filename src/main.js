@@ -80,6 +80,9 @@ if (demo) {
     rounds: Number(params.get('rounds') || 1),
     teamMode: TEAM_MODES[Number(params.get('teams') || 0)],
     botLevel: Number(params.get('bots') || 2),
+    chaos: Number(params.get('chaos') || 0),
+    forceMod: params.get('mod'),
+    crownFirst: !!params.get('crown'),
   }));
 } else if (params.get('pad')) {
   // Ce téléphone devient une manette pour l'écran du jeu.

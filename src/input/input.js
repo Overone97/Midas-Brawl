@@ -6,10 +6,12 @@ const KB = {
   kb1: {
     up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'],
     action: ['Space', 'KeyF'], jump: ['ShiftLeft', 'KeyG'], back: ['Escape', 'Backspace'],
+    emote: ['Digit1', 'Digit2', 'Digit3', 'Digit4'],
   },
   kb2: {
     up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'],
     action: ['Enter', 'NumpadEnter', 'Numpad0'], jump: ['ShiftRight', 'Numpad1'], back: [],
+    emote: ['Digit7', 'Digit8', 'Digit9', 'Digit0'],
   },
 };
 const ALL_GAME_KEYS = new Set(Object.values(KB).flatMap((d) => Object.values(d).flat()));
@@ -21,7 +23,7 @@ const REPEAT_RATE = 0.105;
 function blankState() {
   return {
     mx: 0, mz: 0, action: false, jump: false,
-    actionPressed: false, jumpPressed: false, pausePressed: false, backPressed: false,
+    actionPressed: false, jumpPressed: false, pausePressed: false, backPressed: false, emote: 0,
     dirs: { up: false, down: false, left: false, right: false },
     rep: { up: 0, down: 0, left: 0, right: 0 },
     lastAction: false, lastJump: false, lastPause: false, lastBack: false,
@@ -98,8 +100,8 @@ class Input {
   phoneUpdate(dev, raw) {
     if (!this.states[dev]) this.states[dev] = blankState();
     const r = this.phones.get(dev);
-    if (!r) { this.phones.set(dev, { ...raw, prevAc: raw.ac, prevJc: raw.jc, prevPc: raw.pc }); return; }
-    r.x = raw.x; r.z = raw.z; r.a = raw.a; r.j = raw.j; r.ac = raw.ac; r.jc = raw.jc; r.pc = raw.pc;
+    if (!r) { this.phones.set(dev, { ...raw, prevAc: raw.ac, prevJc: raw.jc, prevPc: raw.pc, prevEc: raw.ec }); return; }
+    r.x = raw.x; r.z = raw.z; r.a = raw.a; r.j = raw.j; r.ac = raw.ac; r.jc = raw.jc; r.pc = raw.pc; r.ec = raw.ec; r.ei = raw.ei;
   }
   phoneGone(dev) { this.phones.delete(dev); delete this.states[dev]; }
 
@@ -124,6 +126,7 @@ class Input {
       s.actionPressed = p(m.action);
       s.jumpPressed = p(m.jump);
       s.backPressed = p(m.back);
+      s.emote = m.emote.findIndex((c) => this.pressedThisFrame.has(c)) + 1;
       s.pausePressed = this.pressedThisFrame.has('Escape') || this.pressedThisFrame.has('KeyP');
       if (s.actionPressed || s.jumpPressed || x || z) this.lastDevice = dev;
       this._menu(dev, s, dt, s.actionPressed, s.jumpPressed || s.backPressed, s.pausePressed);
@@ -162,6 +165,11 @@ class Input {
       s.pausePressed = pause && !s.lastPause;
       s.backPressed = back && !s.lastBack;
       s.lastAction = action; s.lastJump = jump; s.lastPause = pause; s.lastBack = back;
+      // Gâchettes LB, RB, LT, RT : les quatre emotes.
+      const eb = [4, 5, 6, 7].map(b);
+      s.emote = 0;
+      eb.forEach((on, i) => { if (on && !s.lastEm?.[i]) s.emote = i + 1; });
+      s.lastEm = eb;
       s.action = action; s.jump = jump;
       if (s.actionPressed || s.jumpPressed || s.pausePressed || l > 0.5) {
         this.lastDevice = dev;
@@ -185,7 +193,8 @@ class Input {
       s.jumpPressed = r.jc !== r.prevJc;
       s.pausePressed = r.pc !== r.prevPc;
       s.backPressed = false;
-      r.prevAc = r.ac; r.prevJc = r.jc; r.prevPc = r.pc;
+      s.emote = r.ec !== r.prevEc ? r.ei | 0 : 0;
+      r.prevAc = r.ac; r.prevJc = r.jc; r.prevPc = r.pc; r.prevEc = r.ec;
       if (s.actionPressed || s.jumpPressed || l > 0.5) {
         this.lastDevice = dev;
         if (!this.anyKey) { this.anyKey = true; this.listeners.forEach((f) => f()); }
@@ -216,6 +225,7 @@ class Input {
   // Étiquettes lisibles des touches pour l'écran de tutoriel et la sélection.
   label(dev, what) {
     dev = this.real(dev);
+    if (what === 'emote') return this.isPhone(dev) ? 'boutons du haut' : this.isPad(dev) ? 'gâchettes' : dev === 'kb1' ? '1 2 3 4' : '7 8 9 0';
     if (this.isPhone(dev)) return { move: 'Joystick', action: 'A', jump: 'B', back: 'B', pause: '❚❚', actionLong: 'A', jumpLong: 'B' }[what];
     if (this.isPad(dev)) return { move: 'Stick', action: 'A', jump: 'B', back: 'B', pause: 'Start', actionLong: 'A', jumpLong: 'B' }[what];
     const az = this.layout === 'azerty';

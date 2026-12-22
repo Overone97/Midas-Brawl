@@ -15,6 +15,9 @@ export const TEAM_MODES = [
   { id: '1v3', name: '1 contre 3', teams: [0, 1, 1, 1] },
 ];
 export const ROUNDS = [1, 3, 5, 7];
+// Roue du chaos : toutes les 3 manches, à chaque manche, ou jamais.
+export const CHAOS_EVERY = [3, 1, 0];
+export const CHAOS_NAMES = ['Toutes les 3 manches', 'À chaque manche', 'Désactivée'];
 
 export function isVariantUnlocked(gameId) {
   return !!store.get('unlocks', {})[gameId + ':hard'];
@@ -31,6 +34,7 @@ export class VersusSetup {
       { label: 'Variante', options: ['Normale', 'Corsée'], value: cfg.variant, isLocked: (v) => v === 1 && !this.variantOk(), onChange: (v) => { cfg.variant = v; this.refresh(); } },
       { label: 'Manches', options: ROUNDS.map(String), value: cfg.rounds, onChange: (v) => { cfg.rounds = v; } },
       { label: 'Équipes', options: TEAM_MODES.map((t) => t.name), value: cfg.teams, onChange: (v) => { cfg.teams = v; this.refresh(); } },
+      { label: 'Roue du chaos', options: CHAOS_NAMES, value: cfg.chaos | 0, onChange: (v) => { cfg.chaos = v; } },
       { label: 'Niveau des bots', options: BOT_LEVELS.map((b) => b.name), value: cfg.bots, onChange: (v) => { cfg.bots = v; settings.botLevel = v; saveSettings(); } },
       { label: 'Lancer le combat !', big: true, onSelect: () => this.launch() },
     ], { onBack: () => app.go(app.screens.select({})) });
@@ -90,6 +94,7 @@ export class VersusSetup {
       rounds: ROUNDS[cfg.rounds],
       teamMode: TEAM_MODES[cfg.teams],
       botLevel: cfg.bots,
+      chaos: CHAOS_EVERY[cfg.chaos | 0],
     }));
   }
 

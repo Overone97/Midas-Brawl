@@ -18,7 +18,7 @@ Pause : Échap ou Start. Sur l'écran de sélection, chaque joueur rejoint en ap
 
 ## Contenu (étape 1)
 
-- 14 personnages : Orso, Nixie, Baron Clinquant, Pépita, Tutti Bandelette, Capitaine Krokus, Séléna, Rouage, Séraphin (ange), Ombrax (diablotin), Bambou (panda), Gorgo (gorille), Nanou (banane), Moutardo (hot-dog), JL Crabs (premier vrai modèle 3D : généré par IA image vers 3D, converti par `tools/glb2js.py`, squelette posé automatiquement).
+- 15 personnages : Orso, Nixie, Baron Clinquant, Pépita, Tutti Bandelette, Capitaine Krokus, Séléna, Rouage, Séraphin (ange), Ombrax (diablotin), Bambou (panda), Gorgo (gorille), Nanou (banane), Moutardo (hot-dog), JL Crabs (premier vrai modèle 3D : généré par IA image vers 3D, converti par `tools/glb2js.py`, squelette posé automatiquement).
 - 20 mini-jeux en 6 familles (variante corsée débloquée en gagnant une fois le mini-jeu) :
   - Pousse-pousse : Dalles d'Or, Ring Tournant, Banquise d'Or, Trône du Roi
   - Lancer : Caisses en Folie, Labyrinthe à Bombes, Balles Rebondissantes
@@ -27,6 +27,10 @@ Pause : Échap ou Start. Sur l'écran de sélection, chaque joueur rejoint en ap
   - Réflexes : Mémoire du Roi, Réflexe Doré, Traîneau au Bord, Compte les Trésors
   - Survie : Pomme Maudite, Pluie de Statues, Balai du Roi
 - Mode **Combat libre** : mini-jeu, nombre de manches, équipes (chacun pour soi, 2 contre 2, 1 contre 3), niveau des bots. Points par manche et podium animé.
+- **Couronne de Midas** : dès la 2e manche, le meneur porte une couronne qui brille. Un rival qui le frappe la lui vole et gagne +1 point ; les bots visent le porteur.
+- **Roue du chaos** (réglable : toutes les 3 manches, à chaque manche, désactivée ; jamais en classé) : Gravité lunaire, Sol savonné, Tous géants, Mini-format, Turbo, Pièces doubles.
+- **Éliminations** : arrêt sur image, gong doré, gerbe de pièces ; 5 pièces ramassables (2 pièces d'or chacune) jaillissent sur l'arène.
+- **Emotes** (rire, clin d'œil, grimace, pièce) : touches 1-4 (clavier gauche), 7-0 (clavier droit), gâchettes LB/RB/LT/RT, boutons en haut du téléphone. Synchronisées en ligne.
 - **Jouer en ligne** : salon à code, lien d'invitation, partie synchronisée entre amis.
 - **Classé** : rangs Bronze, Argent, Or, Platine, Diamant (3 divisions), Maître, Grand Maître, Challenger. Adversaires bots de niveau 1 à 20 selon les points. Classement local : les rivaux sont des bots, toujours marqués BOT.
 - **Amis** : pseudo et code ami, amis en ligne, invitation dans un salon (pas de discussion, rien enregistré sur un serveur).

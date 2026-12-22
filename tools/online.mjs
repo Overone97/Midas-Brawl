@@ -45,9 +45,9 @@ try {
   const slots = await guest.evaluate(() => window.__midas.net.lobby.slots.map((s) => s && s.owner + ':' + s.charId + (s.ready ? '✓' : '')).join(' '));
   log('salon vu par l\'ami :', slots);
   // L'hôte choisit Mémoire du Roi (court) puis lance avec le clavier.
-  await host.evaluate(() => { const s = window.__midas.net; s.lobby.cfg.game = 1 + 10; s.lobby.cfg.rounds = 0; s.pushLobby(); });
+  await host.evaluate(() => { const s = window.__midas.net; s.lobby.cfg.game = 1 + 10; s.lobby.cfg.rounds = 0; s.lobby.cfg.chaos = 1; s.pushLobby(); });
   if (process.argv.includes('--trace')) for (const p of [host, guest]) await p.evaluate(() => { window.__rngTrace = []; });
-  for (let i = 0; i < 5; i++) { await host.keyboard.press('KeyS'); await host.waitForTimeout(400); }
+  for (let i = 0; i < 6; i++) { await host.keyboard.press('KeyS'); await host.waitForTimeout(400); }
   log('menu de l\'hôte sur :', await host.evaluate(() => window.__midas.screen.menu.current.label));
   await host.keyboard.press('Space');
   await wait(guest, () => window.__midas.net.mode === 'match' && window.__midas.screen.game, 'partie lancée chez l\'ami');
@@ -67,6 +67,9 @@ try {
   // L'ami se déplace pendant la manche.
   await wait(guest, () => window.__midas.screen.phase === 'play', 'manche en cours', 40000);
   await guest.keyboard.down('KeyD'); await guest.waitForTimeout(1500); await guest.keyboard.up('KeyD');
+  log('roue du chaos :', await host.evaluate(() => window.__midas.screen.chaos && window.__midas.screen.chaos.id), await guest.evaluate(() => window.__midas.screen.chaos && window.__midas.screen.chaos.id));
+  await guest.keyboard.press('Digit3'); await guest.waitForTimeout(600);
+  log('emote de l\'ami vue chez l\'hôte :', await host.evaluate(() => window.__midas.screen.emotes.list.map((e) => e.f.slot + ':' + e.id).join(',')), 'chez l\'ami :', await guest.evaluate(() => window.__midas.screen.emotes.list.map((e) => e.f.slot + ':' + e.id).join(',')));
   const snap = async (p) => p.evaluate(() => { const a = window.__midas; const f = a.screen.fighters[1]; return { frame: a.net.frame, x: +f.x.toFixed(3), z: +f.z.toFixed(3), q: a.net.queue ? a.net.queue.length : 0 }; });
   log('hôte', JSON.stringify(await snap(host)), 'ami', JSON.stringify(await snap(guest)));
   // L'hôte force la fin de la manche (menu de l'hôte) : elle doit finir des deux côtés.

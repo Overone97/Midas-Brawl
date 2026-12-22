@@ -11,7 +11,7 @@ export class PhonePad {
     this.app = app;
     app.noRender = true;
     document.body.classList.add('phone-mode');
-    this.st = { x: 0, z: 0, a: 0, j: 0, ac: 0, jc: 0, pc: 0 };
+    this.st = { x: 0, z: 0, a: 0, j: 0, ac: 0, jc: 0, pc: 0, ec: 0, ei: 0 };
     this.status = h('div', { class: 'pp-status' }, 'Connexion au jeu…');
     this.who = h('div', { class: 'pp-who' }, 'Manette');
     this.knob = h('div', { class: 'pp-knob' });
@@ -20,8 +20,14 @@ export class PhonePad {
     this.btnA = h('button', { class: 'pp-btn a', type: 'button' }, h('b', {}, 'A'), h('small', {}, 'Action'));
     this.btnB = h('button', { class: 'pp-btn b', type: 'button' }, h('b', {}, 'B'), h('small', {}, 'Saut'));
     const pause = h('button', { class: 'pp-pause', type: 'button' }, '❚❚');
+    // Emotes : rire, clin d'œil, grimace, pièce.
+    const emotes = h('div', { class: 'pp-emotes' }, ['☺', '✦', '☹', '●'].map((t, i) => {
+      const b = h('button', { class: 'pp-emote', type: 'button', title: 'Emote' }, t);
+      b.addEventListener('pointerdown', (e) => { e.preventDefault(); this.st.ec++; this.st.ei = i + 1; this.push(true); });
+      return b;
+    }));
     this.el = h('div', { class: 'phonepad' },
-      h('div', { class: 'pp-top' }, this.who, this.status, pause),
+      h('div', { class: 'pp-top' }, this.who, this.status, emotes, pause),
       h('div', { class: 'pp-main' }, this.stickZone, h('div', { class: 'pp-btns' }, this.btnB, this.btnA)));
     document.body.appendChild(this.el);
     this.bindStick();
@@ -75,7 +81,7 @@ export class PhonePad {
     this.lastSend = now;
     this.pending = false;
     const s = this.st;
-    this.link.send({ t: 's', x: Math.round(s.x * 100) / 100, z: Math.round(s.z * 100) / 100, a: s.a, j: s.j, ac: s.ac, jc: s.jc, pc: s.pc });
+    this.link.send({ t: 's', x: Math.round(s.x * 100) / 100, z: Math.round(s.z * 100) / 100, a: s.a, j: s.j, ac: s.ac, jc: s.jc, pc: s.pc, ec: s.ec, ei: s.ei });
   }
 
   bindBtn(btn, k, c) {

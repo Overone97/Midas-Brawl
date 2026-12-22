@@ -26,14 +26,14 @@ export const phones = {
         while ([...this.devs.values()].includes('ph' + n)) n++;
         const dev = 'ph' + n;
         this.devs.set(p.id, dev);
-        input.phoneUpdate(dev, { x: 0, z: 0, a: 0, j: 0, ac: 0, jc: 0, pc: 0 });
+        input.phoneUpdate(dev, { x: 0, z: 0, a: 0, j: 0, ac: 0, jc: 0, pc: 0, ec: 0, ei: 0 });
         link.send(p, { t: 'hi', n });
         this.changed();
       },
       onMessage: (p, m) => {
         const dev = this.devs.get(p.id);
         if (!dev || !m) return;
-        if (m.t === 's') input.phoneUpdate(dev, { x: +m.x || 0, z: +m.z || 0, a: m.a ? 1 : 0, j: m.j ? 1 : 0, ac: m.ac | 0, jc: m.jc | 0, pc: m.pc | 0 });
+        if (m.t === 's') input.phoneUpdate(dev, { x: +m.x || 0, z: +m.z || 0, a: m.a ? 1 : 0, j: m.j ? 1 : 0, ac: m.ac | 0, jc: m.jc | 0, pc: m.pc | 0, ec: m.ec | 0, ei: m.ei | 0 });
       },
       onLeave: (p) => {
         const dev = this.devs.get(p.id);

@@ -4,8 +4,13 @@
 import * as THREE from 'three';
 import { input } from '../input/input.js';
 import { sfx, cry } from '../audio/audio.js';
-import { damp, angleDamp, clamp, rand } from '../engine/util.js';
+import { damp, angleDamp, clamp, rand, nativeRandom } from '../engine/util.js';
 import { TEAM_INFO } from '../characters/roster.js';
+import { decorCrown } from './decor.js';
+
+// Pièces d'or ramassables qui jaillissent d'une élimination.
+export const LOOT_VALUE = 2;
+let lootGeo = null, lootMat = null;
 
 export const BASE_SPEED = 6.6;
 export const JUMP_V = 9.2;
@@ -29,6 +34,16 @@ export class MiniGame {
     this.stage.root.add(this.group);
     this.decisive = null;
     this.events = []; // messages courts pour l'interface (« Orso tombe ! »)
+    // Roue du chaos : multiplicateurs de la manche (gravité, adhérence, vitesse, taille).
+    this.mods = ctx.mods || {};
+    this.gMul = this.mods.gravity || 1;
+    this.jMul = this.mods.jump || 1;
+    this.gripMul = this.mods.grip || 1;
+    this.spdMul = this.mods.speed || 1;
+    this.loot = [];
+    this.crownHolder = null;
+    this.crownThieves = new Set();
+    this.crownT = 0;
   }
 
   // --- À surcharger ---
@@ -50,8 +65,14 @@ export class MiniGame {
 
   setup() {
     this.build();
-    for (const f of this.fighters) this.group.add(f.model.root);
+    for (const f of this.fighters) { this.group.add(f.model.root); f.model.root.scale.setScalar(1); }
     this.spawn();
+    const size = this.mods.size || 1;
+    for (const f of this.fighters) {
+      f.loot = 0;
+      if (size !== 1) { f.radius *= size > 1 ? 1.3 : 0.8; f.model.root.scale.setScalar(size); }
+    }
+    if (this.ctx.crown) this.giveCrown(this.ctx.crown, true);
     const c = this.camera();
     // Arrivée de la caméra : légère plongée depuis plus haut.
     this.stage.setView(c.pos.clone().multiplyScalar(1.35).add(new THREE.Vector3(0, 4, 4)), c.look, true);
@@ -66,7 +87,9 @@ export class MiniGame {
   }
 
   dispose() {
-    for (const f of this.fighters) this.group.remove(f.model.root);
+    if (this.crownObj) this.crownObj.removeFromParent();
+    for (const c of this.loot) c.mesh.removeFromParent();
+    for (const f of this.fighters) { this.group.remove(f.model.root); f.model.root.scale.setScalar(1); }
   }
 
   sideOf(f) { return f.team; }
@@ -82,8 +105,13 @@ export class MiniGame {
 
   nearestEnemy(f) {
     let best = null, bd = Infinity;
-    for (const o of this.enemiesOf(f)) { const d = Math.hypot(o.x - f.x, o.z - f.z); if (d < bd) { bd = d; best = o; } }
-    return best ? { f: best, d: bd } : null;
+    for (const o of this.enemiesOf(f)) {
+      const d = Math.hypot(o.x - f.x, o.z - f.z);
+      // Les bots visent en priorité le porteur de la couronne.
+      const w = o === this.crownHolder ? d * 0.55 : d;
+      if (w < bd) { bd = w; best = o; }
+    }
+    return best ? { f: best, d: Math.hypot(best.x - f.x, best.z - f.z) } : null;
   }
 
   aliveSides() {
@@ -99,6 +127,8 @@ export class MiniGame {
     for (const f of this.fighters) this.moveFighter(f, dt);
     this.collideFighters();
     this.updateGame(dt);
+    this.updateLoot(dt);
+    if (this.crownT > 0) this.crownT -= dt;
     if (this.state === 'play') {
       const sides = this.aliveSides();
       if (sides.size <= 1 || this.time >= this.duration) this.finish(this.time >= this.duration ? 'time' : 'ko');
@@ -122,6 +152,11 @@ export class MiniGame {
         b.t = f.bot.react * rand(0.7, 1.3);
         b.act = false; b.jump = false;
         this.botThink(f, b, f.bot);
+        // Pièce d'or toute proche : le bot fait parfois un crochet pour la ramasser.
+        if (this.loot.length && !b.act && !b.jump && Math.random() < 0.35) {
+          const c = this.loot.find((q) => q.t > 0.5 && !q.falling && Math.hypot(q.x - f.x, q.z - f.z) < 2.2);
+          if (c) this.steer(b, f.x, f.z, c.x, c.z, 0.1);
+        }
         if (this.meta.calmStart && this.time < this.meta.calmStart && Math.random() > 0.06) b.act = false;
         I.actionPressed = !!b.act;
         I.jumpPressed = !!b.jump;
@@ -144,7 +179,7 @@ export class MiniGame {
   moveFighter(f, dt) {
     if (!f.alive) {
       if (f.falling) {
-        f.vy -= GRAVITY * dt;
+        f.vy -= GRAVITY * this.gMul * dt;
         f.y += f.vy * dt;
         f.x += (f.vx + f.kx) * dt;
         f.z += (f.vz + f.kz) * dt;
@@ -159,13 +194,13 @@ export class MiniGame {
     if (f.dashT > 0) f.dashT -= dt;
 
     const ctl = f.stun > 0 || f.falling ? 0 : 1;
-    const spd = BASE_SPEED * f.def.speed * this.speedMul(f);
+    const spd = BASE_SPEED * f.def.speed * this.speedMul(f) * this.spdMul;
     const dvx = I.mx * spd * ctl;
     const dvz = I.mz * spd * ctl;
-    const k = f.onGround ? this.grip(f) : 5;
+    const k = f.onGround ? this.grip(f) * this.gripMul : 5;
     f.vx = damp(f.vx, dvx, k, dt);
     f.vz = damp(f.vz, dvz, k, dt);
-    const kd = f.onGround ? this.kbDecay(f) : 0.8;
+    const kd = f.onGround ? this.kbDecay(f) * (this.gripMul < 1 ? 0.6 : 1) : 0.8;
     f.kx *= Math.exp(-kd * dt);
     f.kz *= Math.exp(-kd * dt);
     f.x += (f.vx + f.kx) * dt;
@@ -179,7 +214,7 @@ export class MiniGame {
       if (I.actionPressed) this.onAction(f);
     }
 
-    f.vy -= GRAVITY * dt;
+    f.vy -= GRAVITY * this.gMul * dt;
     f.y += f.vy * dt;
     const ground = !f.falling && (this.state === 'end' || this.isGround(f.x, f.z, f));
     if (f.y <= 0) {
@@ -195,7 +230,7 @@ export class MiniGame {
   }
 
   doJump(f) {
-    f.vy = JUMP_V;
+    f.vy = JUMP_V * this.jMul;
     f.onGround = false;
     f.model.squashV += 5;
     sfx.jump();
@@ -279,6 +314,7 @@ export class MiniGame {
     if (big) this.fx.freeze(0.05);
     if (f.dev) input.rumble(f.dev, 0.6, 150);
     if (by && by.dev) input.rumble(by.dev, 0.3, 80);
+    if (f === this.crownHolder && by && !friendly && by.team !== f.team && by.alive) this.stealCrown(f, by);
   }
 
   // Coup en cône devant soi : utilisé par les jeux de poussée.
@@ -326,10 +362,24 @@ export class MiniGame {
     f.model.setGold(1);
     if (f.carry) this.dropCarry?.(f);
     sfx.goldify();
+    sfx.clang();
     this.fx.sparkBurst(f.x, f.y + 0.9, f.z, 40, [1, 0.82, 0.3], 6, 1, 0.5);
     this.fx.glitter(f.x, f.y + 0.5, f.z, 12, 0.6);
+    if (how !== 'fall') {
+      // Arrêt sur image, onde dorée et gerbe de pièces.
+      this.fx.coinBurst(f.x, f.y + 1, f.z, 22, 7, 0);
+      this.fx.ring(f.x, 0.2, f.z, 0xffd060, 3.2, 0.5);
+    }
+    this.fx.freeze(0.1);
+    this.stage.addShake(0.7);
+    this.spawnLoot(f);
     this.events.push({ type: 'elim', f, how });
     if (f.dev) input.rumble(f.dev, 1, 300);
+    if (f === this.crownHolder) {
+      const by = f.lastHitBy;
+      if (by && by.alive && by.team !== f.team && this.time - f.lastHitT < 3) this.stealCrown(f, by, true);
+      else this.dropCrown();
+    }
     const sides = this.aliveSides();
     if (sides.size <= 1 && this.state === 'play') {
       // Élimination décisive : ralenti et caméra sur la statue.
@@ -405,6 +455,8 @@ export class MiniGame {
       if (f.alive && this.state === 'play' && Math.random() < 0.04) this.fx.glitter(f.x, 0.2, f.z, 1, 0.4);
     }
     this.vt = (this.vt || 0) + dt;
+    this.renderLoot(dt);
+    this.renderCrown(dt);
     this.updateVisuals(dt);
     const c = this.camera();
     if (this.state === 'end' && this.endTimer > (this.endReason === 'ko' ? 1.0 : 0.2) && this.winFocus) {
@@ -415,6 +467,131 @@ export class MiniGame {
       this.stage.setView(new THREE.Vector3(p.x * 0.7, p.y + 10, p.z + 10), p, false, 3);
     } else if (this.state === 'play') {
       this.stage.setView(c.pos, c.look, false, 3);
+    }
+  }
+
+  // ---------- Couronne de Midas ----------
+  // Le meneur du combat la porte ; un rival qui le frappe la lui vole.
+  giveCrown(f, instant = false) {
+    if (!this.crownObj) {
+      const inner = decorCrown(1);
+      // Taille fixe d'environ 0,5 unité de large, quelle que soit la déco.
+      const size = new THREE.Box3().setFromObject(inner).getSize(new THREE.Vector3());
+      inner.scale.setScalar(0.72 / Math.max(size.x, size.z));
+      inner.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+      this.crownObj = new THREE.Group();
+      this.crownObj.add(inner);
+    }
+    this.crownHolder = f;
+    const c = this.crownObj;
+    if (instant) { this.attachCrown(f); return; }
+    this.group.attach(c);
+    this.crownFly = { from: c.position.clone(), t: 0, to: f };
+  }
+
+  attachCrown(f) {
+    const c = this.crownObj;
+    f.model.head.add(c);
+    c.position.set(0, (f.model.headTop ?? 0.36) + 0.02, 0);
+    c.rotation.set(0, 0, 0);
+    c.scale.setScalar(1 / Math.max(0.01, f.model.head.getWorldScale(this._ws || (this._ws = new THREE.Vector3())).x / f.model.root.scale.x));
+    this.crownFly = null;
+  }
+
+  stealCrown(from, by, elim = false) {
+    if (this.state !== 'play' || this.crownT > 0 || from.team === by.team) return;
+    this.crownT = 3;
+    this.crownThieves.add(by.team);
+    this.giveCrown(by);
+    this.events.push({ type: 'crown', f: by, from, elim });
+    sfx.crown();
+    this.fx.glitter(from.x, 2, from.z, 16, 0.6);
+  }
+
+  dropCrown() {
+    if (!this.crownObj || !this.crownHolder) return;
+    this.crownHolder = null;
+    this.group.attach(this.crownObj);
+    this.crownFly = { from: this.crownObj.position.clone(), t: 0, to: null };
+  }
+
+  renderCrown(dt) {
+    const hd = this.crownHolder;
+    // Le porteur brille et sème des paillettes.
+    if (hd && hd.alive && !this.crownFly && nativeRandom() < 0.35) this.fx.glitter(hd.x, hd.y + 1.9 * hd.model.root.scale.y, hd.z, 1, 0.35);
+    const fl = this.crownFly;
+    if (!fl || !this.crownObj) return;
+    const c = this.crownObj;
+    fl.t += dt;
+    if (fl.to) {
+      const k = Math.min(1, fl.t / 0.55);
+      const m = fl.to.model;
+      const p = m.root.position;
+      const ty = p.y + (m.head.position.y + (m.headTop ?? 0.36) + 0.4) * m.root.scale.y;
+      c.position.set(lerpN(fl.from.x, p.x, k), lerpN(fl.from.y, ty, k) + Math.sin(k * Math.PI) * 2.2, lerpN(fl.from.z, p.z, k));
+      c.rotation.y += dt * 14;
+      if (k >= 1) this.attachCrown(fl.to);
+    } else {
+      // Couronne perdue : elle tombe en tournoyant et disparaît.
+      c.position.y = fl.from.y + 1.5 * fl.t - 9 * fl.t * fl.t;
+      c.rotation.z += dt * 6;
+      if (fl.t > 1.2) { c.removeFromParent(); this.crownFly = null; }
+    }
+  }
+
+  // ---------- Pièces ramassables ----------
+  spawnLoot(f) {
+    if (this.speedMul(f) === 0) return;
+    // Point de départ sur le sol, même si le joueur est tombé dans le vide.
+    let ox = f.x, oz = f.z;
+    for (let i = 0; i < 24 && !this.isGround(ox, oz); i++) { ox *= 0.88; oz *= 0.88; }
+    if (!this.isGround(ox, oz)) return;
+    if (!lootGeo) {
+      lootGeo = new THREE.CylinderGeometry(0.2, 0.2, 0.06, 18).rotateX(Math.PI / 2);
+      lootMat = new THREE.MeshStandardMaterial({ color: 0xffc83d, metalness: 1, roughness: 0.22, emissive: 0x6a4000, emissiveIntensity: 0.6 });
+    }
+    for (let i = 0; i < 5; i++) {
+      const a = Math.random() * Math.PI * 2, r = 0.7 + Math.random() * 1.3;
+      let tx = ox + Math.cos(a) * r, tz = oz + Math.sin(a) * r;
+      if (!this.isGround(tx, tz)) { tx = ox; tz = oz; }
+      const mesh = new THREE.Mesh(lootGeo, lootMat);
+      mesh.castShadow = true;
+      mesh.position.set(f.x, Math.max(0, f.y) + 1, f.z);
+      this.group.add(mesh);
+      this.loot.push({ sx: f.x, sy: Math.max(0, f.y) + 1, sz: f.z, x: tx, z: tz, t: 0, y: 0, vy: 0, mesh, spin: Math.random() * 6 });
+    }
+  }
+
+  updateLoot(dt) {
+    for (let i = this.loot.length - 1; i >= 0; i--) {
+      const c = this.loot[i];
+      c.t += dt;
+      if (c.t > 0.5 && !c.falling && !this.isGround(c.x, c.z)) c.falling = true;
+      if (c.falling) { c.vy -= GRAVITY * dt; c.y += c.vy * dt; }
+      let got = null;
+      if (c.t > 0.5 && !c.falling && this.state !== 'intro') {
+        for (const f of this.fighters) {
+          if (!f.alive || f.falling || Math.abs(f.y) > 1.2) continue;
+          if (Math.hypot(f.x - c.x, f.z - c.z) < f.radius + 0.35) { got = f; break; }
+        }
+      }
+      if (got) {
+        got.loot = (got.loot || 0) + 1;
+        sfx.coin(got.loot);
+        this.fx.glitter(c.x, 0.4, c.z, 5, 0.3);
+      }
+      if (got || c.t > 8 || c.y < -12) { c.mesh.removeFromParent(); this.loot.splice(i, 1); }
+    }
+  }
+
+  renderLoot() {
+    for (const c of this.loot) {
+      const k = Math.min(1, c.t / 0.5);
+      const m = c.mesh;
+      if (k < 1) m.position.set(lerpN(c.sx, c.x, k), lerpN(c.sy, 0.3, k) + Math.sin(k * Math.PI) * 1.8, lerpN(c.sz, c.z, k));
+      else m.position.set(c.x, 0.3 + c.y + Math.sin(c.t * 4 + c.spin) * 0.08, c.z);
+      m.rotation.y = c.t * 4 + c.spin;
+      m.visible = c.t < 6.5 || Math.floor(c.t * 8) % 2 === 0;
     }
   }
 
@@ -430,3 +607,5 @@ export class MiniGame {
     return d;
   }
 }
+
+const lerpN = (a, b, k) => a + (b - a) * k;

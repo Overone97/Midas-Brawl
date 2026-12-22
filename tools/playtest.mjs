@@ -16,7 +16,7 @@ let seed = 0;
 for (const id of ids) for (const v of variants) for (const tm of teams) {
   errors = [];
   const bl = seed % 3;
-  await page.goto(`file://${process.cwd()}/dist/index.html?demo=${id}&bots=${bl}&variant=${v}&teams=${tm}&seed=${seed++}`);
+  await page.goto(`file://${process.cwd()}/dist/index.html?demo=${id}&bots=${bl}&variant=${v}&teams=${tm}&seed=${seed++}${process.env.EXTRA || ""}`);
   await page.waitForTimeout(300);
   const r = await page.evaluate(() => {
     const a = window.__midas; const out = { warn: [] };

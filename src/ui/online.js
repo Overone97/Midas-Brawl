@@ -7,7 +7,7 @@ import { hints, logo } from './screens.js';
 import { GAMES, FAMILIES } from '../minigames/index.js';
 import { ROSTER, SLOT_COLORS, TEAM_INFO } from '../characters/roster.js';
 import { BOT_LEVELS } from '../characters/fighter.js';
-import { TEAM_MODES, ROUNDS, isVariantUnlocked } from './setup.js';
+import { TEAM_MODES, ROUNDS, CHAOS_NAMES, isVariantUnlocked } from './setup.js';
 import { input } from '../input/input.js';
 import { sfx, music } from '../audio/audio.js';
 import { realtimeConfig } from '../net/realtime.js';
@@ -153,6 +153,7 @@ export class OnlineLobby {
         { label: 'Variante', options: ['Normale', 'Corsée'], value: cfg.variant, isLocked: (v) => v === 1 && !this.variantOk(), onChange: (v) => { cfg.variant = v; s.pushLobby(); } },
         { label: 'Manches', options: ROUNDS.map(String), value: cfg.rounds, onChange: (v) => { cfg.rounds = v; s.pushLobby(); } },
         { label: 'Équipes', options: TEAM_MODES.map((t) => t.name), value: cfg.teams, onChange: (v) => { cfg.teams = v; s.pushLobby(); } },
+        { label: 'Roue du chaos', options: CHAOS_NAMES, value: cfg.chaos | 0, onChange: (v) => { cfg.chaos = v; s.pushLobby(); } },
         { label: 'Bots', options: BOT_LEVELS.map((b) => b.name), value: cfg.bots, onChange: (v) => { cfg.bots = v; s.pushLobby(); } },
         { label: 'Lancer la partie !', big: true, onSelect: () => this.launch() },
         { label: 'Inviter mes amis', sub: 'Envoie une invitation à tes amis en ligne', onSelect: () => { presence.beat(); const n = presence.inviteAll(); this.flash(n ? n + ' invitation' + (n > 1 ? 's' : '') + ' envoyée' + (n > 1 ? 's' : '') : 'Aucun ami en ligne pour l\'instant (menu Amis).'); } },

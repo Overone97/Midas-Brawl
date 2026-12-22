@@ -147,6 +147,19 @@ export const sfx = {
     n.forEach(([f, t, d]) => { tone({ type: 'square', f0: f, dur: d, vol: 0.09, t, send: 0.4 }); tone({ type: 'triangle', f0: f / 2, dur: d, vol: 0.12, t }); });
   },
   point() { tone({ type: 'square', f0: 990, f1: 1320, dur: 0.08, vol: 0.08, send: 0.3 }); },
+  // Gong métallique d'une statue d'or : partiels inharmoniques + choc.
+  clang() {
+    noise({ dur: 0.05, vol: 0.3, type: 'highpass', f0: 3000 });
+    [[392, 0.16], [1046, 0.1], [1590, 0.07], [2390, 0.05], [3120, 0.03]].forEach(([f, v]) => tone({ type: 'sine', f0: f, dur: 0.9, vol: v, a: 0.002, rel: 0.25, send: 0.6 }));
+    tone({ type: 'triangle', f0: 130, f1: 90, dur: 0.3, vol: 0.25 });
+  },
+  crown() {
+    [784, 988, 1175, 1568].forEach((f, i) => tone({ type: 'square', f0: f, dur: 0.09, vol: 0.07, t: i * 0.06, send: 0.5 }));
+    tone({ type: 'sine', f0: 2093, dur: 0.5, vol: 0.06, t: 0.26, send: 0.8 });
+  },
+  wheel() { tone({ type: 'square', f0: 1700, dur: 0.02, vol: 0.05 }); },
+  raspberry() { tone({ type: 'sawtooth', f0: 140, f1: 110, dur: 0.45, vol: 0.12, detune: 30 }); noise({ dur: 0.45, vol: 0.12, type: 'bandpass', f0: 400, q: 3 }); },
+  wink() { tone({ type: 'sine', f0: 1800, f1: 2600, dur: 0.12, vol: 0.08, send: 0.6 }); tone({ type: 'sine', f0: 2600, dur: 0.25, vol: 0.05, t: 0.1, send: 0.8 }); },
 };
 
 // ---------- Cris (formants) ----------

@@ -15,6 +15,9 @@ import { store, pick } from '../engine/util.js';
 import { wallet, ROUND_COINS, PODIUM_BONUS } from '../meta/shop.js';
 import { ranked, rankOf } from '../meta/ranked.js';
 import { rankOnline } from '../net/rankonline.js';
+import { LOOT_VALUE } from '../minigames/base.js';
+import { pickChaos, chaosWheel, WHEEL_TIME, CHAOS_MODS } from './chaos.js';
+import { Emotes } from '../ui/emotes.js';
 
 const STEP = 1 / 60;
 const PLACE_POINTS = [4, 2, 1, 0];
@@ -38,6 +41,7 @@ export class MatchScreen {
     this.roundNo = 0;
     this.lastGame = null;
     this.paused = false;
+    this.emotes = new Emotes();
     this.nextRound();
   }
 
@@ -58,6 +62,7 @@ export class MatchScreen {
     if (this.hud) { this.hud.dispose(); this.hud = null; }
     if (this.card) { this.card.el.remove(); this.card = null; }
     if (this.resultsEl) { this.resultsEl.remove(); this.resultsEl = null; }
+    if (this.wheel) { this.wheel.remove(); this.wheel = null; }
     if (this.game) { this.game.dispose(); this.game = null; }
     this.app.stage.clearWorld();
     this.app.fx.clear();
@@ -70,14 +75,41 @@ export class MatchScreen {
     let G = pick(pool);
     if (pool.length > 1) while (G === this.lastGame) G = pick(pool);
     this.lastGame = G;
-    const game = (this.game = new G({ stage: this.app.stage, fx: this.app.fx, fighters: this.fighters, variant: this.opts.variant, teamMode: this.teamMode }));
+    // Roue du chaos toutes les N manches (jamais en classé).
+    const every = this.opts.ranked ? 0 : this.opts.chaos ?? 3;
+    this.chaos = every && this.roundNo % every === 0 ? (this.opts.forceMod && CHAOS_MODS.find((m) => m.id === this.opts.forceMod)) || pickChaos(G) : null;
+    this.crowned = this.crownFighter();
+    const game = (this.game = new G({ stage: this.app.stage, fx: this.app.fx, fighters: this.fighters, variant: this.opts.variant, teamMode: this.teamMode, mods: this.chaos ? this.chaos.mods : null, crown: this.crowned }));
     game.setup();
     music.play(G.meta.world);
     this.hud = new Hud(this.app, game, this);
+    this.acc = 0;
+    if (this.chaos) {
+      this.phase = 'wheel';
+      this.phaseT = 0;
+      this.wheel = chaosWheel(this.app, this.chaos);
+    } else this.beginIntro();
+  }
+
+  // Le meneur seul en tête (à partir de la 2e manche) porte la couronne.
+  crownFighter() {
+    if (this.opts.crownFirst && this.roundNo === 1) return this.fighters[0];
+    if (this.roundNo <= 1) return null;
+    const pts = [...this.points.entries()].sort((a, b) => b[1] - a[1]);
+    if (!pts.length || pts[0][1] <= 0 || (pts[1] && pts[1][1] === pts[0][1])) return null;
+    return this.fighters.find((f) => f.team === pts[0][0]) || null;
+  }
+
+  beginIntro() {
+    const game = this.game;
     this.card = introCard(this.app, game, this, this.fighters.filter((f) => !f.isBot));
+    const extra = [];
+    if (this.chaos) extra.push(h('div', { class: 'ic-chaos', style: { '--mc': this.chaos.color } }, 'Chaos : ' + this.chaos.name, h('small', {}, this.chaos.desc)));
+    if (this.crowned) extra.push(h('div', { class: 'ic-crown' }, this.crowned.label + ' (' + this.crowned.def.name + ') porte la couronne de Midas', h('small', {}, 'Frappe-le pour la voler : +1 point !')));
+    const bar = this.card.el.querySelector('.ic-bar');
+    for (const e of extra) this.card.el.insertBefore(e, bar);
     this.phase = 'intro';
     this.phaseT = 0;
-    this.acc = 0;
   }
 
   update(dt) {
@@ -85,7 +117,15 @@ export class MatchScreen {
     if (this.paused) return;
     const game = this.game;
     this.phaseT += dt;
+    // Emotes des joueurs humains (à toute phase du combat).
+    for (const f of this.fighters) if (!f.isBot) { const e = input.state(f.dev).emote; if (e) this.emotes.play(f, e); }
+    this.emotes.update(dt);
     switch (this.phase) {
+      case 'wheel':
+        game.render(dt);
+        this.hud.update();
+        if (this.phaseT >= WHEEL_TIME) { this.wheel.remove(); this.wheel = null; this.beginIntro(); }
+        break;
       case 'intro':
         game.render(dt);
         this.hud.update();
@@ -154,14 +194,28 @@ export class MatchScreen {
       this.lastGains.set(s.team, pts);
       if (s.place === 1) this.wins.set(s.team, this.wins.get(s.team) + 1);
     }
+    // Couronne volée : +1 point pour chaque camp voleur.
+    this.lastCrown = new Set(this.game.crownThieves);
+    for (const t of this.lastCrown) {
+      this.points.set(t, this.points.get(t) + 1);
+      this.lastGains.set(t, (this.lastGains.get(t) || 0) + 1);
+    }
     const top = sides.filter((s) => s.place === 1);
     this.roundWinners = top;
+    for (const s of top) for (const f of s.fighters) if (f.isBot) this.emotes.maybeBot(f, 0.45);
     // Pièces d'or pour les joueurs humains de cet appareil.
     this.lastCoins = 0;
     for (const sd of sides) {
       const gain = n === 2 ? (sd.place === 1 ? ROUND_COINS[0] : ROUND_COINS[3]) : ROUND_COINS[sd.place - 1] || 0;
       for (const f of sd.fighters) if (this.isLocalHuman(f)) this.lastCoins += gain;
     }
+    // Pièces ramassées sur l'arène, et règle « Pièces doubles ».
+    this.lastLoot = 0;
+    for (const f of this.fighters) if (this.isLocalHuman(f)) this.lastLoot += (f.loot || 0) * LOOT_VALUE;
+    this.lastCoins += this.lastLoot;
+    const cm = (this.chaos && this.chaos.mods.coins) || 1;
+    this.lastCoins *= cm;
+    this.lastLoot *= cm;
     if (this.lastCoins) wallet.add('or', this.lastCoins);
     const name = top.length > 1 ? 'Égalité !' : (this.teamMode.id === 'ffa' ? 'Victoire de ' : 'Victoire de l\'') + this.sideName(top[0].team) + ' !';
     const banner = h('div', { class: 'round-banner', style: { '--tc': top.length > 1 ? '#ffd23f' : this.sideColor(top[0].team) } }, h('span', {}, game_over_word(this.game.endReason)), h('b', {}, name));
@@ -199,16 +253,23 @@ export class MatchScreen {
         h('span', { class: 'rr-faces' }, fs.map((f) => h('img', { src: this.app.portraits[f.def.id] || '' }))),
         h('span', { class: 'rr-name' }, this.sideName(team), h('small', {}, fs.map((f) => f.label).join(' + '))),
         h('span', { class: 'rr-bar' }, h('i', { style: { width: (this.points.get(team) / max) * 100 + '%' } })),
-        h('span', { class: 'rr-gain' }, gain ? '+' + gain : ''),
+        h('span', { class: 'rr-gain' }, gain ? '+' + gain : '', this.lastCrown && this.lastCrown.has(team) ? h('i', { class: 'rr-crown', title: 'Couronne volée : +1' }) : null),
         h('span', { class: 'rr-total' }, this.points.get(team)));
     });
     this.resultsEl = h('div', { class: 'results' },
       h('h2', {}, 'Manche ' + this.roundNo + ' / ' + this.opts.rounds),
       h('div', { class: 'rr-list' }, rows),
-      this.lastCoins ? h('div', { class: 'rr-coins' }, '+' + this.lastCoins + ' pièces d\'or', h('small', {}, 'Total : ' + wallet.or + ' · à dépenser dans la Boutique')) : null,
-      h('div', { class: 'rr-next' }, last ? 'Valider pour voir le podium' : 'Valider pour la manche suivante'));
+      this.lastCoins ? h('div', { class: 'rr-coins' }, '+' + this.lastCoins + ' pièces d\'or', h('small', {}, (this.lastLoot ? 'Dont ' + this.lastLoot + ' ramassées sur l\'arène · ' : '') + (this.chaos && this.chaos.mods.coins ? 'Pièces doubles ! · ' : '') + 'Total : ' + wallet.or + ' · à dépenser dans la Boutique')) : null,
+      h('div', { class: 'rr-next' }, last ? 'Valider pour voir le podium' : 'Valider pour la manche suivante'),
+      this.emoteHint());
     this.app.ui.appendChild(this.resultsEl);
     rows.forEach((r, i) => setTimeout(() => { r.classList.add('in'); sfx.point(); }, 150 + i * 140));
+  }
+
+  emoteHint() {
+    const hs = this.fighters.filter((f) => this.isLocalHuman(f));
+    if (!hs.length) return null;
+    return h('div', { class: 'rr-emotes' }, 'Emotes : ' + [...new Set(hs.map((f) => input.label(f.dev, 'emote')))].join(' · '));
   }
 
   continue() {
@@ -294,6 +355,7 @@ export class MatchScreen {
     const bonus = winners.filter((f) => this.isLocalHuman(f)).length * PODIUM_BONUS;
     if (bonus) { wallet.add('or', bonus); setTimeout(() => sfx.coin(3), 1200); }
     setTimeout(() => winners.forEach((f, i) => setTimeout(() => cry(f.def.cry), i * 500)), 900);
+    for (const f of this.fighters) if (f.isBot) setTimeout(() => this.emotes && this.emotes.maybeBot(f, f.podiumStep === 0 ? 0.9 : 0.35), 2200);
     const topTeam = winners[0] ? winners[0].team : teams[0];
     const tie = winners.length > 1 && this.teamMode.id === 'ffa';
     const title = tie ? 'Égalité au sommet !' : this.teamMode.id === 'ffa' ? winners[0].def.name + ' remporte la couronne !' : TEAM_INFO[topTeam].name + ' remporte la couronne !';
@@ -338,7 +400,7 @@ export class MatchScreen {
     this.podiumEl = h('div', { class: 'podium-ui' },
       h('div', { class: 'pod-title' }, h('small', {}, 'Fin du combat'), h('span', {}, title), bonus ? h('em', { class: 'pod-bonus' }, 'Bonus couronne : +' + bonus + ' pièces d\'or') : null,
         rk ? (this.rkEl = h('em', { class: 'rk-pod' }, this.rkText(rk))) : null),
-      h('div', { class: 'pod-side' }, list, this.podiumMenu.el));
+      h('div', { class: 'pod-side' }, list, this.podiumMenu.el, this.emoteHint()));
     this.app.ui.appendChild(this.podiumEl);
     this.podiumEl.style.pointerEvents = 'none';
     setTimeout(() => { if (this.podiumEl) { this.podiumEl.classList.add('ready'); this.podiumEl.style.pointerEvents = ''; } }, 1800);
@@ -364,7 +426,7 @@ export class MatchScreen {
   // ---------- Pause ----------
   openPause() {
     if (this.opts.net) return; // en ligne, le jeu ne se met pas en pause
-    if (this.paused || !['play', 'intro', 'count', 'end', 'results'].includes(this.phase)) return;
+    if (this.paused || !['wheel', 'play', 'intro', 'count', 'end', 'results'].includes(this.phase)) return;
     this.paused = true;
     // Échap envoie « pause » et « retour » pour chaque clavier : on ignore le reste de l'image.
     this.pauseFresh = true;
@@ -390,6 +452,7 @@ export class MatchScreen {
   forceEnd(last) {
     if (last) this.opts.rounds = this.roundNo;
     if (this.phase === 'results') { if (last) this.continue(); return; }
+    if (this.phase === 'wheel') { if (this.wheel) this.wheel.remove(); this.wheel = null; this.phase = 'intro'; }
     if (this.phase === 'intro' || this.phase === 'count') {
       if (this.card) { this.card.el.remove(); this.card = null; }
       this.game.start();
@@ -425,6 +488,7 @@ export class MatchScreen {
 
   exit() {
     this.closePause();
+    if (this.emotes) this.emotes.clear();
     if (this.bannerEl) this.bannerEl.remove();
     if (this.podiumEl) this.podiumEl.remove();
     this.cleanupRound();
