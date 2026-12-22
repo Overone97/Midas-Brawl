@@ -4,6 +4,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const out = process.argv[2] || '/tmp/mb-skin';
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--allow-file-access-from-files'] });
 const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
+await page.addInitScript(() => { if (!localStorage.getItem('midas.onboarded')) localStorage.setItem('midas.onboarded', 'true'); });
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 await page.goto('file://' + process.cwd() + '/dist/index.html');

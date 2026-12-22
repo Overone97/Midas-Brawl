@@ -10,6 +10,7 @@ const errors = [];
 const mk = async (name, w = 480, hgt = 270) => {
   const ctx = await browser.newContext({ viewport: { width: w, height: hgt } });
   const page = await ctx.newPage();
+  await page.addInitScript(() => { if (!localStorage.getItem('midas.onboarded')) localStorage.setItem('midas.onboarded', 'true'); });
   page.on('pageerror', (e) => errors.push(name + ': ' + e.message));
   return page;
 };

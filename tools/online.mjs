@@ -11,6 +11,7 @@ const errors = [];
 const mk = async (name) => {
   const ctx = await browser.newContext({ viewport: { width: 480, height: 270 } });
   const page = await ctx.newPage();
+  await page.addInitScript(() => { if (!localStorage.getItem('midas.onboarded')) localStorage.setItem('midas.onboarded', 'true'); });
   page.on('pageerror', (e) => errors.push(name + ': ' + e.message));
   page.on('console', (m) => { if (m.type() === 'warning' || m.type() === 'error') errors.push(name + ' console: ' + m.text()); });
   if (relay) await page.addInitScript(() => { const R = window.RTCPeerConnection; window.RTCPeerConnection = class extends R { addIceCandidate() { return Promise.resolve(); } }; });

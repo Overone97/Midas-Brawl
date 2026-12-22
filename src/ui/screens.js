@@ -36,7 +36,9 @@ export class TitleScreen {
       unlockAudio();
       music.play('menu');
       sfx.confirm();
-      app.go(new MainMenu());
+      // Tout premier lancement : vidéo, perso, entraînement, première épreuve.
+      if (!app.onboarding.done()) app.startOnboarding();
+      else app.go(new MainMenu());
     };
     this.el.addEventListener('pointerdown', this.go);
   }
@@ -59,30 +61,58 @@ export class MainMenu {
     this.app = app;
     if (!app.lobby) app.lobby = buildLobby(app);
     music.play('menu');
-    this.menu = new MenuList([
-      daily.ready() && { label: 'Coffre du jour', sub: 'Jour ' + daily.nextStreak() + ' de ta série : un cadeau gratuit', onSelect: () => app.go(app.screens.daily()), badge: 'Prêt !' },
-      { label: 'Combat libre', sub: 'Choisis le mini-jeu, les manches et les équipes', onSelect: () => app.go(app.screens.select({ next: 'versus' })), big: true },
-      { label: 'Défi du jour', sub: todayChallenge().G.meta.name + ' · 3 essais, classement mondial', onSelect: () => app.go(app.screens.challenge()), badge: challenge.triesLeft() ? challenge.triesLeft() + ' essai' + (challenge.triesLeft() > 1 ? 's' : '') : 'Fait ✓' },
-      { label: 'Jouer en ligne', sub: 'Crée un salon et invite tes amis avec un code', onSelect: () => app.go(app.screens.onlineMenu()) },
-      { label: 'Classé', sub: 'De Bronze à Challenger, contre des bots de niveau 1 à 20', onSelect: () => app.go(app.screens.ranked()) },
-      { label: 'Amis', sub: 'Ton code ami, tes contacts en ligne et les invitations', onSelect: () => app.go(app.screens.contacts()) },
-      { label: 'Profil', sub: 'Ton niveau et la sauvegarde avec Google', onSelect: () => app.go(app.screens.profile()) },
-      { label: 'Boutique', sub: 'Des tenues à acheter avec tes pièces d\'or', onSelect: () => app.go(app.screens.shop()), badge: '● ' + wallet.or },
-      { label: 'Options', sub: 'Son, image et commandes', onSelect: () => app.go(new OptionsScreen()) },
-    ], { onBack: () => app.go(new TitleScreen()) });
+    // Trois intentions : jouer tout de suite, jouer avec des amis, progresser.
+    this.menu = this.buildMenu(this.level || 'root');
     // Panneau vertical à gauche (logo, menu, aides) ; la cour du temple à droite.
     this.el = h('div', { class: 'screen main-menu' },
       h('div', { class: 'mm-panel' },
         logo(true),
         levelChip(),
         h('div', { class: 'mm-orn' }),
-        this.menu.el,
+        this.menuBox = h('div', { class: 'mm-menu' }, this.menu.el),
         h('div', { class: 'mm-orn' }),
         hints([[input.label(input.lastDevice, 'action'), 'Sélectionner'], [input.label(input.lastDevice, 'back'), 'Retour']])));
     app.ui.appendChild(this.el);
     app.menuPanel = true;
     this.cryT = 2;
   }
+  buildMenu(level) {
+    const app = this.app;
+    this.level = level;
+    const back = () => { sfx.back(); this.setLevel('root'); };
+    const items = {
+      root: [
+        { label: 'Jouer', sub: 'Une partie tout de suite contre 3 bots (3 manches au hasard)', onSelect: () => app.quickPlay(), big: true },
+        daily.ready() && { label: 'Coffre du jour', sub: 'Jour ' + daily.nextStreak() + ' de ta série : un cadeau gratuit', onSelect: () => app.go(app.screens.daily()), badge: 'Prêt !' },
+        { label: 'Jouer avec des amis', sub: 'Sur ce PC, en ligne avec un code, ou tes contacts', onSelect: () => this.setLevel('friends'), badge: '▶' },
+        { label: 'Progression', sub: 'Coupes, classé, défi du jour, profil, boutique', onSelect: () => this.setLevel('progress'), badge: '▶' },
+        { label: 'Options', sub: 'Son, image et commandes', onSelect: () => app.go(new OptionsScreen()) },
+      ],
+      friends: [
+        { label: 'Sur ce PC', sub: '2 à 4 joueurs : clavier, manettes ou téléphones. Choisis mini-jeu, manches et équipes', onSelect: () => app.go(app.screens.select({ next: 'versus' })), big: true },
+        { label: 'En ligne', sub: 'Crée un salon et invite tes amis avec un code', onSelect: () => app.go(app.screens.onlineMenu()) },
+        { label: 'Amis', sub: 'Ton code ami, tes contacts en ligne et les invitations', onSelect: () => app.go(app.screens.contacts()) },
+        { label: 'Retour', onSelect: back },
+      ],
+      progress: [
+        { label: 'Défi du jour', sub: todayChallenge().G.meta.name + ' · 3 essais, classement mondial', onSelect: () => app.go(app.screens.challenge()), badge: challenge.triesLeft() ? challenge.triesLeft() + ' essai' + (challenge.triesLeft() > 1 ? 's' : '') : 'Fait ✓' },
+        { label: 'Coupes de Midas', sub: '6 coupes de 4 manches, un trophée à gagner', onSelect: () => { app.session.versus = Object.assign(app.session.versus || {}, { cup: app.session.versus?.cup || 1 }); app.go(app.screens.select({ next: 'versus' })); } },
+        { label: 'Classé', sub: 'De Bronze à Challenger, contre des bots de niveau 1 à 20', onSelect: () => app.go(app.screens.ranked()) },
+        { label: 'Profil et badges', sub: 'Ton niveau, tes badges et la sauvegarde avec Google', onSelect: () => app.go(app.screens.profile()) },
+        { label: 'Boutique', sub: 'Des tenues à acheter avec tes pièces d\'or', onSelect: () => app.go(app.screens.shop()), badge: '● ' + wallet.or },
+        { label: 'Retour', onSelect: back },
+      ],
+    }[level].filter(Boolean);
+    return new MenuList(items, { onBack: level === 'root' ? () => app.go(new TitleScreen()) : back });
+  }
+
+  setLevel(level) {
+    sfx.confirm();
+    this.menu = this.buildMenu(level);
+    this.menuBox.innerHTML = '';
+    this.menuBox.appendChild(this.menu.el);
+  }
+
   update(dt) {
     this.app.lobby.update(dt);
     // De temps en temps, un aventurier pousse son cri.

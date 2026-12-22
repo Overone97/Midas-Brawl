@@ -5,6 +5,7 @@ import { wallet } from './shop.js';
 import { account } from './account.js';
 
 export const BADGES = [
+  { id: 'premiers', name: 'Premiers pas', desc: 'Terminer l\'entraînement et la première épreuve', coins: 50, test: (m) => m.first },
   { id: 'pousseur', name: 'Le Pousseur', desc: '5 éjections dans un même combat', coins: 120, test: (m) => m.kos >= 5 },
   { id: 'survivant', name: 'Survivant', desc: 'Un combat de 3 manches ou plus sans finir en or', coins: 120, test: (m) => m.rounds >= 3 && m.elims === 0 },
   { id: 'voleur', name: 'Voleur de couronne', desc: 'Voler la couronne de Midas', coins: 80, test: (m) => m.steals >= 1 },

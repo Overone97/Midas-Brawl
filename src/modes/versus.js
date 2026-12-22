@@ -49,7 +49,7 @@ export class MatchScreen {
     this.paused = false;
     this.emotes = new Emotes();
     // Statistiques du combat pour les badges (joueurs de cet appareil).
-    this.mstats = { kos: 0, elims: 0, steals: 0, loot: 0, rounds: 0, roundWins: 0, chaosWins: 0, won: false };
+    this.mstats = { kos: 0, elims: 0, steals: 0, loot: 0, rounds: 0, roundWins: 0, chaosWins: 0, won: false, first: !!this.opts.first };
     this.nextRound();
   }
 
@@ -177,6 +177,12 @@ export class MatchScreen {
         if (n === 5) this.acc = 0;
         game.render(dt * k);
         this.hud.update();
+        if (this.phase === 'play' && game.state === 'end' && this.opts.tutorial) {
+          this.phase = 'done';
+          this.cleanupRound();
+          this.opts.after();
+          return;
+        }
         if (this.phase === 'play' && game.state === 'end') {
           this.phase = 'end';
           this.phaseT = 0;
@@ -442,7 +448,7 @@ export class MatchScreen {
     const topTeam = winners[0] ? winners[0].team : teams[0];
     const tie = winners.length > 1 && this.teamMode.id === 'ffa';
     const prize = this.opts.cup ? 'la ' + this.opts.cup.name : 'la couronne';
-    const title = tie ? 'Égalité au sommet !' : (this.teamMode.id === 'ffa' ? winners[0].def.name : TEAM_INFO[topTeam].name) + ' remporte ' + prize + ' !';
+    const title = this.opts.first ? 'Tu as survécu à ta première épreuve !' : tie ? 'Égalité au sommet !' : (this.teamMode.id === 'ffa' ? winners[0].def.name : TEAM_INFO[topTeam].name) + ' remporte ' + prize + ' !';
     // Coupe gagnée par un joueur de cet appareil : trophée enregistré + 100 pièces.
     let cupBonus = 0;
     if (this.opts.cup && !tie && !this.cupDone && winners.some((f) => this.isLocalHuman(f))) {
@@ -477,7 +483,13 @@ export class MatchScreen {
       }
     }
     rk = this.rankedResult;
-    this.podiumMenu = new MenuList(this.opts.challenge ? [
+    if (this.opts.first) this.app.onboarding.finish();
+    const app = this.app;
+    this.podiumMenu = new MenuList(this.opts.first || this.opts.quick ? [
+      { label: 'Rejouer', onSelect: () => app.quickPlay() },
+      this.opts.first ? { label: 'Inviter un ami', onSelect: () => app.go(app.screens.onlineMenu()) } : { label: 'Changer de perso', onSelect: () => app.go(app.screens.select({ then: () => app.quickPlay() })) },
+      { label: 'Menu principal', onSelect: () => app.go(app.screens.mainMenu()) },
+    ] : this.opts.challenge ? [
       { label: 'Retour au défi', onSelect: () => this.app.go(this.app.screens.challenge({ last: this.challengeScore })) },
       { label: 'Menu principal', onSelect: () => this.app.go(this.app.screens.mainMenu()) },
     ] : this.opts.ranked ? [

@@ -18,6 +18,7 @@ const tv = await (await browser.newContext({ viewport: { width: 1280, height: 72
 tv.on('pageerror', (e) => errors.push('écran: ' + e.message));
 const phoneCtx = await browser.newContext({ ...devices['Pixel 7 landscape'] });
 const phone = await phoneCtx.newPage();
+await phone.addInitScript(() => { if (!localStorage.getItem('midas.onboarded')) localStorage.setItem('midas.onboarded', 'true'); });
 phone.on('pageerror', (e) => errors.push('téléphone: ' + e.message));
 if (relay) await phone.addInitScript(() => { delete window.RTCPeerConnection; });
 try {

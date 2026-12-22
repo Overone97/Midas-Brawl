@@ -7,6 +7,7 @@ const steps = (process.argv[4] || '6,14').split(',').map(Number);
 const vp = (process.argv[5] || '1280x720').split('x').map(Number);
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--allow-file-access-from-files'] });
 const page = await browser.newPage({ viewport: { width: vp[0], height: vp[1] } });
+await page.addInitScript(() => { if (!localStorage.getItem('midas.onboarded')) localStorage.setItem('midas.onboarded', 'true'); });
 const errors = [];
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
 for (const g of games) {

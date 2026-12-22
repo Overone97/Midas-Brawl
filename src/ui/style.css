@@ -483,3 +483,6 @@ body.phone-mode #gl, body.phone-mode #ui { display: none; }
 .cup-won { color: var(--gold2); font: 16px var(--font) !important; }
 .pod-title.long span { font-size: 46px; }
 .menu-item.option.disabled { opacity: .38; }
+.intro-video { position: fixed; inset: 0; background: #000; display: grid; place-items: center; z-index: 50; pointer-events: auto; }
+.intro-video video { width: 100%; height: 100%; object-fit: contain; }
+.iv-skip { position: absolute; right: 28px; bottom: 24px; font: 22px var(--font); padding: 10px 22px; border-radius: 14px; border: 3px solid var(--ink); background: linear-gradient(#fff0a8, #ffc83d); color: var(--ink); cursor: pointer; }

@@ -9,6 +9,7 @@ const variants = (process.argv[3] || '0,1').split(',').map(Number);
 const teams = (process.argv[4] || '0,1,2').split(',').map(Number);
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--allow-file-access-from-files'] });
 const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
+await page.addInitScript(() => { if (!localStorage.getItem('midas.onboarded')) localStorage.setItem('midas.onboarded', 'true'); });
 let errors = [];
 page.on('pageerror', (e) => errors.push(e.message + ' ' + (e.stack || '').split('\n').slice(1, 3).join(' | ')));
 const issues = [];

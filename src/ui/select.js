@@ -4,6 +4,7 @@ import { radialMaterial, stoneMaterial } from '../engine/materials.js';
 import { phones, qrSvg } from '../net/phones.js';
 import * as THREE from 'three';
 import { h } from './dom.js';
+import { store } from '../engine/util.js';
 import { ROSTER, SLOT_COLORS } from '../characters/roster.js';
 import { CharacterModel } from '../characters/model.js';
 import { buildBackdrop } from '../engine/backdrop.js';
@@ -177,7 +178,10 @@ export class SelectScreen {
       charId: ROSTER[s.dev ? s.char : free.pop()].id,
       skin: s.dev ? s.skin : 'base',
     }));
-    this.app.go(this.app.screens.versusSetup());
+    const me = this.app.session.players.find((p) => p.dev);
+    if (me) store.set('lastChar', { charId: me.charId, skin: me.skin });
+    if (this.opts.then) this.opts.then();
+    else this.app.go(this.app.screens.versusSetup());
   }
 
   renderCards() {

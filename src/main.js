@@ -7,6 +7,7 @@ import { unlockAudio } from './audio/audio.js';
 import { ROSTER } from './characters/roster.js';
 import { renderPortraits, renderTurnaround } from './characters/model.js';
 import { preloadModels } from './characters/assets.js';
+import { onboarding, quickPlay, startOnboarding } from './ui/onboarding.js';
 import { TitleScreen, MainMenu } from './ui/screens.js';
 import { SelectScreen } from './ui/select.js';
 import { VersusSetup, TEAM_MODES } from './ui/setup.js';
@@ -51,6 +52,9 @@ const app = {
     challenge: (o) => new ChallengeScreen(o),
   },
   net: null,
+  onboarding,
+  quickPlay() { quickPlay(this); },
+  startOnboarding() { startOnboarding(this); },
   // Petit message en haut de l'écran (hors combat).
   toast(text) { const t = document.createElement('div'); t.className = 'gtoast'; t.textContent = text; document.body.appendChild(t); setTimeout(() => t.remove(), 2600); },
   go(next) {
@@ -119,7 +123,7 @@ let last = performance.now();
 function frame(now) {
   if (!app.screen) { last = now; requestAnimationFrame(frame); return; }
   const rawMs = now - last;
-  const dt = Math.min(0.05, rawMs / 1000);
+  const dt = Math.max(0, Math.min(0.05, rawMs / 1000));
   last = now;
   const before = app.screen;
   input.poll(dt);

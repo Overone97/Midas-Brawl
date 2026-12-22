@@ -5,6 +5,7 @@ const out = process.argv[2] || '/tmp/mb-flow';
 const q = process.argv[3] || '?demo=all&rounds=3&bots=1';
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--allow-file-access-from-files'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+await page.addInitScript(() => { if (!localStorage.getItem('midas.onboarded')) localStorage.setItem('midas.onboarded', 'true'); });
 const errors = [];
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message + ' ' + e.stack));
 page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });

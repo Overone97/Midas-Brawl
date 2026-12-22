@@ -42,6 +42,7 @@ const page = async () => {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   await ctx.route(SB + '/**', handle);
   const p = await ctx.newPage();
+  await p.addInitScript(() => { if (!localStorage.getItem('midas.onboarded')) localStorage.setItem('midas.onboarded', 'true'); });
   p.on('pageerror', (e) => errs.push(e.message));
   p.on('console', (m) => { if (m.type() === 'warning' && /Midas/.test(m.text())) errs.push(m.text()); });
   await p.goto(`file://${process.cwd()}/docs/index.html?api=${SB}&google=1`);
