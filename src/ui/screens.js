@@ -136,6 +136,7 @@ export class OptionsScreen {
     this.menu = new MenuList([
       { label: 'Musique', options: vols, value: Math.round(settings.music * 10), onChange: (v) => { settings.music = v / 10; applyVolumes(); saveSettings(); } },
       { label: 'Effets sonores', options: vols, value: Math.round(settings.sfx * 10), onChange: (v) => { settings.sfx = v / 10; applyVolumes(); saveSettings(); sfx.coin(); } },
+      { label: 'Sons des menus', options: vols, value: Math.round((settings.ui ?? 0.8) * 10), onChange: (v) => { settings.ui = v / 10; applyVolumes(); saveSettings(); sfx.confirm(); } },
       { label: 'Tremblement d\'écran', options: ['Oui', 'Non'], value: settings.shake ? 0 : 1, onChange: (v) => { settings.shake = v === 0; saveSettings(); } },
       { label: 'Qualité d\'image', options: ['Automatique', 'Haute', 'Moyenne', 'Basse'], value: Math.max(0, q.indexOf(settings.quality)), onChange: (v) => { settings.quality = q[v]; saveSettings(); app.stage.applyQuality(); } },
       { label: 'Plein écran', onSelect: () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {}); } },

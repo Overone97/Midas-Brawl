@@ -160,7 +160,7 @@ function loadAsset(id) {
     // Poids : tête au-dessus du cou, pinces sur les côtés, jambes tout en bas.
     const head = sstep(R.neck[0], R.neck[1], oy);
     const side = ox - R.midX;
-    const arm = sstep(R.armX[0], R.armX[1], Math.abs(side)) * (1 - sstep(R.armTop[0], R.armTop[1], oy));
+    const arm = sstep(R.armX[0], R.armX[1], Math.abs(side)) * (1 - sstep(R.armTop[0], R.armTop[1], oy)) * (R.armBot ? sstep(R.armBot[0], R.armBot[1], oy) : 1);
     const leg = (1 - sstep(R.hip[0], R.hip[1], oy)) * (1 - arm);
     const body = Math.max(0, 1 - head - arm - leg);
     const L = side < 0;
@@ -934,7 +934,43 @@ export class CharacterModel {
       body.rotation.z = Math.sin(this.t * 14) * 0.12;
     } else this.stars.visible = false;
 
-    if (s.victory != null) this._victory(s.victory);
+    if (s.defeat != null) this._defeat(s.defeat);
+    else if (s.victory != null) this._victory(s.victory);
+  }
+
+  // Réactions de perdant, pour rire un peu sur le podium.
+  _defeat(t) {
+    const body = this.body;
+    let h = 0;
+    for (const ch of this.def.id) h += ch.charCodeAt(0);
+    switch (h % 3) {
+      case 0: { // Boude : bras croisés, tête basse, gros soupir
+        const sigh = Math.max(0, Math.sin(t * 1.4)) ** 4;
+        body.rotation.x = 0.18 + sigh * 0.12;
+        body.position.y = -sigh * 0.06;
+        this.armL.rotation.set(-1.2, 0, -1.1); this.armR.rotation.set(-1.2, 0, 1.1);
+        this.head.rotation.x = 0.35 + sigh * 0.15;
+        this.head.rotation.y = Math.sin(t * 0.7) * 0.4;
+        break;
+      }
+      case 1: { // Trépigne : tape du pied et secoue les poings
+        const st = Math.abs(Math.sin(t * 9));
+        this.legL.rotation.x = -st * 0.6; this.legR.rotation.x = 0;
+        body.position.y = st * 0.05;
+        this.armL.rotation.set(-0.3 - st * 0.5, 0, 0.5); this.armR.rotation.set(-0.3 - (1 - st) * 0.5, 0, -0.5);
+        this.head.rotation.x = -0.15;
+        body.rotation.z = Math.sin(t * 9) * 0.06;
+        break;
+      }
+      default: { // Désespoir : mains sur la tête, genoux qui flanchent
+        const w = Math.sin(t * 3);
+        body.rotation.x = 0.1;
+        body.position.y = -0.08 - Math.abs(w) * 0.05;
+        body.rotation.z = w * 0.1;
+        this.armL.rotation.set(-2.6, 0, -0.5); this.armR.rotation.set(-2.6, 0, 0.5);
+        this.head.rotation.x = -0.25 + Math.abs(w) * 0.1;
+      }
+    }
   }
 
   _victory(t) {

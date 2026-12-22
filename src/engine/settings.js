@@ -1,7 +1,7 @@
 // Réglages du joueur, sauvegardés dans le navigateur.
 import { store } from './util.js';
 
-const DEFAULTS = { music: 0.7, sfx: 0.9, shake: true, quality: 'auto', botLevel: 1 };
+const DEFAULTS = { music: 0.7, sfx: 0.9, ui: 0.8, shake: true, quality: 'auto', botLevel: 1 };
 
 export const settings = Object.assign({}, DEFAULTS, store.get('settings', {}));
 

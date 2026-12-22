@@ -72,7 +72,8 @@ export class MiniGame {
       f.loot = 0; f.rkos = 0; f.relim = 0; f.rsteal = 0;
       if (size !== 1) { f.radius *= size > 1 ? 1.3 : 0.8; f.model.root.scale.setScalar(size); }
     }
-    if (this.ctx.crown) this.giveCrown(this.ctx.crown, true);
+    // La couronne descend du ciel sur la tête du meneur pendant le compte à rebours.
+    if (this.ctx.crown) this.giveCrown(this.ctx.crown, false, true);
     const c = this.camera();
     // Arrivée de la caméra : légère plongée depuis plus haut.
     this.stage.setView(c.pos.clone().multiplyScalar(1.35).add(new THREE.Vector3(0, 4, 4)), c.look, true);
@@ -88,6 +89,7 @@ export class MiniGame {
 
   dispose() {
     if (this.crownObj) this.crownObj.removeFromParent();
+    if (this.crownAura) { this.crownAura.removeFromParent(); this.crownAura.geometry.dispose(); this.crownAura.material.dispose(); }
     for (const c of this.loot) c.mesh.removeFromParent();
     for (const f of this.fighters) { this.group.remove(f.model.root); f.model.root.scale.setScalar(1); }
   }
@@ -474,7 +476,7 @@ export class MiniGame {
 
   // ---------- Couronne de Midas ----------
   // Le meneur du combat la porte ; un rival qui le frappe la lui vole.
-  giveCrown(f, instant = false) {
+  giveCrown(f, instant = false, fromSky = false) {
     if (!this.crownObj) {
       const inner = decorCrown(1);
       // Taille fixe d'environ 0,5 unité de large, quelle que soit la déco.
@@ -488,7 +490,9 @@ export class MiniGame {
     const c = this.crownObj;
     if (instant) { this.attachCrown(f); return; }
     this.group.attach(c);
-    this.crownFly = { from: c.position.clone(), t: 0, to: f };
+    if (fromSky) c.position.set(f.x, 11, f.z);
+    this.crownFly = { from: c.position.clone(), t: 0, to: f, dur: fromSky ? 1.5 : 0.55, sky: fromSky };
+    if (fromSky) sfx.crownFall();
   }
 
   attachCrown(f) {
@@ -497,6 +501,11 @@ export class MiniGame {
     c.position.set(0, (f.model.headTop ?? 0.36) + 0.02, 0);
     c.rotation.set(0, 0, 0);
     c.scale.setScalar(1 / Math.max(0.01, f.model.head.getWorldScale(this._ws || (this._ws = new THREE.Vector3())).x / f.model.root.scale.x));
+    if (this.crownFly && this.crownFly.sky) {
+      this.fx.ring(f.x, 0.15, f.z, 0xffd060, 2.6, 0.6);
+      this.fx.sparkBurst(f.x, 2.2 * f.model.root.scale.y, f.z, 24, [1, 0.85, 0.35], 5, 0.8, 0.4, -6);
+      sfx.crown();
+    }
     this.crownFly = null;
   }
 
@@ -507,8 +516,14 @@ export class MiniGame {
     by.rsteal = (by.rsteal || 0) + 1;
     this.giveCrown(by);
     this.events.push({ type: 'crown', f: by, from, elim });
-    sfx.crown();
+    sfx.crownSteal();
+    // Moment fort : arrêt sur image, secousse, onde dorée et gerbe d'étincelles.
+    this.fx.freeze(0.09);
+    this.stage.addShake(0.35);
+    this.stage.punch?.(0.05);
     this.fx.glitter(from.x, 2, from.z, 16, 0.6);
+    this.fx.ring(by.x, 0.2, by.z, 0xffd060, 3.4, 0.55);
+    this.fx.sparkBurst(by.x, 2, by.z, 30, [1, 0.82, 0.3], 7, 0.8, 0.45, -8);
   }
 
   dropCrown() {
@@ -520,6 +535,22 @@ export class MiniGame {
 
   renderCrown(dt) {
     const hd = this.crownHolder;
+    // Halo doré au sol sous le porteur : on voit tout de suite qui viser.
+    if (hd && this.crownObj) {
+      if (!this.crownAura) {
+        const m = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.86, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.7, depthWrite: false }));
+        m.renderOrder = 2;
+        this.crownAura = m;
+        this.group.add(m);
+      }
+      const a = this.crownAura;
+      a.visible = hd.alive && !this.crownFly && hd.y > -0.5;
+      this.auraT = (this.auraT || 0) + dt;
+      const sc = (1 + Math.sin(this.auraT * 5) * 0.08) * hd.model.root.scale.x;
+      a.scale.setScalar(sc);
+      a.material.opacity = 0.5 + Math.sin(this.auraT * 5) * 0.2;
+      a.position.set(hd.x, (hd.alive && hd.y < 0 ? hd.y : 0) + 0.06, hd.z);
+    } else if (this.crownAura) this.crownAura.visible = false;
     // Le porteur brille et sème des paillettes.
     if (hd && hd.alive && !this.crownFly && nativeRandom() < 0.35) this.fx.glitter(hd.x, hd.y + 1.9 * hd.model.root.scale.y, hd.z, 1, 0.35);
     const fl = this.crownFly;
@@ -527,12 +558,20 @@ export class MiniGame {
     const c = this.crownObj;
     fl.t += dt;
     if (fl.to) {
-      const k = Math.min(1, fl.t / 0.55);
+      const k = Math.min(1, fl.t / (fl.dur || 0.55));
       const m = fl.to.model;
       const p = m.root.position;
       const ty = p.y + (m.head.position.y + (m.headTop ?? 0.36) + 0.4) * m.root.scale.y;
-      c.position.set(lerpN(fl.from.x, p.x, k), lerpN(fl.from.y, ty, k) + Math.sin(k * Math.PI) * 2.2, lerpN(fl.from.z, p.z, k));
-      c.rotation.y += dt * 14;
+      if (fl.sky) {
+        // Descente lente qui ralentit, en tournant sur elle-même, avec des paillettes.
+        const e = 1 - Math.pow(1 - k, 3);
+        c.position.set(p.x, lerpN(fl.from.y, ty, e), p.z);
+        c.rotation.y += dt * 5;
+        if (nativeRandom() < 0.5) this.fx.glitter(c.position.x, c.position.y, c.position.z, 1, 0.3);
+      } else {
+        c.position.set(lerpN(fl.from.x, p.x, k), lerpN(fl.from.y, ty, k) + Math.sin(k * Math.PI) * 2.2, lerpN(fl.from.z, p.z, k));
+        c.rotation.y += dt * 14;
+      }
       if (k >= 1) this.attachCrown(fl.to);
     } else {
       // Couronne perdue : elle tombe en tournoyant et disparaît.

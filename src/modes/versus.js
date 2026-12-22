@@ -422,7 +422,7 @@ export class MatchScreen {
         f.model.root.scale.setScalar(s === 0 ? sc0 : 1);
         if (s >= 3) f.model.setGold(1, true);
         f.podiumStep = s;
-        f.victory = s === 0 ? 0 : null;
+        f.victory = s === 0 ? 0 : null; f.defeat = null;
         g.add(f.model.root);
         this.podiumFighters.push(f);
       });
@@ -522,8 +522,12 @@ export class MatchScreen {
     if (!this.opts.cup) this.crown.position.y = this.crownY + Math.sin(this.phaseT * 2) * 0.15;
     for (const f of this.podiumFighters) {
       if (f.podiumStep === 0) f.victory += dt;
-      else if (f.podiumStep < 3 && this.phaseT > 2.5) f.victory = f.victory == null ? 0 : f.victory + dt * 0.6;
-      f.model.update(dt, { victory: f.victory, statue: f.podiumStep >= 3 });
+      else if (f.podiumStep === 1 && this.phaseT > 2.5) f.victory = f.victory == null ? 0 : f.victory + dt * 0.6;
+      // Le 3e (quand il y a 4 joueurs) fait une tête de perdant ; le dernier est changé en or.
+      const sore = f.podiumStep === 2 && this.podiumFighters.length > 3;
+      if (f.podiumStep === 2 && !sore && this.phaseT > 2.5) f.victory = f.victory == null ? 0 : f.victory + dt * 0.6;
+      if (sore && this.phaseT > 1.8) f.defeat = (f.defeat || 0) + dt;
+      f.model.update(dt, { victory: f.victory, defeat: sore ? f.defeat : null, statue: f.podiumStep >= 3 });
       if (f.podiumStep === 0 && f.victory > 0.5) podiumFx(fx, f, this.podiumGroup.position.x);
     }
     if (Math.random() < 0.25) fx.coinBurst((Math.random() - 0.5) * 9 - 2.3, 9, (Math.random() - 0.5) * 3, 1, 0.5, 0);

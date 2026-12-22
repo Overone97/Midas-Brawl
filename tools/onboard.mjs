@@ -37,6 +37,7 @@ console.log('après entraînement :', await page.evaluate(() => { const s = wind
 for (let i = 0; i < 30; i++) { if (await page.evaluate(() => window.__midas.screen.phase === 'podium')) break; await page.evaluate(() => window.__midas.ff(3, 'confirm')); }
 await page.waitForTimeout(2500);
 console.log('podium :', await page.evaluate(() => document.querySelector('.pod-title span')?.textContent), '| menu :', await page.evaluate(() => [...document.querySelectorAll('.pod-side .menu-item')].map((e) => e.textContent).join(' / ')));
+await page.evaluate(() => window.__midas.ff(4));
 await page.screenshot({ path: '/tmp/mb-onboard-podium.jpg', type: 'jpeg', quality: 70 });
 console.log('onboarded', await page.evaluate(() => localStorage.getItem('midas.onboarded') || Object.keys(localStorage).filter((k) => k.includes('onboard')).join(',')), 'badges', await page.evaluate(() => Object.entries(localStorage).filter(([k]) => k.includes('badges')).map(([, v]) => v).join(',')));
 // Le menu principal : Jouer lance tout de suite une partie

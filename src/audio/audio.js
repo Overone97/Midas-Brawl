@@ -5,7 +5,7 @@ import { THEMES } from './themes.js';
 import { nativeRandom } from '../engine/util.js';
 
 let ctx = null;
-let master, comp, musicBus, sfxBus, reverb, reverbSend;
+let master, comp, musicBus, sfxBus, uiBus, reverb, reverbSend;
 let noiseBuf = null;
 
 function mkReverb(c) {
@@ -30,6 +30,8 @@ export function unlockAudio() {
   master = ctx.createGain(); master.gain.value = 0.9;
   musicBus = ctx.createGain();
   sfxBus = ctx.createGain();
+  uiBus = ctx.createGain();
+  uiBus.connect(master);
   reverb = mkReverb(ctx);
   reverbSend = ctx.createGain(); reverbSend.gain.value = 0.22;
   musicBus.connect(master); sfxBus.connect(master);
@@ -46,6 +48,7 @@ export function applyVolumes() {
   if (!ctx) return;
   musicBus.gain.value = settings.music * 0.55;
   sfxBus.gain.value = settings.sfx;
+  uiBus.gain.value = settings.ui ?? 0.8;
 }
 
 const now = () => ctx.currentTime;
@@ -94,11 +97,11 @@ function noise({ dur = 0.2, vol = 0.3, type = 'bandpass', f0 = 1000, f1 = null, 
 
 // ---------- Bruitages ----------
 export const sfx = {
-  move() { tone({ type: 'triangle', f0: 880, f1: 990, dur: 0.05, vol: 0.12 }); },
-  confirm() { tone({ type: 'square', f0: 660, dur: 0.06, vol: 0.1 }); tone({ type: 'square', f0: 990, dur: 0.1, vol: 0.1, t: 0.06, send: 0.3 }); },
-  back() { tone({ type: 'triangle', f0: 500, f1: 300, dur: 0.12, vol: 0.14 }); },
+  move() { tone({ type: 'triangle', f0: 880, f1: 990, dur: 0.05, dest: uiBus, vol: 0.12 }); },
+  confirm() { tone({ type: 'square', f0: 660, dur: 0.06, dest: uiBus, vol: 0.1 }); tone({ type: 'square', f0: 990, dur: 0.1, dest: uiBus, vol: 0.1, t: 0.06, send: 0.3 }); },
+  back() { tone({ type: 'triangle', f0: 500, f1: 300, dur: 0.12, dest: uiBus, vol: 0.14 }); },
   join() { [523, 659, 784, 1046].forEach((f, i) => tone({ type: 'square', f0: f, dur: 0.07, vol: 0.09, t: i * 0.045, send: 0.3 })); },
-  locked() { tone({ type: 'square', f0: 180, dur: 0.12, vol: 0.12 }); },
+  locked() { tone({ type: 'square', f0: 180, dur: 0.12, dest: uiBus, vol: 0.12 }); },
   jump() { tone({ type: 'square', f0: 260, f1: 620, dur: 0.12, vol: 0.08 }); },
   land() { noise({ dur: 0.07, vol: 0.12, type: 'lowpass', f0: 600 }); },
   dash() { noise({ dur: 0.18, vol: 0.22, type: 'bandpass', f0: 600, f1: 2600, q: 1.2 }); },
@@ -156,6 +159,14 @@ export const sfx = {
   crown() {
     [784, 988, 1175, 1568].forEach((f, i) => tone({ type: 'square', f0: f, dur: 0.09, vol: 0.07, t: i * 0.06, send: 0.5 }));
     tone({ type: 'sine', f0: 2093, dur: 0.5, vol: 0.06, t: 0.26, send: 0.8 });
+  },
+  crownSteal() {
+    noise({ dur: 0.25, vol: 0.12, type: 'bandpass', f0: 1800, f1: 600, q: 1.5 });
+    [523, 659, 784, 1047, 1319].forEach((f, i) => tone({ type: 'triangle', f0: f, dur: 0.12, vol: 0.09, t: 0.05 + i * 0.05, send: 0.5 }));
+    tone({ type: 'sine', f0: 2637, dur: 0.6, vol: 0.06, t: 0.3, send: 0.9 });
+  },
+  crownFall() {
+    for (let i = 0; i < 6; i++) tone({ type: 'sine', f0: 2400 - i * 180, dur: 0.18, vol: 0.035, t: i * 0.2, send: 0.9 });
   },
   wheel() { tone({ type: 'square', f0: 1700, dur: 0.02, vol: 0.05 }); },
   raspberry() { tone({ type: 'sawtooth', f0: 140, f1: 110, dur: 0.45, vol: 0.12, detune: 30 }); noise({ dur: 0.45, vol: 0.12, type: 'bandpass', f0: 400, q: 3 }); },
