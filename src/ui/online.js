@@ -259,11 +259,15 @@ export class OnlineLobby {
 export class NetOverlay {
   constructor(app, session) {
     this.app = app; this.s = session;
+    const host = session.isHost;
     this.menu = new MenuList([
       { label: 'Continuer', onSelect: () => this.close() },
-      { label: session.isHost ? 'Fermer le salon' : 'Quitter le salon', onSelect: () => this.leave() },
+      host && { label: 'Finir la manche maintenant', sub: 'Pour tout le monde, selon les scores actuels', onSelect: () => { session.hostCommand('end'); this.close(); } },
+      host && { label: 'Terminer le combat', sub: 'Dernière manche pour tous, puis podium', onSelect: () => { session.hostCommand('finish'); this.close(); } },
+      host && { label: 'Retour au salon pour tous', onSelect: () => { this.close(); session.hostCommand('lobby'); } },
+      { label: host ? 'Fermer le salon' : 'Quitter la partie', sub: host ? 'Tout le monde est renvoyé au menu en ligne' : 'Ton perso reste immobile jusqu\'à la fin du combat', onSelect: () => this.leave() },
     ], { onBack: () => this.close() });
-    this.el = h('div', { class: 'pause' }, h('div', { class: 'panel' }, h('h2', {}, 'En ligne'), h('p', { class: 'ol-status' }, 'La partie continue pendant que ce menu est ouvert.'), this.menu.el));
+    this.el = h('div', { class: 'pause' }, h('div', { class: 'panel' }, h('h2', {}, host ? 'Menu de l\'hôte' : 'En ligne'), h('p', { class: 'ol-status' }, 'La partie continue pendant que ce menu est ouvert.'), this.menu.el));
     app.ui.appendChild(this.el);
   }
   close() { this.el.remove(); this.s.overlay = null; }

@@ -4,7 +4,7 @@ import { sfx } from '../audio/audio.js';
 
 export class MenuList {
   constructor(items, { onBack = null, className = '' } = {}) {
-    this.items = items;
+    this.items = items = items.filter(Boolean);
     this.onBack = onBack;
     this.index = Math.max(0, items.findIndex((i) => !i.disabled));
     this.el = h('div', { class: 'menu ' + className });

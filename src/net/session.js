@@ -210,7 +210,10 @@ export class NetSession {
       st.aP = st.jP = st.pP = st.bP = false;
       return r;
     });
-    return { t: 'f', n: this.frame, s };
+    const fr = { t: 'f', n: this.frame, s };
+    // Commande de l'hôte (finir la manche...) : voyage dans l'image, donc s'applique partout au même pas.
+    if (this.pendingCmd) { fr.c = this.pendingCmd; this.pendingCmd = null; }
+    return fr;
   }
 
   applyFrame(fr) {
@@ -239,6 +242,7 @@ export class NetSession {
     });
     const scr = this.app.screen;
     withRng(this.rng, () => {
+      if (fr.c && scr.netCommand) scr.netCommand(fr.c);
       for (const ev of events) { if (this.app.screen !== scr) break; scr.onEvent(ev); }
       if (this.app.screen === scr) scr.update(STEP);
     });
@@ -291,6 +295,8 @@ export class NetSession {
     }
     return true;
   }
+
+  hostCommand(c) { if (this.isHost && this.mode === 'match') this.pendingCmd = c; }
 
   // Fin du combat : tout le monde revient au salon au même moment.
   backToLobby() {

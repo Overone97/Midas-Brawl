@@ -104,8 +104,8 @@ function frame(now) {
     // Partie en ligne : la simulation avance au rythme des images partagées ;
     // les touches locales ne servent qu'au menu « Quitter ? ».
     for (const ev of input.events) {
-      if (net.overlay) net.overlay.onEvent(ev);
-      else if (ev.type === 'pause') net.overlay = new NetOverlay(app, net);
+      if (net.overlay) { net.overlay.onEvent(ev); if (!net.overlay) break; }
+      else if (ev.type === 'pause') { net.overlay = new NetOverlay(app, net); break; }
     }
     net.tick(dt);
   } else {

@@ -63,10 +63,16 @@ export class MainMenu {
       { label: 'Boutique', sub: 'Des tenues à acheter avec tes pièces d\'or', onSelect: () => app.go(app.screens.shop()), badge: '● ' + wallet.or },
       { label: 'Options', sub: 'Son, image et commandes', onSelect: () => app.go(new OptionsScreen()) },
     ], { onBack: () => app.go(new TitleScreen()) });
+    // Panneau vertical à gauche (logo, menu, aides) ; la cour du temple à droite.
     this.el = h('div', { class: 'screen main-menu' },
-      h('div', { class: 'mm-left' }, logo(true), this.menu.el),
-      hints([[input.label(input.lastDevice, 'action'), 'Valider'], [input.label(input.lastDevice, 'back'), 'Retour']]));
+      h('div', { class: 'mm-panel' },
+        logo(true),
+        h('div', { class: 'mm-orn' }),
+        this.menu.el,
+        h('div', { class: 'mm-orn' }),
+        hints([[input.label(input.lastDevice, 'action'), 'Sélectionner'], [input.label(input.lastDevice, 'back'), 'Retour']])));
     app.ui.appendChild(this.el);
+    app.menuPanel = true;
     this.cryT = 2;
   }
   update(dt) {
@@ -81,7 +87,7 @@ export class MainMenu {
     }
   }
   onEvent(ev) { this.menu.handle(ev); }
-  exit() { this.el.remove(); }
+  exit() { this.el.remove(); this.app.menuPanel = false; }
 }
 
 export class OptionsScreen {

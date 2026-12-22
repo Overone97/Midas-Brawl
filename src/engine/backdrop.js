@@ -9,6 +9,7 @@ export const THEMES = {
   cour: { skyTop: '#ff8fb1', skyBot: '#ffe0a8', fog: '#ffd2a8', sea: '#ffb22a', grass: '#62c9a0', rock: '#d7a27a', hemiSky: 0xffe6d6, hemiGround: 0x8a4a7e, sun: 0xffe2c4, sunI: 2.5 },
   temple: { skyTop: '#3b2a7a', skyBot: '#ff9f6b', fog: '#e9876b', sea: '#ffa726', grass: '#4fae8c', rock: '#a06a58', hemiSky: 0xffd2b8, hemiGround: 0x48307e, sun: 0xffc69a, sunI: 2.4 },
   volcan: { skyTop: '#2a1630', skyBot: '#ff6a3a', fog: '#c2473a', sea: '#ff9a1a', grass: '#7a6a5a', rock: '#5a3a3a', hemiSky: 0xffb08a, hemiGround: 0x3a1a3a, sun: 0xffb27a, sunI: 2.3 },
+  ciel: { skyTop: '#7fb2ec', skyBot: '#ffe7b8', fog: '#ffe2bc', sea: '#f6e2c4', grass: '#7bd38a', rock: '#c9a07a', hemiSky: 0xfff4e0, hemiGround: 0x8a6a7e, sun: 0xfff0d0, sunI: 2.7 },
   menu: { skyTop: '#2b1b5e', skyBot: '#ff9e5e', fog: '#d9785e', sea: '#ffb02a', grass: '#62c98a', rock: '#a87a5a', hemiSky: 0xffe0c0, hemiGround: 0x4a2a7e, sun: 0xffd8a8, sunI: 2.4 },
 };
 

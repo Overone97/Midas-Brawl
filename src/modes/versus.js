@@ -81,6 +81,7 @@ export class MatchScreen {
   }
 
   update(dt) {
+    this.pauseFresh = false;
     if (this.paused) return;
     const game = this.game;
     this.phaseT += dt;
@@ -363,11 +364,16 @@ export class MatchScreen {
   // ---------- Pause ----------
   openPause() {
     if (this.opts.net) return; // en ligne, le jeu ne se met pas en pause
-    if (this.paused || !['play', 'intro', 'count', 'end'].includes(this.phase)) return;
+    if (this.paused || !['play', 'intro', 'count', 'end', 'results'].includes(this.phase)) return;
     this.paused = true;
+    // Échap envoie « pause » et « retour » pour chaque clavier : on ignore le reste de l'image.
+    this.pauseFresh = true;
     sfx.back();
+    const free = !this.opts.ranked;
     this.pauseMenu = new MenuList([
       { label: 'Reprendre', onSelect: () => this.closePause() },
+      free && this.phase !== 'results' && { label: 'Finir la manche maintenant', sub: 'Classement selon les scores actuels', onSelect: () => { this.closePause(); this.forceEnd(false); } },
+      free && { label: 'Terminer le combat', sub: 'Dernière manche : on passe au podium', onSelect: () => { this.closePause(); this.forceEnd(true); } },
       { label: 'Recommencer la manche', onSelect: () => { this.closePause(); this.roundNo--; this.nextRound(); } },
       { label: 'Quitter le combat', sub: this.opts.ranked ? 'En classé, abandonner compte comme une 4e place' : undefined, onSelect: () => {
         this.closePause();
@@ -379,13 +385,34 @@ export class MatchScreen {
     this.app.ui.appendChild(this.pauseEl);
   }
 
+  // Fin de manche forcée (pause locale, ou commande de l'hôte en ligne,
+  // appliquée à la même image chez tout le monde). last : c'est la dernière.
+  forceEnd(last) {
+    if (last) this.opts.rounds = this.roundNo;
+    if (this.phase === 'results') { if (last) this.continue(); return; }
+    if (this.phase === 'intro' || this.phase === 'count') {
+      if (this.card) { this.card.el.remove(); this.card = null; }
+      this.game.start();
+      this.phase = 'play';
+    }
+    if (this.phase === 'play' && this.game.state === 'play') this.game.finish('time');
+  }
+
+  netCommand(c) {
+    if (c === 'end') this.forceEnd(false);
+    else if (c === 'finish') this.forceEnd(true);
+    else if (c === 'lobby' && this.opts.net) this.opts.net.backToLobby();
+  }
+
   closePause() {
+    if (this.paused) this.pauseFresh = true;
     this.paused = false;
     if (this.pauseEl) this.pauseEl.remove();
     this.pauseEl = null;
   }
 
   onEvent(ev) {
+    if (this.pauseFresh) return;
     if (this.paused) {
       if (ev.type === 'pause') this.closePause();
       else this.pauseMenu.handle(ev);

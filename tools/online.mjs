@@ -69,6 +69,10 @@ try {
   await guest.keyboard.down('KeyD'); await guest.waitForTimeout(1500); await guest.keyboard.up('KeyD');
   const snap = async (p) => p.evaluate(() => { const a = window.__midas; const f = a.screen.fighters[1]; return { frame: a.net.frame, x: +f.x.toFixed(3), z: +f.z.toFixed(3), q: a.net.queue ? a.net.queue.length : 0 }; });
   log('hôte', JSON.stringify(await snap(host)), 'ami', JSON.stringify(await snap(guest)));
+  // L'hôte force la fin de la manche (menu de l'hôte) : elle doit finir des deux côtés.
+  await host.evaluate(() => window.__midas.net.hostCommand('end'));
+  log('hôte : « Finir la manche maintenant »');
+  await wait(guest, () => ['end', 'results', 'podium'].includes(window.__midas.screen.phase), 'fin forcée chez l\'ami', 15000);
   await wait(host, () => ['results', 'podium'].includes(window.__midas.screen.phase), 'fin de manche', 90000);
   await host.waitForTimeout(1500);
   // Même état des deux côtés à une image donnée : on compare les empreintes.

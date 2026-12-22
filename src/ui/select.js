@@ -102,6 +102,8 @@ export class SelectScreen {
   }
 
   onEvent(ev) {
+    // Échap / Start : retour direct au menu principal.
+    if (ev.type === 'pause') { sfx.back(); this.app.go(this.app.screens.mainMenu()); return; }
     const slot = this.slots.find((s) => s.dev === ev.dev);
     if (!slot) {
       if (ev.type === 'confirm') {
