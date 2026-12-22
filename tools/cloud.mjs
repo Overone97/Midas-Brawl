@@ -37,7 +37,7 @@ async function handle(route) {
   return json({ message: 'inconnu ' + path }, 404);
 }
 const errs = [];
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--allow-file-access-from-files'] });
 const page = async () => {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   await ctx.route(SB + '/**', handle);
@@ -45,6 +45,7 @@ const page = async () => {
   p.on('pageerror', (e) => errs.push(e.message));
   p.on('console', (m) => { if (m.type() === 'warning' && /Midas/.test(m.text())) errs.push(m.text()); });
   await p.goto(`file://${process.cwd()}/docs/index.html?api=${SB}&google=1`);
+  await p.waitForFunction(() => !window.__midas || window.__midas.screen, null, { timeout: 60000 }).catch(() => {}); // waitForModels
   await p.waitForTimeout(5000);
   return { ctx, p };
 };

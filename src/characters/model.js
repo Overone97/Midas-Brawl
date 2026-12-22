@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { TAU, damp, lerp, clamp, nativeRandom } from '../engine/util.js';
 import { skinById } from '../meta/shop.js';
 import { SKIN_LOOKS, getTex, buildAccessory } from './skins.js';
-import { JLCRABS } from './jlcrabs-data.js';
+import { MODELS } from './assets.js';
 
 const GOLD = new THREE.Color('#ffc83d');
 const outlineMat = new THREE.MeshBasicMaterial({ color: 0x2a1530, side: THREE.BackSide });
@@ -134,19 +134,16 @@ function baseBody(b, o) {
 // ---------- Vrais modèles 3D (sculptés, texturés) ----------
 // Le fichier est décodé une fois ; un squelette simple (corps, tête, pinces,
 // jambes) est posé automatiquement, avec des poids lissés par zones.
-const ASSETS = { jlcrabs: JLCRABS };
 const assetCache = {};
 const texWaiters = [];
 let texPending = 0;
-function b64bytes(s) { const bin = atob(s); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; }
 const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 // Appelle cb quand toutes les textures de modèles sont chargées (portraits).
 export function whenModelTextures(cb) { if (!texPending) cb(); else texWaiters.push(cb); }
 function loadAsset(id) {
   if (assetCache[id]) return assetCache[id];
-  const D = ASSETS[id];
-  const q = new Uint16Array(b64bytes(D.pos)), uq = new Uint16Array(b64bytes(D.uv)), nq = new Int8Array(b64bytes(D.nrm));
-  const idx = D.wide ? new Uint32Array(b64bytes(D.idx)) : new Uint16Array(b64bytes(D.idx));
+  const D = MODELS[id];
+  const q = D.pos, uq = D.uv, nq = D.nrm, idx = D.idx;
   const n = D.verts;
   const H = D.height, s = H / (D.max[1] - D.min[1]);
   const cx = (D.min[0] + D.max[0]) / 2, cz = (D.min[2] + D.max[2]) / 2;
@@ -180,8 +177,8 @@ function loadAsset(id) {
   g.setIndex(new THREE.BufferAttribute(idx, 1));
   g.computeBoundingSphere();
   g.userData.shared = true;
-  texPending++;
-  const tex = new THREE.TextureLoader().load(D.tex, () => { texPending--; if (!texPending) texWaiters.splice(0).forEach((f) => f()); });
+  const tex = new THREE.Texture(D.image);
+  tex.needsUpdate = true;
   tex.flipY = false;
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
@@ -556,7 +553,6 @@ const BUILDERS = {
     void r;
   },
   // ---------- Vrai modèle 3D (essai) ----------
-  jlcrabs(b) { buildAsset(b, 'jlcrabs'); },
   // ---------- Nouveaux aventuriers ----------
   seraphin(b) {
     const r = baseBody(b, { skin: '#ffe2cc', cloth: '#fbf6ff', torso: [0.38, 0.44, 0.34], head: [0.35, 0.34, 0.33], legColor: '#efe6ff', shoe: '#e8c25a' });
@@ -747,7 +743,9 @@ export class CharacterModel {
     this.body = new THREE.Group();
     this.root.add(this.body);
     const b = new Builder(this);
-    (BUILDERS[def.id] || BUILDERS.orso)(b);
+    // Vrai modèle 3D s'il est chargé, sinon le modèle en formes simples.
+    if (MODELS[def.id]) buildAsset(b, def.id);
+    else (BUILDERS[def.id] || BUILDERS.orso)(b);
     this.base = this.mats.map((m) => ({ ...m.userData.orig, color: m.userData.orig.color.clone(), emissive: m.userData.orig.emissive.clone() }));
     // Étoiles d'étourdissement
     this.stars = new THREE.Group();

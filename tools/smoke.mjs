@@ -6,7 +6,7 @@ import { mkdirSync } from 'node:fs';
 const out = process.argv[2] || '/tmp/mb-shots';
 mkdirSync(out, { recursive: true });
 const url = 'file://' + process.cwd() + '/dist/index.html';
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--allow-file-access-from-files', '--autoplay-policy=no-user-gesture-required'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
@@ -15,6 +15,7 @@ const scenarios = (process.argv[3] || 'title,dalles,caisses,coffres').split(',')
 for (const sc of scenarios) {
   const q = sc === 'title' ? '' : '?demo=' + sc + '&bots=2';
   await page.goto(url + q);
+  await page.waitForFunction(() => !window.__midas || window.__midas.screen, null, { timeout: 60000 }).catch(() => {}); // waitForModels
   const times = sc === 'title' ? [2500] : [2000, 7000, 14000, 24000];
   let prev = 0;
   for (const t of times) {

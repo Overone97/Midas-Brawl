@@ -182,6 +182,8 @@ export function buildLobby(app) {
     m.root.position.set(sp[0] * 0.86, 0, sp[1]);
     m.root.rotation.y = Math.atan2(-4 - sp[0], 17 - sp[1]) * 0.85;
     m.root.scale.setScalar(1.15);
+    // Les 15 vrais modèles ensemble pèsent lourd : pas d'ombre portée dans le menu.
+    m.root.traverse((o) => { if (o.isSkinnedMesh) o.castShadow = false; });
     g.add(m.root);
     m.vt = Math.random() * 8;
     return m;

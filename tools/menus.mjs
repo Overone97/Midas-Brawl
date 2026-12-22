@@ -2,11 +2,12 @@
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const out = process.argv[2] || '/tmp/mb-m';
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--allow-file-access-from-files'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
 await page.goto('file://' + process.cwd() + '/dist/index.html');
+await page.waitForFunction(() => !window.__midas || window.__midas.screen, null, { timeout: 60000 }).catch(() => {}); // waitForModels
 await page.waitForTimeout(1500);
 const key = async (k, wait = 350) => {
   console.log('key', k, await page.evaluate(() => window.__midas.screen.constructor.name + ' ' + JSON.stringify((window.__midas.screen.slots||[]).map(s=>[s.dev,s.char,s.ready])))); await page.keyboard.down(k); await page.waitForTimeout(120); await page.keyboard.up(k); await page.waitForTimeout(wait); };

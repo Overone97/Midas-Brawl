@@ -5,12 +5,13 @@ const out = process.argv[2] || '/tmp/mb-g';
 const games = (process.argv[3] || 'dalles,caisses,coffres').split(',');
 const steps = (process.argv[4] || '6,14').split(',').map(Number);
 const vp = (process.argv[5] || '1280x720').split('x').map(Number);
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--allow-file-access-from-files'] });
 const page = await browser.newPage({ viewport: { width: vp[0], height: vp[1] } });
 const errors = [];
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
 for (const g of games) {
   await page.goto('file://' + process.cwd() + '/dist/index.html?demo=' + g + '&bots=2');
+  await page.waitForFunction(() => !window.__midas || window.__midas.screen, null, { timeout: 60000 }).catch(() => {}); // waitForModels
   await page.waitForTimeout(800);
   let prev = 0;
   for (const t of steps) {

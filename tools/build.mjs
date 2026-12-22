@@ -1,6 +1,6 @@
 // Construit dist/index.html : un seul fichier autonome (JS + CSS + police).
 import { build } from 'esbuild';
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, copyFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -31,4 +31,7 @@ const html = readFileSync(join(root, 'src/index.html'), 'utf8')
   .replace('/*JS*/', () => js.replace(/<\/script/gi, '<\\/script'));
 mkdirSync(join(root, 'dist'), { recursive: true });
 writeFileSync(join(root, 'dist/index.html'), html);
+// Modèles 3D des persos : fichiers à part, chargés au démarrage.
+mkdirSync(join(root, 'dist/models'), { recursive: true });
+for (const f of readdirSync(join(root, 'assets/models'))) copyFileSync(join(root, 'assets/models', f), join(root, 'dist/models', f));
 console.log('dist/index.html', (html.length / 1024).toFixed(0) + ' Ko');

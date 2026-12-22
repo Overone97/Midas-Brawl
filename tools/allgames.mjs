@@ -3,12 +3,13 @@ import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const ids = (process.argv[2] || 'dalles,ring,banquise,caisses,bombes,balles,coffres,peinture,pluie,course,memoire,reflexe').split(',');
 const bots = process.argv[3] || '1';
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--allow-file-access-from-files'] });
 const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message + ' ' + (e.stack || '').split('\n').slice(0, 3).join(' | ')));
 for (const id of ids) {
   await page.goto('file://' + process.cwd() + '/dist/index.html?demo=' + id + '&bots=' + bots);
+  await page.waitForFunction(() => !window.__midas || window.__midas.screen, null, { timeout: 60000 }).catch(() => {}); // waitForModels
   await page.waitForTimeout(500);
   const r = await page.evaluate(() => {
     const a = window.__midas; const log = [];

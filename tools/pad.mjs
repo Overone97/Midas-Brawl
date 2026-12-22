@@ -1,7 +1,7 @@
 // Manette simulée : vérifie qu'une manette peut rejoindre, choisir et jouer.
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--allow-file-access-from-files'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
@@ -11,6 +11,7 @@ await page.addInitScript(() => {
   navigator.getGamepads = () => [pad, null, null, null];
 });
 await page.goto('file://' + process.cwd() + '/dist/index.html');
+await page.waitForFunction(() => !window.__midas || window.__midas.screen, null, { timeout: 60000 }).catch(() => {}); // waitForModels
 await page.waitForTimeout(1200);
 const who = () => page.evaluate(() => window.__midas.screen.constructor.name);
 const press = async (b, wait = 300) => {

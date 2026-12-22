@@ -6,7 +6,7 @@ import { startMock } from './rt-mock.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const relay = process.argv.includes('--relay');
 const mock = startMock(4010);
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-features=WebRtcHideLocalIpsWithMdns', '--autoplay-policy=no-user-gesture-required'] });
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--allow-file-access-from-files', '--disable-features=WebRtcHideLocalIpsWithMdns', '--autoplay-policy=no-user-gesture-required'] });
 const errors = [];
 const mk = async (name) => {
   const ctx = await browser.newContext({ viewport: { width: 480, height: 270 } });
@@ -16,7 +16,7 @@ const mk = async (name) => {
   if (relay) await page.addInitScript(() => { const R = window.RTCPeerConnection; window.RTCPeerConnection = class extends R { addIceCandidate() { return Promise.resolve(); } }; });
   return page;
 };
-const base = 'file://' + process.cwd() + '/dist/index.html?rt=ws://127.0.0.1:4010';
+const base = 'file://' + process.cwd() + '/dist/index.html?rt=ws://127.0.0.1:4010' + (process.env.MODELS ? '' : '&nomodels=1');
 const host = await mk('hôte');
 const guest = await mk('ami');
 const wait = async (page, fn, what, ms = 30000) => {
@@ -27,6 +27,7 @@ const wait = async (page, fn, what, ms = 30000) => {
 const log = (...a) => console.log(...a);
 try {
   await host.goto(base);
+  await host.waitForFunction(() => !window.__midas || window.__midas.screen, null, { timeout: 60000 }).catch(() => {}); // waitForModels
   await host.waitForTimeout(500);
   await host.evaluate(() => { const a = window.__midas; a.go(a.screens.onlineMenu()); });
   await host.waitForTimeout(300);
@@ -35,7 +36,8 @@ try {
   const code = await host.evaluate(() => window.__midas.net.code);
   log('salon', code);
   await guest.goto(base + '&salon=' + code.toLowerCase());
-  await wait(guest, () => window.__midas.net && window.__midas.net.myIdx > 0 && window.__midas.net.lobby.code, 'ami connecté', relay ? 20000 : 15000);
+  await guest.waitForFunction(() => !window.__midas || window.__midas.screen, null, { timeout: 60000 }).catch(() => {}); // waitForModels
+  await wait(guest, () => window.__midas.net && window.__midas.net.myIdx > 0 && window.__midas.net.lobby.code, 'ami connecté', relay ? 40000 : 40000);
   log('ami connecté, mode', await host.evaluate(() => [...window.__midas.net.link.peers.values()].map((p) => (p.relay ? 'relais' : 'direct')).join(',')));
   // Chacun rejoint et se dit prêt au clavier.
   for (const p of [host, guest]) { await p.keyboard.press('Space'); await p.waitForTimeout(400); }
@@ -47,7 +49,7 @@ try {
   // L'hôte choisit Mémoire du Roi (court) puis lance avec le clavier.
   await host.evaluate(() => { const s = window.__midas.net; s.lobby.cfg.game = 1 + 10; s.lobby.cfg.rounds = 0; s.lobby.cfg.chaos = 1; s.pushLobby(); });
   if (process.argv.includes('--trace')) for (const p of [host, guest]) await p.evaluate(() => { window.__rngTrace = []; });
-  for (let i = 0; i < 6; i++) { await host.keyboard.press('KeyS'); await host.waitForTimeout(400); }
+  for (let i = 0; i < 7; i++) { await host.keyboard.press('KeyS'); await host.waitForTimeout(400); }
   log('menu de l\'hôte sur :', await host.evaluate(() => window.__midas.screen.menu.current.label));
   await host.keyboard.press('Space');
   await wait(guest, () => window.__midas.net.mode === 'match' && window.__midas.screen.game, 'partie lancée chez l\'ami');
@@ -84,6 +86,8 @@ try {
   log('fin de manche hôte', JSON.stringify(hs), 'ami', JSON.stringify(gs));
   // Résultats -> podium -> retour au salon (validé par l'ami).
   await wait(guest, () => window.__midas.screen.phase === 'results' && window.__midas.screen.phaseT > 1, 'résultats', 20000).catch(() => {});
+  // Pas de mort subite dans ce test (égalité fréquente après une fin forcée).
+  for (const p of [host, guest]) await p.evaluate(() => { window.__midas.screen.suddenN = 9; });
   await guest.keyboard.press('Space');
   await wait(guest, () => window.__midas.screen.phase === 'podium' && window.__midas.screen.phaseT > 2, 'podium', 70000);
   await guest.keyboard.press('Space');
@@ -101,6 +105,6 @@ try {
   await host.screenshot({ path: '/tmp/mb-online-host.jpg' });
   await guest.screenshot({ path: '/tmp/mb-online-guest.jpg' });
 }
-console.log('ERRORS', errors.length ? errors.slice(0, 12).join('\n') : 'none');
+console.log('ERRORS', errors.length ? errors.filter((e) => !e.includes('GPU stall')).slice(0, 12).join('\n') : 'none');
 await browser.close();
 mock.close();

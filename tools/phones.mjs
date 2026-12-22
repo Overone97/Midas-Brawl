@@ -6,7 +6,7 @@ const { chromium, devices } = createRequire(import.meta.url)('playwright');
 const out = process.argv.slice(2).find((a) => !a.startsWith('--')) || '/tmp/mb-phone';
 const relay = process.argv.includes('--relay');
 const mock = startMock(4012);
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-features=WebRtcHideLocalIpsWithMdns'] });
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--allow-file-access-from-files', '--disable-features=WebRtcHideLocalIpsWithMdns'] });
 const errors = [];
 const base = 'file://' + process.cwd() + '/dist/index.html?rt=ws://127.0.0.1:4012';
 const wait = async (page, fn, what, ms = 30000) => {
@@ -22,12 +22,14 @@ phone.on('pageerror', (e) => errors.push('téléphone: ' + e.message));
 if (relay) await phone.addInitScript(() => { delete window.RTCPeerConnection; });
 try {
   await tv.goto(base);
+  await tv.waitForFunction(() => !window.__midas || window.__midas.screen, null, { timeout: 60000 }).catch(() => {}); // waitForModels
   await tv.waitForTimeout(1200);
   await tv.evaluate(() => { const a = window.__midas; a.go(a.screens.select({ next: 'versus' })); });
   await wait(tv, () => !!document.querySelector('.phone-card svg'), 'QR affiché');
   const padCode = await tv.evaluate(() => window.__midas.phonesCode);
   console.log('code manette', padCode);
   await phone.goto(base + '&pad=' + padCode);
+  await phone.waitForFunction(() => !window.__midas || window.__midas.screen, null, { timeout: 60000 }).catch(() => {}); // waitForModels
   await wait(phone, () => document.querySelector('.pp-status')?.textContent.startsWith('Connecté'), 'téléphone connecté', 20000);
   await wait(tv, () => document.querySelector('.phone-card em')?.textContent.includes('1 téléphone'), 'écran voit le téléphone');
   // Appui sur A : rejoindre.

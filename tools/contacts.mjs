@@ -5,7 +5,7 @@ import { startMock } from './rt-mock.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const out = process.argv[2] || '/tmp/mb-contacts';
 const mock = startMock(4011);
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-features=WebRtcHideLocalIpsWithMdns'] });
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--allow-file-access-from-files', '--disable-features=WebRtcHideLocalIpsWithMdns'] });
 const errors = [];
 const mk = async (name, w = 480, hgt = 270) => {
   const ctx = await browser.newContext({ viewport: { width: w, height: hgt } });
@@ -23,6 +23,7 @@ const a = await mk('A', 1280, 720), b = await mk('B');
 try {
   for (const [p, n] of [[a, 'Alan'], [b, 'Léo']]) {
     await p.goto(base);
+    await p.waitForFunction(() => !window.__midas || window.__midas.screen, null, { timeout: 60000 }).catch(() => {}); // waitForModels
     await p.waitForTimeout(800);
     await p.evaluate((n) => { localStorage.setItem('midas.profile', JSON.stringify({ name: n, code: n === 'Alan' ? 'AAAAAA' : 'BBBBBB' })); }, n);
     await p.reload();

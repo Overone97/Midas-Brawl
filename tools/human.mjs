@@ -2,12 +2,13 @@
 // comptent bien (mât de cocagne, traîneau, comptage).
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--allow-file-access-from-files'] });
 const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 const open = async (id) => {
   await page.goto('file://' + process.cwd() + '/dist/index.html?demo=' + id + '&bots=1&human=1');
+  await page.waitForFunction(() => !window.__midas || window.__midas.screen, null, { timeout: 60000 }).catch(() => {}); // waitForModels
   await page.waitForTimeout(400);
   await page.evaluate(() => window.__midas.ff(5.5));
 };

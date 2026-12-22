@@ -5,7 +5,8 @@ import { FX } from './engine/fx.js';
 import { input } from './input/input.js';
 import { unlockAudio } from './audio/audio.js';
 import { ROSTER } from './characters/roster.js';
-import { renderPortraits, renderTurnaround, whenModelTextures } from './characters/model.js';
+import { renderPortraits, renderTurnaround } from './characters/model.js';
+import { preloadModels } from './characters/assets.js';
 import { TitleScreen, MainMenu } from './ui/screens.js';
 import { SelectScreen } from './ui/select.js';
 import { VersusSetup, TEAM_MODES } from './ui/setup.js';
@@ -30,7 +31,7 @@ const app = {
   stage,
   fx,
   ui: document.getElementById('ui'),
-  portraits: renderPortraits(ROSTER),
+  portraits: {},
   session: { players: [] },
   screen: null,
   lobby: null,
@@ -59,8 +60,6 @@ const app = {
     next.enter(this);
   },
 };
-// Les vrais modèles 3D ont une texture chargée à part : on refait leur portrait.
-whenModelTextures(() => Object.assign(app.portraits, renderPortraits(ROSTER.filter((d) => d.id === 'jlcrabs'))));
 window.__midas = app;
 // Outils de test (galerie des personnages).
 app.dev = { renderTurnaround, ROSTER };
@@ -81,6 +80,8 @@ input.onActivity(() => {
 // Paramètres de démonstration (tests automatiques) : ?demo=dalles&rounds=1
 const params = new URLSearchParams(location.search);
 const demo = params.get('demo');
+function start() {
+Object.assign(app.portraits, renderPortraits(ROSTER));
 if (demo) {
   const G = gameById(demo);
   app.session.players = [0, 1, 2, 3].map((i) => ({ slot: i, dev: i === 0 && params.get('human') ? 'kb1' : null, charId: ROSTER[(i * 2 + (Number(params.get('seed')) || 0)) % ROSTER.length].id }));
@@ -107,10 +108,16 @@ if (demo) {
 document.getElementById('boot')?.remove();
 phones.app = app;
 if (!demo && !params.get('pad')) { presence.start(app); cloud.init(app); }
+}
 app.cloud = cloud;
+// Les vrais modèles 3D se chargent d'abord (barre de progression sur l'écran de démarrage).
+const bootTxt = document.querySelector('#boot div:last-child');
+if (params.get('pad') || params.get('nomodels')) start();
+else preloadModels((d, n) => { if (bootTxt) bootTxt.textContent = 'Chargement des aventuriers… ' + Math.round((d / n) * 100) + ' %'; }).then(start);
 
 let last = performance.now();
 function frame(now) {
+  if (!app.screen) { last = now; requestAnimationFrame(frame); return; }
   const rawMs = now - last;
   const dt = Math.min(0.05, rawMs / 1000);
   last = now;

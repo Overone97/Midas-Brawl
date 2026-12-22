@@ -2,19 +2,21 @@
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const out = process.argv[2] || '/tmp/mb-shop';
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--allow-file-access-from-files'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 const url = 'file://' + process.cwd() + '/dist/index.html';
 // 1) Une manche de bots + humain : des pièces sont gagnées.
 await page.goto(url + '?demo=reflexe&bots=0&human=1');
+await page.waitForFunction(() => !window.__midas || window.__midas.screen, null, { timeout: 60000 }).catch(() => {}); // waitForModels
 await page.waitForTimeout(500);
 await page.evaluate(() => localStorage.clear());
 const coins = await page.evaluate(() => { const a = window.__midas; for (let k = 0; k < 40 && a.screen.phase !== 'results'; k++) a.ff(5); return JSON.parse(localStorage.getItem('midas.wallet') || '{}'); });
 console.log('pièces après une manche', JSON.stringify(coins));
 // 2) Boutique : on se donne de l'or, on achète Jade et on tente Diamant.
 await page.goto(url);
+await page.waitForFunction(() => !window.__midas || window.__midas.screen, null, { timeout: 60000 }).catch(() => {}); // waitForModels
 await page.waitForTimeout(400);
 await page.evaluate(() => { localStorage.setItem('midas.wallet', JSON.stringify({ or: 600, gemmes: 0 })); const a = window.__midas; a.go(a.screens.shop()); });
 await page.waitForTimeout(300);
