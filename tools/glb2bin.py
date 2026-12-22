@@ -9,6 +9,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument('src'); ap.add_argument('out')
 ap.add_argument('--rot', type=float, default=0, help='rotation autour de Y (degrés) pour que le perso regarde +z')
 ap.add_argument('--cut', type=float, default=None, help='supprime les triangles sous ce Y (socle)')
+ap.add_argument('--dropflat', action='store_true', help='retire les morceaux plats détachés (restes de socle)')
 ap.add_argument('--tex', type=int, default=1024)
 a = ap.parse_args()
 d = open(a.src, 'rb').read()
@@ -29,6 +30,29 @@ if a.rot:
     P = np.stack([P[:, 0] * c + P[:, 2] * s, P[:, 1], -P[:, 0] * s + P[:, 2] * c], 1)
 if a.cut is not None:
     keep = P[idx].min(1)[:, 1] >= a.cut
+    idx = idx[keep]
+    used = np.unique(idx); remap = -np.ones(len(P), np.int64); remap[used] = np.arange(len(used))
+    P, UV, idx = P[used], UV[used], remap[idx]
+if a.dropflat:
+    # Morceaux détachés presque plats (anneau de socle coupé, etc.) : on les retire.
+    wk = np.round(P * 1e5).astype(np.int64)
+    _, w = np.unique(wk, axis=0, return_inverse=True); w = w.ravel()
+    par = np.arange(w.max() + 1)
+    def f(x):
+        while par[x] != x: par[x] = par[par[x]]; x = par[x]
+        return x
+    for t3 in w[idx].tolist():
+        for u, v in ((t3[0], t3[1]), (t3[1], t3[2])):
+            ru, rv = f(u), f(v)
+            if ru != rv: par[ru] = rv
+    root = np.array([f(x) for x in range(len(par))])[w]
+    H = P[:, 1].max() - P[:, 1].min()
+    keepv = np.ones(len(P), bool)
+    for r in np.unique(root):
+        sel = root == r
+        if sel.sum() < 0.1 * len(P) and np.ptp(P[sel, 1]) < 0.02 * H:
+            keepv[sel] = False
+    keep = keepv[idx].all(1)
     idx = idx[keep]
     used = np.unique(idx); remap = -np.ones(len(P), np.int64); remap[used] = np.arange(len(used))
     P, UV, idx = P[used], UV[used], remap[idx]

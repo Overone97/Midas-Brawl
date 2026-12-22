@@ -140,6 +140,97 @@ let texPending = 0;
 const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 // Appelle cb quand toutes les textures de modèles sont chargées (portraits).
 export function whenModelTextures(cb) { if (!texPending) cb(); else texWaiters.push(cb); }
+// Affine les poids avec la forme réelle du maillage (ce qui est relié à quoi) :
+// - un bras ne garde que la partie reliée à sa main (pas le pantalon voisin) ;
+// - une jambe ne garde que la partie reliée à son pied (pas une pince qui pend) ;
+// - un petit morceau à part (arme, chapeau, accessoire) bouge d'un bloc avec
+//   l'os qui le porte le plus, au lieu de s'étirer entre deux os.
+function refineWeights(D, q, idx, si, sw) {
+  const n = D.verts;
+  // Sommets soudés : même position = même point (les coutures de texture dédoublent).
+  const weld = new Int32Array(n), keyMap = new Map();
+  let m = 0;
+  for (let i = 0; i < n; i++) {
+    const k = q[i * 3] + ',' + q[i * 3 + 1] + ',' + q[i * 3 + 2];
+    let w = keyMap.get(k);
+    if (w === undefined) { w = m++; keyMap.set(k, w); }
+    weld[i] = w;
+  }
+  // Voisins (liste compacte).
+  const deg = new Int32Array(m + 1);
+  for (let t = 0; t < idx.length; t += 3) for (let e = 0; e < 3; e++) { deg[weld[idx[t + e]]] += 2; }
+  const start = new Int32Array(m + 1);
+  for (let i = 0; i < m; i++) start[i + 1] = start[i] + deg[i];
+  const fill = start.slice(0, m), nb = new Int32Array(start[m]);
+  for (let t = 0; t < idx.length; t += 3) {
+    const a = weld[idx[t]], b = weld[idx[t + 1]], c = weld[idx[t + 2]];
+    nb[fill[a]++] = b; nb[fill[a]++] = c; nb[fill[b]++] = a; nb[fill[b]++] = c; nb[fill[c]++] = a; nb[fill[c]++] = b;
+  }
+  // Composantes reliées, en ne passant que par les points qui vérifient ok(w).
+  const comps = (ok) => {
+    const lab = new Int32Array(m).fill(-1), sizes = [];
+    const stack = [];
+    for (let s0 = 0; s0 < m; s0++) {
+      if (lab[s0] >= 0 || !ok(s0)) continue;
+      const c = sizes.length; let size = 0;
+      lab[s0] = c; stack.push(s0);
+      while (stack.length) {
+        const v = stack.pop(); size++;
+        for (let k = start[v]; k < start[v + 1]; k++) { const u = nb[k]; if (lab[u] < 0 && ok(u)) { lab[u] = c; stack.push(u); } }
+      }
+      sizes.push(size);
+    }
+    return { lab, sizes };
+  };
+  // Valeurs par point soudé : poids bras / jambe, côté, hauteur, écart au centre.
+  const R = D.rig;
+  const W = (i, k) => sw[i * 4 + k];
+  const armW = new Float32Array(m), legW = new Float32Array(m), sideOf = new Int8Array(m), oy = new Float32Array(m), ax = new Float32Array(m);
+  for (let i = 0; i < n; i++) {
+    const w = weld[i];
+    armW[w] = W(i, 2); legW[w] = W(i, 3); sideOf[w] = si[i * 4 + 2] === 2 ? -1 : 1;
+    oy[w] = D.min[1] + (q[i * 3 + 1] / 65535) * (D.max[1] - D.min[1]);
+    ax[w] = Math.abs(D.min[0] + (q[i * 3] / 65535) * (D.max[0] - D.min[0]) - R.midX);
+  }
+  // Bras : on garde la composante qui contient le point le plus à l'extérieur.
+  const keepArm = new Uint8Array(m), keepLeg = new Uint8Array(m);
+  for (const sd of [-1, 1]) {
+    const { lab } = comps((v) => armW[v] > 0.001 && sideOf[v] === sd);
+    let best = -1, bx = -1;
+    for (let v = 0; v < m; v++) if (lab[v] >= 0 && ax[v] > bx) { bx = ax[v]; best = lab[v]; }
+    for (let v = 0; v < m; v++) if (lab[v] >= 0 && lab[v] === best) keepArm[v] = 1;
+    // Jambe : la composante qui touche le sol de ce côté.
+    const L2 = comps((v) => legW[v] > 0.001 && sideOf[v] === sd && !(keepArm[v] && armW[v] > 0.5));
+    const low = new Set();
+    let minY = Infinity;
+    for (let v = 0; v < m; v++) if (L2.lab[v] >= 0 && oy[v] < minY) minY = oy[v];
+    for (let v = 0; v < m; v++) if (L2.lab[v] >= 0 && oy[v] < minY + 0.04) low.add(L2.lab[v]);
+    for (let v = 0; v < m; v++) if (L2.lab[v] >= 0 && low.has(L2.lab[v])) keepLeg[v] = 1;
+  }
+  for (let i = 0; i < n; i++) {
+    const w = weld[i], o = i * 4;
+    if (!keepArm[w] && sw[o + 2] > 0) { sw[o] += sw[o + 2]; sw[o + 2] = 0; }
+    if (!keepLeg[w] && sw[o + 3] > 0) { sw[o] += sw[o + 3]; sw[o + 3] = 0; }
+  }
+  // Petits morceaux à part : rigides, attachés à l'os dominant.
+  const full = comps(() => true);
+  const big = Math.max(...full.sizes);
+  const acc = full.sizes.map(() => new Float32Array(6));
+  for (let i = 0; i < n; i++) {
+    const c = full.lab[weld[i]];
+    if (full.sizes[c] > big * 0.1) continue;
+    for (let k = 0; k < 4; k++) acc[c][si[i * 4 + k]] += sw[i * 4 + k];
+  }
+  for (let i = 0; i < n; i++) {
+    const c = full.lab[weld[i]];
+    if (full.sizes[c] > big * 0.1) continue;
+    const a = acc[c];
+    let bone = 0;
+    for (let k = 1; k < 6; k++) if (a[k] > a[bone]) bone = k;
+    si.set([bone, 0, 0, 0], i * 4);
+    sw.set([1, 0, 0, 0], i * 4);
+  }
+}
 function loadAsset(id) {
   if (assetCache[id]) return assetCache[id];
   const D = MODELS[id];
@@ -168,6 +259,7 @@ function loadAsset(id) {
     const t = body + head + arm + leg || 1;
     sw.set([body / t, head / t, arm / t, leg / t], i * 4);
   }
+  refineWeights(D, q, idx, si, sw);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
@@ -744,7 +836,8 @@ export class CharacterModel {
     this.root.add(this.body);
     const b = new Builder(this);
     // Vrai modèle 3D s'il est chargé, sinon le modèle en formes simples.
-    if (MODELS[def.id]) buildAsset(b, def.id);
+    this.asset = !!MODELS[def.id];
+    if (this.asset) buildAsset(b, def.id);
     else (BUILDERS[def.id] || BUILDERS.orso)(b);
     this.base = this.mats.map((m) => ({ ...m.userData.orig, color: m.userData.orig.color.clone(), emissive: m.userData.orig.emissive.clone() }));
     // Étoiles d'étourdissement
@@ -936,6 +1029,12 @@ export class CharacterModel {
 
     if (s.defeat != null) this._defeat(s.defeat);
     else if (s.victory != null) this._victory(s.victory);
+    // Vrais modèles : un seul bloc sculpté, sans coude ni genou. Des gestes plus
+    // retenus évitent que la peau s'étire entre le bras et le corps.
+    if (this.asset) {
+      for (const a of [this.armL, this.armR]) { a.rotation.x *= 0.5; a.rotation.y *= 0.5; a.rotation.z *= 0.5; }
+      for (const l of [this.legL, this.legR]) { l.rotation.x *= 0.75; l.rotation.z *= 0.75; }
+    }
   }
 
   // Réactions de perdant, pour rire un peu sur le podium.
