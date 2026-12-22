@@ -1032,8 +1032,10 @@ export class CharacterModel {
     // Vrais modèles : un seul bloc sculpté, sans coude ni genou. Des gestes plus
     // retenus évitent que la peau s'étire entre le bras et le corps.
     if (this.asset) {
-      for (const a of [this.armL, this.armR]) { a.rotation.x *= 0.5; a.rotation.y *= 0.5; a.rotation.z *= 0.5; }
-      for (const l of [this.legL, this.legR]) { l.rotation.x *= 0.75; l.rotation.z *= 0.75; }
+      // Certains modèles (cape, robe, objet tenu contre le corps) bougent encore moins.
+      const R = MODELS[this.def.id], ka = R.arms ?? 0.5, kl = R.legs ?? 0.75;
+      for (const a of [this.armL, this.armR]) { a.rotation.x *= ka; a.rotation.y *= ka; a.rotation.z *= ka; }
+      for (const l of [this.legL, this.legR]) { l.rotation.x *= kl; l.rotation.z *= kl; }
     }
   }
 
@@ -1076,7 +1078,10 @@ export class CharacterModel {
     const body = this.body;
     const bounce = Math.abs(Math.sin(t * 5));
     // Chaque aventurier a sa propre célébration (les doublons ont la leur).
-    switch (VICTORY_OF[this.def.id] || this.def.victory) {
+    let pose = VICTORY_OF[this.def.id] || this.def.victory;
+    // Vrais modèles : pas de roulade ni de vol allongé (le corps sculpté se lit mal à plat).
+    if (this.asset && ['roll', 'float', 'backflip', 'spin'].includes(pose)) pose = 'hop';
+    switch (pose) {
       case 'devil': // Ombrax : plane, bras écartés, queue qui fouette
         body.position.y = 0.35 + Math.sin(t * 4) * 0.12;
         body.rotation.y = Math.sin(t * 1.5) * 0.6;
@@ -1145,6 +1150,12 @@ export class CharacterModel {
         if (this.hat) this.hat.position.y = 0.27 + k * 0.25;
         break;
       }
+      case 'hop': // Sauts de joie : tout le corps rebondit et se balance
+        body.position.y = bounce * 0.55;
+        body.rotation.z = Math.sin(t * 5) * 0.18;
+        body.rotation.y = Math.sin(t * 2.5) * 0.5;
+        this.armL.rotation.set(-1.4, 0, 0.4); this.armR.rotation.set(-1.4, 0, -0.4);
+        break;
       case 'spin':
         body.position.y = bounce * 0.6;
         body.rotation.y = t * 9;
