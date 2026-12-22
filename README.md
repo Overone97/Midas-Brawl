@@ -69,3 +69,6 @@ Tests (Chromium via Playwright) : `node tools/flow.mjs` (combat de bots complet 
 
 ## Coupes de Midas
 5 coupes de 4 manches à thème jouées dans l'ordre (src/modes/cups.js), trophée sur le podium, +100 pièces, badges Porteur de trophée et Collectionneur. Option « Coupe de Midas » dans Combat libre et le salon en ligne. Démo : `?demo=all&cup=2`. Égalité en tête : mort subite sur Peinture Dorée.
+
+## Lot 5 : 5 nouveaux mini-jeux (25 au total)
+Poules d'Or (poules.js), Sculpture Vivante (sculpture.js), Patate Dorée (patate.js, plateau qui penche), Enchères de Midas (encheres.js), Tondeuse Royale (tondeuse.js). 6e coupe : Jardin Royal.

@@ -25,7 +25,7 @@ export class Hud {
       const card = h('div', { class: 'pcard ' + CORNERS[i], style: { '--pc': f.color } },
         h('img', { src: app.portraits[f.def.id] || '' }),
         h('div', { class: 'pc-body' }, h('div', { class: 'pc-line' }, h('b', {}, f.label), h('span', {}, f.def.name), teamTag), status,
-          !f.isBot ? h('div', { class: 'pc-keys' }, keyHints(game, f).map(([k, v]) => h('span', {}, h('kbd', {}, k), v))) : null),
+          !f.isBot ? h('div', { class: 'pc-keys' }, keyHints(game, f).filter(([, v]) => v !== 'Bouger').map(([k, v]) => h('span', {}, h('kbd', {}, k), v))) : null),
         h('div', { class: 'pc-out' }, 'EN OR'), h('div', { class: 'pc-crown' }));
       this.el.appendChild(card);
       return { card, status, last: '' };

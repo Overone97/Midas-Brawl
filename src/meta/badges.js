@@ -15,8 +15,8 @@ export const BADGES = [
   { id: 'niveau10', name: 'Aventurier confirmé', desc: 'Atteindre le niveau 10', coins: 150, test: () => account.level >= 10 },
   { id: 'fidele', name: 'Fidèle', desc: 'Ouvrir le coffre du jour 7 jours de suite', coins: 150, test: () => (store.get('daily', {}).best || 0) >= 7 },
   { id: 'coupe', name: 'Porteur de trophée', desc: 'Remporter une coupe de Midas', coins: 120, test: () => Object.keys(store.get('cups', {})).length >= 1 },
-  { id: 'collection', name: 'Collectionneur', desc: 'Remporter les 5 coupes de Midas', coins: 300, test: () => Object.keys(store.get('cups', {})).length >= 5 },
-  { id: 'globe', name: 'Globe-trotteur', desc: 'Jouer les 20 mini-jeux', coins: 200, test: () => (store.get('played', []).length >= 20) },
+  { id: 'collection', name: 'Collectionneur', desc: 'Remporter les 6 coupes de Midas', coins: 300, test: () => Object.keys(store.get('cups', {})).length >= 6 },
+  { id: 'globe', name: 'Globe-trotteur', desc: 'Jouer les 25 mini-jeux', coins: 200, test: () => (store.get('played', []).length >= 25) },
 ];
 
 export const badges = {
