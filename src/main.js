@@ -18,6 +18,7 @@ import { ContactsScreen, presence } from './ui/contacts.js';
 import { OnlineMenu, OnlineLobby, JoinScreen, NetOverlay } from './ui/online.js';
 import { ProfileScreen } from './ui/profile.js';
 import { DailyScreen } from './ui/daily.js';
+import { ChallengeScreen } from './ui/challenge.js';
 import { cloud } from './net/cloud.js';
 
 const canvas = document.getElementById('gl');
@@ -45,6 +46,7 @@ const app = {
     onlineLobby: (s) => new OnlineLobby(s),
     profile: () => new ProfileScreen(),
     daily: () => new DailyScreen(),
+    challenge: (o) => new ChallengeScreen(o),
   },
   net: null,
   // Petit message en haut de l'écran (hors combat).

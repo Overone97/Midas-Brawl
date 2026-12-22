@@ -52,6 +52,7 @@ export class TitleScreen {
 
 import { levelChip } from './profile.js';
 import { daily } from '../meta/daily.js';
+import { challenge, todayChallenge } from '../meta/challenge.js';
 
 export class MainMenu {
   enter(app) {
@@ -61,6 +62,7 @@ export class MainMenu {
     this.menu = new MenuList([
       daily.ready() && { label: 'Coffre du jour', sub: 'Jour ' + daily.nextStreak() + ' de ta série : un cadeau gratuit', onSelect: () => app.go(app.screens.daily()), badge: 'Prêt !' },
       { label: 'Combat libre', sub: 'Choisis le mini-jeu, les manches et les équipes', onSelect: () => app.go(app.screens.select({ next: 'versus' })), big: true },
+      { label: 'Défi du jour', sub: todayChallenge().G.meta.name + ' · 3 essais, classement mondial', onSelect: () => app.go(app.screens.challenge()), badge: challenge.triesLeft() ? challenge.triesLeft() + ' essai' + (challenge.triesLeft() > 1 ? 's' : '') : 'Fait ✓' },
       { label: 'Jouer en ligne', sub: 'Crée un salon et invite tes amis avec un code', onSelect: () => app.go(app.screens.onlineMenu()) },
       { label: 'Classé', sub: 'De Bronze à Challenger, contre des bots de niveau 1 à 20', onSelect: () => app.go(app.screens.ranked()) },
       { label: 'Amis', sub: 'Ton code ami, tes contacts en ligne et les invitations', onSelect: () => app.go(app.screens.contacts()) },

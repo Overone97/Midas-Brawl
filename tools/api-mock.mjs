@@ -6,6 +6,12 @@ export function startApiMock(port = 4020) {
   const players = new Map(); // secret -> joueur
   const floor = (p) => (p >= 2100 ? 2100 : p >= 1800 ? 1800 : p >= 1500 ? 1500 : Math.floor(p / 100) * 100);
   const view = (r) => ({ code: r.code, name: r.name, pts: r.pts, played: r.played, wins: r.wins, pos: [...players.values()].filter((o) => o.pts > r.pts).length + 1, total: [...players.values()].filter((o) => o.played > 0).length });
+  const daily = new Map();
+  const dview = (sec) => {
+    const l = [...daily.values()].sort((a, b) => b.best - a.best);
+    const me = daily.get(sec);
+    return { day: 'test', total: l.length, top: l.slice(0, 10).map((d) => ({ name: d.name, best: d.best })), me: me ? { best: me.best, tries: me.tries, pos: l.filter((o) => o.best > me.best).length + 1 } : null };
+  };
   const fns = {
     midas_join({ p_secret, p_code, p_name, p_pts }) {
       const r = players.get(p_secret);
@@ -27,6 +33,16 @@ export function startApiMock(port = 4020) {
       r.pts = nxt; r.played++; if (p_place === 1) r.wins++;
       return { ...view(r), delta: nxt - old };
     },
+    midas_daily_submit({ p_secret, p_score }) {
+      const r = players.get(p_secret);
+      if (!r) throw new Error('inconnu');
+      const d = daily.get(p_secret) || { best: 0, tries: 0, name: r.name };
+      if (d.tries >= 3) return { ...dview(p_secret), refused: true };
+      d.tries++; d.best = Math.max(d.best, Math.min(1500, p_score | 0));
+      daily.set(p_secret, d);
+      return dview(p_secret);
+    },
+    midas_daily_top({ p_secret }) { return dview(p_secret); },
     midas_top() {
       const l = [...players.values()].filter((p) => p.played > 0).sort((a, b) => b.pts - a.pts);
       return l.map((p) => ({ pos: l.filter((o) => o.pts > p.pts).length + 1, name: p.name, pts: p.pts, played: p.played, wins: p.wins }));

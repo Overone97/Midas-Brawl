@@ -31,6 +31,7 @@ Pause : Échap ou Start. Sur l'écran de sélection, chaque joueur rejoint en ap
 - **Roue du chaos** (réglable : toutes les 3 manches, à chaque manche, désactivée ; jamais en classé) : Gravité lunaire, Sol savonné, Tous géants, Mini-format, Turbo, Pièces doubles.
 - **Éliminations** : arrêt sur image, gong doré, gerbe de pièces ; 5 pièces ramassables (2 pièces d'or chacune) jaillissent sur l'arène.
 - **Niveau de compte et Profil** : XP à chaque manche et combat, paliers en pièces d'or ; sauvegarde en ligne (compte invité, puis Google) et effacement des données depuis le Profil. Test : `node tools/cloud.mjs`.
+- **Coffre du jour** (série de 7 jours, tenue Or royal), **10 badges** (tenue Éclat du champion à 5 badges), **Défi du jour** (même mini-jeu et même chaos pour tous, 3 essais, classement mondial du jour ; base : migration orbiluce 012).
 - **Emotes** (rire, clin d'œil, grimace, pièce) : touches 1-4 (clavier gauche), 7-0 (clavier droit), gâchettes LB/RB/LT/RT, boutons en haut du téléphone. Synchronisées en ligne.
 - **Jouer en ligne** : salon à code, lien d'invitation, partie synchronisée entre amis.
 - **Classé** : rangs Bronze, Argent, Or, Platine, Diamant (3 divisions), Maître, Grand Maître, Challenger. Adversaires bots de niveau 1 à 20 selon les points. Classement local : les rivaux sont des bots, toujours marqués BOT.

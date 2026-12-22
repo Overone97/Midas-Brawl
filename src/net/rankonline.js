@@ -54,4 +54,10 @@ export const rankOnline = {
     return r;
   },
   async top(limit = 50) { return rpc('midas_top', { p_limit: limit }); },
+  // Défi du jour : envoi d'un essai et classement du jour.
+  async dailySubmit(score, localPts = 0) {
+    if (!this.me) await this.join(localPts);
+    return rpc('midas_daily_submit', { p_secret: secret(), p_score: score });
+  },
+  async dailyTop() { return rpc('midas_daily_top', { p_secret: store.get('secret', null) }); },
 };

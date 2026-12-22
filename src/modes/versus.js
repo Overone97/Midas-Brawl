@@ -19,6 +19,7 @@ import { LOOT_VALUE } from '../minigames/base.js';
 import { pickChaos, chaosWheel, WHEEL_TIME, CHAOS_MODS } from './chaos.js';
 import { Emotes } from '../ui/emotes.js';
 import { badges } from '../meta/badges.js';
+import { challenge, challengeScore } from '../meta/challenge.js';
 import { account, levelOf, ROUND_XP, MATCH_XP, MATCH_WIN_XP } from '../meta/account.js';
 
 const STEP = 1 / 60;
@@ -231,6 +232,15 @@ export class MatchScreen {
       badges.played(this.game.meta.id);
       this.levelUp(this.lastXp);
     }
+    // Défi du jour : score de l'essai, enregistré ici et envoyé au classement.
+    if (this.opts.challenge && !this.challengeScore) {
+      const me = this.fighters.find((f) => !f.isBot);
+      const sd = sides.find((x) => x.fighters.includes(me));
+      const score = (this.challengeScore = challengeScore(sd ? sd.place : 4, me.alive, me.elimTime, this.game.rankScore(me)));
+      const d = challenge.record(score);
+      this.challengeBest = d.best;
+      rankOnline.dailySubmit(score, ranked.pts).then((r) => { this.challengeOnline = r; if (this.chEl && r && r.me) this.chEl.lastChild.textContent = 'Record du jour : ' + r.me.best + ' · ' + r.me.pos + 'e sur ' + r.total + ' joueurs'; }, () => {});
+    }
     const cm = (this.chaos && this.chaos.mods.coins) || 1;
     this.lastCoins *= cm;
     this.lastLoot *= cm;
@@ -278,6 +288,7 @@ export class MatchScreen {
       h('h2', {}, 'Manche ' + this.roundNo + ' / ' + this.opts.rounds),
       h('div', { class: 'rr-list' }, rows),
       this.lastCoins ? h('div', { class: 'rr-coins' }, '+' + this.lastCoins + ' pièces d\'or', h('small', {}, (this.lastLoot ? 'Dont ' + this.lastLoot + ' ramassées sur l\'arène · ' : '') + (this.chaos && this.chaos.mods.coins ? 'Pièces doubles ! · ' : '') + 'Total : ' + wallet.or + ' · à dépenser dans la Boutique')) : null,
+      this.challengeScore ? (this.chEl = h('div', { class: 'rr-challenge' }, 'Score du défi : ' + this.challengeScore, h('small', {}, 'Record du jour : ' + this.challengeBest))) : null,
       this.lastXp ? h('div', { class: 'rr-xp' }, '+' + this.lastXp.xp + ' XP · Niveau ' + this.lastXp.after + ' (' + Math.round(levelOf(account.xp).k * 100) + ' %)') : null,
       h('div', { class: 'rr-next' }, last ? 'Valider pour voir le podium' : 'Valider pour la manche suivante'),
       this.emoteHint());
@@ -418,7 +429,10 @@ export class MatchScreen {
       }
     }
     rk = this.rankedResult;
-    this.podiumMenu = new MenuList(this.opts.ranked ? [
+    this.podiumMenu = new MenuList(this.opts.challenge ? [
+      { label: 'Retour au défi', onSelect: () => this.app.go(this.app.screens.challenge({ last: this.challengeScore })) },
+      { label: 'Menu principal', onSelect: () => this.app.go(this.app.screens.mainMenu()) },
+    ] : this.opts.ranked ? [
       { label: 'Continuer', onSelect: () => this.app.go(this.app.screens.ranked({ last: rk })) },
       { label: 'Menu principal', onSelect: () => this.app.go(this.app.screens.mainMenu()) },
     ] : this.opts.net ? [
