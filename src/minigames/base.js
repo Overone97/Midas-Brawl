@@ -452,6 +452,7 @@ export class MiniGame {
         dash: f.dashT > 0,
         carry: !!f.carry,
         victory: f.victory,
+        emote: f._emoteAt && performance.now() - f._emoteAt < 2000 ? (performance.now() - f._emoteAt) / 1000 : null,
         statue: !f.alive,
       });
       // Clignotement d'invulnérabilité

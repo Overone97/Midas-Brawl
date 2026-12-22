@@ -1285,22 +1285,24 @@ export function renderPoses(renderer, env, def, ang = 0.5) {
   scene.environment = env; scene.environmentIntensity = 0.8;
   scene.add(new THREE.HemisphereLight(0xfff0d0, 0x6b4a8e, 1.1));
   const sun = new THREE.DirectionalLight(0xfff0d8, 2.6); sun.position.set(-4, 8, 6); scene.add(sun);
-  const rows = [() => ({}), () => ({ speed: 1 }), () => ({ air: 1 }), () => ({ carry: 1, speed: 0.6 }), () => ({ stun: 1 }), (t) => ({ victory: t }), (t) => ({ defeat: t })];
-  const step = [0.3, 0.07, 0.06, 0.09, 0.1, 0.2, 0.4];
+  const rows = [() => ({}), () => ({ speed: 1 }), (t, c) => (c < 3 ? { air: 1 } : c < 5 ? { carry: 1 } : c < 6 ? { stun: 1 } : { punch: 1 }), (t) => ({ victory: t }), (t) => ({ victory: t }), (t) => ({ defeat: t })];
+  const step = [0.28, 0.055, 0.06, 0.25, 0.25, 0.6];
   rows.forEach((f, r) => { for (let c = 0; c < 8; c++) {
-    const m = new CharacterModel(def), pre = r === 5 || r === 6 ? 0 : 0.6;
-    for (let t = 0; t < pre + c * step[r] + 0.1; t += 0.0166) m.update(0.0166, f(t));
+    const m = new CharacterModel(def), pre = r === 4 ? 2.05 : r > 2 ? 0.05 : r ? 0.6 : 0, end = pre + c * step[r] + 0.1;
+    if (r === 0) { m.update(0.001, {}); if (m.rigPose) m.t = (m.rigPose.st.fidgetTime || [0, 5.5])[1] * (1 - m.rigPose.seed) - 0.1; } // la ligne d'attente montre le petit geste
+    for (let t = 0; t < end; t += 0.0166) m.update(0.0166, f(t, c));
+    if (f(0, c).punch) { m.swingT = 0.28; for (let t = 0; t < (c === 6 ? 0.06 : 0.16); t += 0.0166) m.update(0.0166, {}); }
     m.root.position.set((c - 3.5) * 2.1, -r * 2.15, 0); m.root.rotation.y = ang; scene.add(m.root);
   } });
-  const cam = new THREE.OrthographicCamera(-8.6, 8.6, 2.1, -12.95, 0.1, 100);
+  const cam = new THREE.OrthographicCamera(-8.6, 8.6, 2.2, -11.4, 0.1, 100);
   cam.position.set(0, 0, 30); cam.lookAt(0, 0, 0);
-  renderer.setPixelRatio(1); renderer.setSize(1600, 1400, false); renderer.render(scene, cam);
+  renderer.setPixelRatio(1); renderer.setSize(1600, 1265, false); renderer.render(scene, cam);
 }
 
 // Petit film d'animation (outil) : une image du perso à chaque appel.
 let clip = null;
-export function renderClip(renderer, env, def, state, dt, w, h, ang = 0.35) {
-  if (!clip) {
+export function renderClip(renderer, env, def, state, dt, w, h, ang = 0.35, fresh = false) {
+  if (!clip || fresh) {
     const scene = new THREE.Scene();
     scene.background = new THREE.Color('#5a3a8e');
     scene.environment = env; scene.environmentIntensity = 0.8;
@@ -1310,10 +1312,13 @@ export function renderClip(renderer, env, def, state, dt, w, h, ang = 0.35) {
     const cam = new THREE.PerspectiveCamera(30, w / h, 0.1, 100); cam.position.set(0, 1.5, 5.4); cam.lookAt(0, 1.05, 0);
     const m = new CharacterModel(def); scene.add(m.root);
     clip = { scene, cam, m };
-    renderer.setPixelRatio(1); renderer.setSize(w, h, false);
+    if (renderer) { renderer.setPixelRatio(1); renderer.setSize(w, h, false); }
   }
   if (state.punch) clip.m.swingT = 0.28;
   clip.m.root.rotation.y = ang; clip.m.root.position.y = state.y || 0;
   clip.m.update(dt, state);
+  if (!renderer) return;
+  if (fresh || renderer.domElement.width !== w) { renderer.setPixelRatio(1); renderer.setSize(w, h, false); }
   renderer.render(clip.scene, clip.cam);
 }
+export const clipModel = () => clip && clip.m;

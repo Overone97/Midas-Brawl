@@ -75,3 +75,9 @@ Poules d'Or (poules.js), Sculpture Vivante (sculpture.js), Patate Dorée (patate
 
 ## Vrais modèles 3D
 Modèles des persos dans assets/models/ID.bin (python3 tools/glb2bin.py in.glb assets/models/ID.bin [--rot 90] [--cut Y]), squelette par zones dans src/characters/assets.js (RIGS). Copiés dans dist/models et docs/models au build, chargés au démarrage ; sans fichier, le perso garde ses formes simples. Tests : ?nomodels=1 pour sauter le chargement.
+
+## Animations des personnages
+
+- `tools/rig.py entrée.bin sortie.bin tools/rigs/ID.json` décolle les bras et pose le squelette (originaux dans `assets/models-src/`).
+- `src/characters/rigpose.js` = moteur de poses, `src/characters/moves.js` = gestes de chacun, `src/characters/clips-data.js` = animations de base de Quaternius (quaternius.com, CC0 1.0), converties par `tools/bake-anims.mjs`.
+- Vérifier à l'œil : `node tools/poses.mjs ID sortie.jpg`, `node tools/closeup.mjs sortie.jpg gorgo:win@1,orso:run@1`.
