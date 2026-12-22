@@ -2,6 +2,7 @@
 import { h } from './dom.js';
 import { MenuList } from './menu.js';
 import { GAMES, FAMILIES } from '../minigames/index.js';
+import { CUP_NAMES, cupOpts, cupWins } from '../modes/cups.js';
 import { ROSTER, SLOT_COLORS, TEAM_INFO } from '../characters/roster.js';
 import { settings, saveSettings } from '../engine/settings.js';
 import { BOT_LEVELS } from '../characters/fighter.js';
@@ -16,6 +17,17 @@ export const TEAM_MODES = [
 ];
 export const ROUNDS = [1, 3, 5, 7];
 // Roue du chaos : toutes les 3 manches, à chaque manche, ou jamais.
+// Carte d'une coupe : ses 4 manches dans l'ordre et les victoires déjà obtenues.
+export function cupCard(cup) {
+  const won = cupWins.get()[cup.id] || 0;
+  return h('div', { class: 'game-card cup-card', style: { '--cc': cup.color } },
+    h('span', { class: 'fam', style: { background: cup.color } }, 'Coupe de Midas · 4 manches'),
+    h('h3', {}, cup.name),
+    h('p', {}, cup.desc),
+    h('ol', { class: 'cup-games' }, cup.games.map((id) => h('li', {}, (GAMES.find((g) => g.meta.id === id) || { meta: { name: id } }).meta.name))),
+    h('p', { class: 'cup-won' }, won ? 'Remportée ' + won + ' fois' : 'Jamais remportée : le trophée t\'attend !'));
+}
+
 export const CHAOS_EVERY = [3, 1, 0];
 export const CHAOS_NAMES = ['Toutes les 3 manches', 'À chaque manche', 'Désactivée'];
 
@@ -30,6 +42,7 @@ export class VersusSetup {
     const cfg = (app.session.versus = Object.assign({ game: 0, variant: 0, rounds: 1, teams: 0, bots: settings.botLevel }, app.session.versus || {}));
     const gameNames = ['Au hasard', ...GAMES.map((g) => g.meta.name)];
     this.menu = new MenuList([
+      { label: 'Coupe de Midas', options: CUP_NAMES, value: cfg.cup | 0, onChange: (v) => { cfg.cup = v; this.cupRows(); this.refresh(); } },
       { label: 'Mini-jeu', options: gameNames, value: cfg.game, onChange: (v) => { cfg.game = v; this.refresh(); } },
       { label: 'Variante', options: ['Normale', 'Corsée'], value: cfg.variant, isLocked: (v) => v === 1 && !this.variantOk(), onChange: (v) => { cfg.variant = v; this.refresh(); } },
       { label: 'Manches', options: ROUNDS.map(String), value: cfg.rounds, onChange: (v) => { cfg.rounds = v; } },
@@ -47,18 +60,32 @@ export class VersusSetup {
     this.refresh();
   }
 
+  // En coupe, le mini-jeu et le nombre de manches sont imposés : lignes grisées.
+  cupRows() {
+    if (!this.menu) return;
+    const on = !!this.menu.items[0].value;
+    let ch = false;
+    for (const it of this.menu.items) if ((it.label === 'Mini-jeu' || it.label === 'Manches') && !!it.disabled !== on) { it.disabled = on; ch = true; }
+    if (ch) this.menu.render();
+  }
+
   variantOk() {
     const cfg = this.app.session.versus;
+    const co = cupOpts(cfg.cup);
+    if (co) return co.games.every((g) => isVariantUnlocked(g.meta.id));
     if (cfg.game === 0) return GAMES.every((g) => isVariantUnlocked(g.meta.id));
     return isVariantUnlocked(GAMES[cfg.game - 1].meta.id);
   }
 
   refresh() {
+    this.cupRows();
     const cfg = this.app.session.versus;
     const info = this.info;
     info.innerHTML = '';
+    const co = cupOpts(cfg.cup);
     const g = cfg.game > 0 ? GAMES[cfg.game - 1].meta : null;
-    if (g) {
+    if (co) info.appendChild(cupCard(co.cup));
+    else if (g) {
       const fam = FAMILIES[g.family];
       info.appendChild(h('div', { class: 'game-card' },
         h('span', { class: 'fam', style: { background: fam.color } }, fam.name),
@@ -92,6 +119,7 @@ export class VersusSetup {
       games: cfg.game === 0 ? null : [GAMES[cfg.game - 1]],
       variant: cfg.variant,
       rounds: ROUNDS[cfg.rounds],
+      ...(cupOpts(cfg.cup) || {}),
       teamMode: TEAM_MODES[cfg.teams],
       botLevel: cfg.bots,
       chaos: CHAOS_EVERY[cfg.chaos | 0],

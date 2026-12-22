@@ -7,7 +7,8 @@ import { hints, logo } from './screens.js';
 import { GAMES, FAMILIES } from '../minigames/index.js';
 import { ROSTER, SLOT_COLORS, TEAM_INFO } from '../characters/roster.js';
 import { BOT_LEVELS } from '../characters/fighter.js';
-import { TEAM_MODES, ROUNDS, CHAOS_NAMES, isVariantUnlocked } from './setup.js';
+import { TEAM_MODES, ROUNDS, CHAOS_NAMES, isVariantUnlocked, cupCard } from './setup.js';
+import { CUP_NAMES, cupOpts } from '../modes/cups.js';
 import { input } from '../input/input.js';
 import { sfx, music } from '../audio/audio.js';
 import { realtimeConfig } from '../net/realtime.js';
@@ -149,6 +150,7 @@ export class OnlineLobby {
     if (s.isHost) {
       const gameNames = ['Au hasard', ...GAMES.map((g) => g.meta.name)];
       this.menu = new MenuList([
+        { label: 'Coupe de Midas', options: CUP_NAMES, value: cfg.cup | 0, onChange: (v) => { cfg.cup = v; this.cupRows(); s.pushLobby(); } },
         { label: 'Mini-jeu', options: gameNames, value: cfg.game, onChange: (v) => { cfg.game = v; s.pushLobby(); } },
         { label: 'Variante', options: ['Normale', 'Corsée'], value: cfg.variant, isLocked: (v) => v === 1 && !this.variantOk(), onChange: (v) => { cfg.variant = v; s.pushLobby(); } },
         { label: 'Manches', options: ROUNDS.map(String), value: cfg.rounds, onChange: (v) => { cfg.rounds = v; s.pushLobby(); } },
@@ -180,8 +182,19 @@ export class OnlineLobby {
     presence.beat(); // les amis voient tout de suite le salon
   }
 
+  // En coupe, le mini-jeu et le nombre de manches sont imposés : lignes grisées.
+  cupRows() {
+    if (!this.menu) return;
+    const on = !!this.menu.items[0].value;
+    let ch = false;
+    for (const it of this.menu.items) if ((it.label === 'Mini-jeu' || it.label === 'Manches') && !!it.disabled !== on) { it.disabled = on; ch = true; }
+    if (ch) this.menu.render();
+  }
+
   variantOk() {
     const c = this.s.lobby.cfg;
+    const co = cupOpts(c.cup);
+    if (co) return co.games.every((g) => isVariantUnlocked(g.meta.id));
     if (c.game === 0) return GAMES.every((g) => isVariantUnlocked(g.meta.id));
     return isVariantUnlocked(GAMES[c.game - 1].meta.id);
   }
@@ -226,17 +239,20 @@ export class OnlineLobby {
     const cfg = L.cfg;
     const g = cfg.game > 0 ? GAMES[cfg.game - 1].meta : null;
     this.side.innerHTML = '';
+    const co = cupOpts(cfg.cup);
+    if (co) this.side.appendChild(cupCard(co.cup));
     const fam = g ? FAMILIES[g.family] : null;
+
     this.side.appendChild(h('div', { class: 'game-card' },
-      h('span', { class: 'fam', style: { background: fam ? fam.color : '#c77dff' } }, fam ? fam.name : 'Surprise'),
-      h('h3', {}, g ? g.name : 'Au hasard'),
-      h('p', {}, g ? g.rule : 'Un mini-jeu différent à chaque manche, parmi les ' + GAMES.length + '.'),
-      h('p', { class: 'ol-cfg' }, ROUNDS[cfg.rounds] + ' manche' + (ROUNDS[cfg.rounds] > 1 ? 's' : '') + ' · ' + TEAM_MODES[cfg.teams].name + ' · bots ' + BOT_LEVELS[cfg.bots].name.toLowerCase()),
+      co ? null : h('span', { class: 'fam', style: { background: fam ? fam.color : '#c77dff' } }, fam ? fam.name : 'Surprise'),
+      co ? null : h('h3', {}, g ? g.name : 'Au hasard'),
+      co ? null : h('p', {}, g ? g.rule : 'Un mini-jeu différent à chaque manche, parmi les ' + GAMES.length + '.'),
+      h('p', { class: 'ol-cfg' }, (co ? '4 manches' : ROUNDS[cfg.rounds] + ' manche' + (ROUNDS[cfg.rounds] > 1 ? 's' : '')) + ' · ' + TEAM_MODES[cfg.teams].name + ' · bots ' + BOT_LEVELS[cfg.bots].name.toLowerCase()),
       cfg.teams ? h('p', { class: 'ol-cfg' }, TEAM_MODES[cfg.teams].teams.map((t, i) => 'J' + (i + 1) + ' ' + TEAM_INFO[t].name).join(' · ')) : null,
       !s.isHost ? h('p', { class: 'ol-wait' }, s.canLaunch() ? 'L\'hôte peut lancer la partie' : 'En attente des joueurs…') : null,
       s.desync ? h('p', { class: 'ol-wait err' }, 'Désynchronisation détectée pendant la dernière partie.') : null));
     if (s.lastToast && performance.now() - s.lastToast.t < 100) this.flash(s.lastToast.text);
-    if (this.menu) this.menu.render();
+    if (this.menu) { this.cupRows(); this.menu.render(); }
   }
 
   update(dt) { this.app.lobby && this.app.lobby.update(dt); }

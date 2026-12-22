@@ -66,3 +66,6 @@ Tests (Chromium via Playwright) : `node tools/flow.mjs` (combat de bots complet 
 2. 12 mini-jeux, bots, Tournoi, classement local
 3. Mode Aventure avec boss et sauvegarde
 4. Défis, classement en ligne, finitions et PWA
+
+## Coupes de Midas
+5 coupes de 4 manches à thème jouées dans l'ordre (src/modes/cups.js), trophée sur le podium, +100 pièces, badges Porteur de trophée et Collectionneur. Option « Coupe de Midas » dans Combat libre et le salon en ligne. Démo : `?demo=all&cup=2`. Égalité en tête : mort subite sur Peinture Dorée.

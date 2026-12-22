@@ -18,6 +18,7 @@ import { rankOnline } from '../net/rankonline.js';
 import { LOOT_VALUE } from '../minigames/base.js';
 import { pickChaos, chaosWheel, WHEEL_TIME, CHAOS_MODS } from './chaos.js';
 import { Emotes } from '../ui/emotes.js';
+import { trophy, cupWins } from './cups.js';
 import { badges } from '../meta/badges.js';
 import { challenge, challengeScore } from '../meta/challenge.js';
 import { account, levelOf, ROUND_XP, MATCH_XP, MATCH_WIN_XP } from '../meta/account.js';
@@ -26,6 +27,7 @@ const STEP = 1 / 60;
 const PLACE_POINTS = [4, 2, 1, 0];
 const ORD = ['1er', '2e', '3e', '4e'];
 const SUDDEN_GAME = 'peinture';
+const CUP_BONUS = 100;
 
 export class MatchScreen {
   constructor(opts) {
@@ -80,6 +82,7 @@ export class MatchScreen {
     const pool = this.opts.games || GAMES;
     let G = pick(pool);
     if (pool.length > 1) while (G === this.lastGame) G = pick(pool);
+    if (this.opts.sequence) G = pool[(this.roundNo - 1) % pool.length];
     // Mort subite : manche courte et nerveuse pour départager le sommet.
     if (this.sudden) G = GAMES.find((x) => x.meta.id === SUDDEN_GAME) || G;
     this.lastGame = G;
@@ -112,6 +115,8 @@ export class MatchScreen {
     const game = this.game;
     this.card = introCard(this.app, game, this, this.fighters.filter((f) => !f.isBot));
     const extra = [];
+    const cup = this.opts.cup;
+    if (cup && !this.sudden) extra.push(h('div', { class: 'ic-chaos', style: { '--mc': cup.color } }, cup.name + ' · manche ' + this.roundNo + ' sur ' + cup.games.length, h('small', {}, this.roundNo === 1 ? 'Le meilleur au total des 4 manches gagne le trophée.' : 'Prochaine : ' + (cup.games[this.roundNo] ? (GAMES.find((g) => g.meta.id === cup.games[this.roundNo]) || { meta: { name: '' } }).meta.name : 'le podium et le trophée !'))));
     if (this.sudden) extra.push(h('div', { class: 'ic-chaos', style: { '--mc': '#ff5a5a' } }, 'Mort subite !', h('small', {}, 'Égalité entre ' + this.sudden.map((t) => this.sideName(t)).join(', ') + ' : le mieux classé de cette manche remporte le combat.')));
     if (this.chaos) extra.push(h('div', { class: 'ic-chaos', style: { '--mc': this.chaos.color } }, 'Chaos : ' + this.chaos.name, h('small', {}, this.chaos.desc)));
     if (this.crowned) extra.push(h('div', { class: 'ic-crown' }, this.crowned.label + ' (' + this.crowned.def.name + ') porte la couronne de Midas', h('small', {}, 'Frappe-le pour la voler : +1 point !')));
@@ -360,8 +365,11 @@ export class MatchScreen {
     ground.receiveShadow = true;
     g.add(ground);
     g.position.x = -2.3;
-    const crown = decorCrown(0.42);
-    crown.position.set(0, 5.5, 0);
+    const crown = this.opts.cup ? trophy(this.opts.cup.color) : decorCrown(0.42);
+    // Le trophée trône au bord de la marche du vainqueur, sous le titre.
+    if (this.opts.cup) crown.scale.setScalar(0.62);
+    this.crownY = this.opts.cup ? 1.75 : 5.5;
+    crown.position.set(0, this.crownY, this.opts.cup ? 0.62 : 0);
     g.add(crown);
     this.crown = crown;
     // Classement final par camp
@@ -433,7 +441,19 @@ export class MatchScreen {
     for (const f of this.fighters) if (f.isBot) setTimeout(() => this.emotes && this.emotes.maybeBot(f, f.podiumStep === 0 ? 0.9 : 0.35), 2200);
     const topTeam = winners[0] ? winners[0].team : teams[0];
     const tie = winners.length > 1 && this.teamMode.id === 'ffa';
-    const title = tie ? 'Égalité au sommet !' : this.teamMode.id === 'ffa' ? winners[0].def.name + ' remporte la couronne !' : TEAM_INFO[topTeam].name + ' remporte la couronne !';
+    const prize = this.opts.cup ? 'la ' + this.opts.cup.name : 'la couronne';
+    const title = tie ? 'Égalité au sommet !' : (this.teamMode.id === 'ffa' ? winners[0].def.name : TEAM_INFO[topTeam].name) + ' remporte ' + prize + ' !';
+    // Coupe gagnée par un joueur de cet appareil : trophée enregistré + 100 pièces.
+    let cupBonus = 0;
+    if (this.opts.cup && !tie && !this.cupDone && winners.some((f) => this.isLocalHuman(f))) {
+      this.cupDone = true;
+      cupWins.add(this.opts.cup.id);
+      cupBonus = CUP_BONUS;
+      wallet.add('or', cupBonus);
+      setTimeout(() => { sfx.crown(); this.app.toast('Trophée gagné : ' + this.opts.cup.name + ' ! +' + CUP_BONUS + ' pièces d\'or'); }, 1600);
+      const nb = badges.check({});
+      nb.forEach((b, i) => setTimeout(() => { sfx.crown(); this.app.toast('Badge débloqué : ' + b.name + (b.coins ? ' (+' + b.coins + ' pièces d\'or)' : '')); }, 4200 + i * 2700));
+    }
     // Classé : points selon la place du joueur (égalités partagées).
     let rk = null;
     if (this.opts.ranked && !this.rankedDone) {
@@ -476,7 +496,7 @@ export class MatchScreen {
       h('span', {}, this.sideName(t)),
       h('b', {}, this.points.get(t) + ' pts'))));
     this.podiumEl = h('div', { class: 'podium-ui' },
-      h('div', { class: 'pod-title' }, h('small', {}, 'Fin du combat'), h('span', {}, title), bonus ? h('em', { class: 'pod-bonus' }, 'Bonus couronne : +' + bonus + ' pièces d\'or') : null,
+      h('div', { class: 'pod-title' + (title.length > 34 ? ' long' : '') }, h('small', {}, 'Fin du combat'), h('span', {}, title), bonus ? h('em', { class: 'pod-bonus' }, 'Bonus couronne : +' + bonus + ' pièces d\'or') : null,
         rk ? (this.rkEl = h('em', { class: 'rk-pod' }, this.rkText(rk))) : null),
       h('div', { class: 'pod-side' }, list, this.podiumMenu.el, this.emoteHint()));
     this.app.ui.appendChild(this.podiumEl);
@@ -487,7 +507,7 @@ export class MatchScreen {
   updatePodium(dt) {
     const fx = this.app.fx;
     this.crown.rotation.y += dt;
-    this.crown.position.y = 5.5 + Math.sin(this.phaseT * 2) * 0.15;
+    if (!this.opts.cup) this.crown.position.y = this.crownY + Math.sin(this.phaseT * 2) * 0.15;
     for (const f of this.podiumFighters) {
       if (f.podiumStep === 0) f.victory += dt;
       else if (f.podiumStep < 3 && this.phaseT > 2.5) f.victory = f.victory == null ? 0 : f.victory + dt * 0.6;

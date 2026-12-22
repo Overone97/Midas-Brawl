@@ -53,7 +53,7 @@ export class MenuList {
 
   change(d) {
     const it = this.current;
-    if (!it.options) return;
+    if (!it.options || it.disabled) return;
     it.value = (it.value + d + it.options.length) % it.options.length;
     sfx.move();
     it.onChange && it.onChange(it.value);

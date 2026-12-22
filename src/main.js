@@ -1,4 +1,5 @@
 // Point d'entrée : crée le moteur, les écrans et la boucle principale.
+import { cupOpts } from './modes/cups.js';
 import { Stage } from './engine/stage.js';
 import { FX } from './engine/fx.js';
 import { input } from './input/input.js';
@@ -92,6 +93,7 @@ if (demo) {
     chaos: Number(params.get('chaos') || 0),
     forceMod: params.get('mod'),
     crownFirst: !!params.get('crown'),
+    ...(cupOpts(params.get('cup')) || {}),
   }));
 } else if (params.get('pad')) {
   // Ce téléphone devient une manette pour l'écran du jeu.

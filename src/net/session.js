@@ -6,6 +6,7 @@
 import { input } from '../input/input.js';
 import { ROSTER } from '../characters/roster.js';
 import { GAMES } from '../minigames/index.js';
+import { cupOpts } from '../modes/cups.js';
 import { TEAM_MODES, ROUNDS, CHAOS_EVERY } from '../ui/setup.js';
 import { MatchScreen } from '../modes/versus.js';
 import { makeRng, withRng } from '../engine/util.js';
@@ -30,7 +31,7 @@ export class NetSession {
     this.link = link;
     this.code = code;
     this.myIdx = role === 'host' ? 0 : -1;
-    this.lobby = { code, cfg: { game: 0, variant: 0, rounds: 1, teams: 0, bots: settings.botLevel, chaos: 0 }, slots: [null, null, null, null], peers: [] };
+    this.lobby = { code, cfg: { game: 0, variant: 0, rounds: 1, teams: 0, bots: settings.botLevel, chaos: 0, cup: 0 }, slots: [null, null, null, null], peers: [] };
     this.mode = 'lobby';
     this.listeners = new Set();
     this.held = new Map(); // clé "owner:dev" -> état des commandes
@@ -178,6 +179,7 @@ export class NetSession {
     const opts = {
       games: c.game === 0 ? null : [GAMES[c.game - 1]],
       variant: c.variant, rounds: ROUNDS[c.rounds], teamMode: TEAM_MODES[c.teams], botLevel: c.bots, chaos: CHAOS_EVERY[c.chaos | 0], net: this,
+      ...(cupOpts(c.cup) || {}),
     };
     this.local = new Map(); // dev local -> état « appuyé » accumulé
     withRng(this.rng, () => this.app.go(new MatchScreen(opts)));

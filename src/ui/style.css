@@ -477,3 +477,9 @@ body.phone-mode #gl, body.phone-mode #ui { display: none; }
 .ch-board .lb-pos { width: 22px; opacity: .7; } .ch-board .lb-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ch-board b { color: #ffe27a; }
 .rr-challenge { text-align: center; margin-top: 10px; font: 30px var(--font); color: #ffe27a; text-shadow: 0 3px 0 var(--ink); }
 .rr-challenge small { display: block; font: 600 14px system-ui; color: var(--cream); text-shadow: none; }
+.cup-card { border-color: var(--cc); }
+.cup-games { margin: 0 0 10px; padding-left: 26px; font: 18px/1.5 var(--font); }
+.cup-games li::marker { color: var(--cc); }
+.cup-won { color: var(--gold2); font: 16px var(--font) !important; }
+.pod-title.long span { font-size: 46px; }
+.menu-item.option.disabled { opacity: .38; }
