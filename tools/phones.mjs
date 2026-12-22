@@ -3,7 +3,7 @@
 import { createRequire } from 'node:module';
 import { startMock } from './rt-mock.mjs';
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
-const out = process.argv[2] || '/tmp/mb-phone';
+const out = process.argv.slice(2).find((a) => !a.startsWith('--')) || '/tmp/mb-phone';
 const relay = process.argv.includes('--relay');
 const mock = startMock(4012);
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-features=WebRtcHideLocalIpsWithMdns'] });
