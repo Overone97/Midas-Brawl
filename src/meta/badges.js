@@ -17,7 +17,7 @@ export const BADGES = [
   { id: 'fidele', name: 'Fidèle', desc: 'Ouvrir le coffre du jour 7 jours de suite', coins: 150, test: () => (store.get('daily', {}).best || 0) >= 7 },
   { id: 'coupe', name: 'Porteur de trophée', desc: 'Remporter une coupe de Midas', coins: 120, test: () => Object.keys(store.get('cups', {})).length >= 1 },
   { id: 'collection', name: 'Collectionneur', desc: 'Remporter les 6 coupes de Midas', coins: 300, test: () => Object.keys(store.get('cups', {})).length >= 6 },
-  { id: 'globe', name: 'Globe-trotteur', desc: 'Jouer les 25 mini-jeux', coins: 200, test: () => (store.get('played', []).length >= 25) },
+  { id: 'globe', name: 'Globe-trotteur', desc: 'Jouer les 28 mini-jeux', coins: 200, test: () => (store.get('played', []).length >= 28) },
 ];
 
 export const badges = {
