@@ -561,7 +561,7 @@ body.touch .shop2 .sh-panel { left: max(12px, var(--sl)); }
 @media (max-height: 350px) { .sh-info .sh-luxe { display: none; } .sh-star { font-size: 10px; padding: 2px 4px; } .sh-goal { min-width: 0; } .sh-goal span { font-size: 11px; } }
 /* Pseudo et crayon (Classé, Classement, Profil) */
 .rk-title { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
-.nt { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; vertical-align: middle; }
+.nt { position: relative; display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; vertical-align: middle; }
 .nt-btn { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; padding: 4px 6px 4px 10px; border: 2px solid #ffffff40; border-radius: 10px; background: #0003; color: inherit; font: 20px var(--font); cursor: pointer; }
 .nt-btn:hover, .nt-btn:focus-visible { border-color: #ffcf3a; }
 .nt-btn.todo { border-color: #ffcf3a; color: #ffe27a; }
@@ -571,3 +571,5 @@ body.touch .shop2 .sh-panel { left: max(12px, var(--sl)); }
 .nt .ct-input { width: 190px; }
 .lb-row .nt-btn { font-size: 18px; padding: 0 3px 0 6px; } .lb-row .nt-pen { width: 24px; height: 24px; }
 .lb-row .nt .ct-input { width: 150px; padding: 2px 8px; font-size: 18px; }
+.nt-err { position: absolute; z-index: 5; top: calc(100% + 4px); right: 0; width: max-content; max-width: 260px; padding: 6px 10px; border-radius: 8px; background: #a3202c; color: #fff; font: 600 14px system-ui; white-space: normal; }
+.lb-row .nt-err, .pf-name .nt-err { right: auto; left: 0; }

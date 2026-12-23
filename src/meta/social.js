@@ -5,6 +5,7 @@
 //   3 parties, tous deux reçoivent la tenue Or rose (le parrain la reçoit
 //   par le canal de présence, quand ils sont en ligne en même temps).
 import { store } from '../engine/util.js';
+import { cleanName } from './profile.js';
 import { gameById } from '../minigames/index.js';
 import { CHAOS_MODS } from '../modes/chaos.js';
 import { ROSTER } from '../characters/roster.js';
@@ -29,7 +30,7 @@ export const defi = {
       const ok = (id) => ROSTER.some((r) => r.id === id);
       const rivals = (Array.isArray(d.r) ? d.r : []).filter(ok).slice(0, 3);
       while (rivals.length < 3) rivals.push(ROSTER[rivals.length * 3].id);
-      return { G, mod, rivals, char: ok(d.c) ? d.c : ROSTER[0].id, score: Math.max(0, Math.min(1400, Math.round(Number(d.s) || 0))), name: String(d.n || 'Un ami').replace(/[<>]/g, '').slice(0, 16) };
+      return { G, mod, rivals, char: ok(d.c) ? d.c : ROSTER[0].id, score: Math.max(0, Math.min(1400, Math.round(Number(d.s) || 0))), name: cleanName(d.n) || 'Un ami' };
     } catch { return null; }
   },
   link({ G, ...d }) { void G; return base() + '?defi=' + this.encode(d); },

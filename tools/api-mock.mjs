@@ -1,6 +1,9 @@
 // Faux serveur du classement en ligne (mêmes règles que la migration
 // orbiluce 008_midas_brawl.sql) pour tester sans Internet.
 import http from 'node:http';
+import { isRude } from '../src/meta/rude.js';
+
+const clean = (n) => (n && !isRude(n) ? n : '') || 'Aventurier';
 
 export function startApiMock(port = 4020) {
   const players = new Map(); // secret -> joueur
@@ -15,9 +18,9 @@ export function startApiMock(port = 4020) {
   const fns = {
     midas_join({ p_secret, p_code, p_name, p_pts }) {
       const r = players.get(p_secret);
-      if (r) { r.name = p_name || 'Aventurier'; return view(r); }
+      if (r) { r.name = clean(p_name); return view(r); }
       if ([...players.values()].some((o) => o.code === p_code)) return { error: 'code_pris' };
-      const n = { code: p_code, name: p_name || 'Aventurier', pts: Math.min(300, Math.max(0, p_pts | 0)), played: 0, wins: 0, guard: false, last: 0 };
+      const n = { code: p_code, name: clean(p_name), pts: Math.min(300, Math.max(0, p_pts | 0)), played: 0, wins: 0, guard: false, last: 0 };
       players.set(p_secret, n);
       return view(n);
     },

@@ -7,8 +7,8 @@ import { MenuList } from './menu.js';
 import { buildLobby } from './lobby3d.js';
 import { hints } from './screens.js';
 import { RealtimeChannel, realtimeConfig } from '../net/realtime.js';
-import { profile, cleanName } from '../meta/profile.js';
-import { saveName } from './nametag.js';
+import { profile, cleanName, nameRefused } from '../meta/profile.js';
+import { saveName, NAME_REFUSED } from './nametag.js';
 import { store } from '../engine/util.js';
 import { sfx, music } from '../audio/audio.js';
 import { referral, shareLink, SITE, REF_GAMES } from '../meta/social.js';
@@ -134,8 +134,11 @@ export class ContactsScreen {
     music.play('menu');
     const me = profile.get();
     this.nameField = h('input', { class: 'ct-input', maxlength: '16', placeholder: 'Ton pseudo', autocomplete: 'off', spellcheck: 'false' });
-    this.nameField.value = me.name;
-    this.nameField.addEventListener('change', () => { this.nameField.value = saveName(this.nameField.value).name; });
+    this.nameField.value = profile.chosen;
+    this.nameField.addEventListener('change', () => {
+      if (nameRefused(this.nameField.value)) { sfx.locked(); this.nameField.value = profile.chosen; this.say(NAME_REFUSED, true); return; }
+      this.nameField.value = saveName(this.nameField.value).name;
+    });
     this.addField = h('input', { class: 'ct-input code', maxlength: '6', placeholder: 'CODE AMI', autocomplete: 'off', spellcheck: 'false' });
     this.addField.addEventListener('input', () => { this.addField.value = cleanFriend(this.addField.value); });
     const addBtn = h('button', { class: 'ol-copy', type: 'button' }, 'Ajouter');
