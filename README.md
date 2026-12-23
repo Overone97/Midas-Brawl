@@ -25,7 +25,7 @@ Pause : Échap ou Start. Sur l'écran de sélection, chaque joueur rejoint en ap
   - But : Gardiens du Coffre (anneau qui attrape les balles)
   - Course et collecte : Peinture Dorée, Pluie de Pièces, Course du Trésor, Mât de Cocagne, Tape-Taupes
   - Réflexes : Mémoire du Roi, Réflexe Doré, Traîneau au Bord, Compte les Trésors
-  - Survie : Pomme Maudite, Pluie de Statues, Balai du Roi
+  - Survie : Pomme Maudite, La Grande Cavale (course d'obstacles), Balai du Roi
 - Mode **Combat libre** : mini-jeu, nombre de manches, équipes (chacun pour soi, 2 contre 2, 1 contre 3), niveau des bots. Points par manche et podium animé.
 - **Couronne de Midas** : dès la 2e manche, le meneur porte une couronne qui brille. Un rival qui le frappe la lui vole et gagne +1 point ; les bots visent le porteur.
 - **Roue du chaos** (réglable : toutes les 3 manches, à chaque manche, désactivée ; jamais en classé) : Gravité lunaire, Sol savonné, Tous géants, Mini-format, Turbo, Pièces doubles.
