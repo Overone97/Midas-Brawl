@@ -20,8 +20,11 @@ const get = (page, k) => page.evaluate((k) => JSON.parse(localStorage.getItem('m
 const key = async (page, ...ks) => { for (const k of ks) { await page.keyboard.press(k); await page.waitForTimeout(220); } };
 const shot = (page, n) => page.screenshot({ path: `${out}-${n}.jpg`, type: 'jpeg', quality: 82 });
 
+// Deuxième argument : ordi ou telephone, pour ne lancer qu'une moitié.
+const part = process.argv[3] || 'tout';
 // Un joueur d'avant la mise à jour : pièces, « Jade » déjà achetée, 9 victoires.
 const old = { wallet: { or: 600, gemmes: 0 }, skins: ['jade'], account: { xp: 900, matches: 20, wins: 9 }, lastChar: { charId: 'orso', skin: 'jade' } };
+if (part !== 'telephone') {
 const page = await open({ width: 1280, height: 720 }, old);
 await page.evaluate(() => { const a = window.__midas; a.go(a.screens.shop()); });
 await page.waitForTimeout(700);
@@ -38,7 +41,21 @@ assert.equal((await get(page, 'wallet')).or, 70);
 assert.ok(!(await get(page, 'skins')).includes('orso-myrtille'));
 await sel('lave'); await key(page, 'Space'); // premium : jamais achetable
 assert.ok(!(await get(page, 'skins')).includes('lave'));
+assert.ok(!/null|undefined/.test(await page.textContent('.sh-panel')));
+// Légendaires : 99 victoires en coupe, sans rien dépenser ; jamais payables.
+await sel('galaxie'); await page.waitForTimeout(900); await shot(page, 'legendaire');
+await key(page, 'Space');
+assert.ok(!(await get(page, 'skins')).includes('galaxie'));
+await page.evaluate(() => { localStorage.setItem('midas.cups', JSON.stringify({ pousse: 60, royale: 38 })); }); await key(page, 'Space');
+assert.ok(!(await get(page, 'skins')).includes('galaxie')); // 98 : pas encore
+await page.evaluate(() => { localStorage.setItem('midas.cups', JSON.stringify({ pousse: 60, royale: 39 })); }); await key(page, 'Space');
+assert.ok((await get(page, 'skins')).includes('galaxie')); assert.equal((await get(page, 'wallet')).cr ?? 9, 9); assert.equal((await get(page, 'wallet')).or, 70);
+await page.evaluate(() => { localStorage.setItem('midas.cups', JSON.stringify({ pousse: 12 })); });
+await sel('orso-polaire'); await key(page, 'Space');
+console.log('légendaires ok');
 await page.evaluate(() => window.__midas.screen.setTab(1));
+await sel('dragon'); await page.waitForTimeout(900); await shot(page, 'legendaire-chapeau'); await key(page, 'Space');
+assert.ok(!(await get(page, 'skins')).includes('h:dragon'));
 await sel('spartiate'); await key(page, 'Space'); // 8 couronnes
 assert.equal((await get(page, 'wallet')).cr, 1);
 assert.equal((await get(page, 'outfits')).orso, 'orso-polaire+spartiate');
@@ -68,8 +85,9 @@ await page.waitForTimeout(300); await page.evaluate(() => window.__midas.ff(9));
 assert.equal((await get(page, 'wallet')).cr, before + 2);
 await shot(page, 'podium');
 console.log('couronnes ok', before, '->', before + 2);
+}
 // Téléphones.
-for (const [n, vp] of [['tel-paysage', { width: 844, height: 390 }], ['tel-petit', { width: 667, height: 320 }]]) {
+if (part !== 'ordi') for (const [n, vp] of [['tel-paysage', { width: 844, height: 390 }], ['tel-petit', { width: 667, height: 320 }]]) {
   const p = await open(vp, { ...old, outfits: { orso: 'jade+cowboy' } }, { hasTouch: true, isMobile: true });
   await p.evaluate(() => { const a = window.__midas; a.go(a.screens.shop()); });
   await p.waitForTimeout(600);

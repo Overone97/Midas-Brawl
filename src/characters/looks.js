@@ -28,6 +28,9 @@ export const COMMON_LOOKS = {
   orrose: { pat: 'orrose', ps: 0.9, rim: ['#ffd0c8', 0.4], A: T({ m: 0.8, r: 0.22 }), B: { c: '#fff0ec', r: 0.35 }, C: met('#ffd0a0', 0.2), D: met('#d87a78', 0.28) },
   diamant: { pat: 'diamant', ps: 1.3, pg: 0.2, rim: ['#c8f4ff', 1.1], A: T({ c: '#8cc4ec', m: 0.45, r: 0.05 }), B: T({ c: '#5aa8f0', m: 0.5, r: 0.06 }), C: { c: '#dff4ff', g: 0.15, r: 0.1 }, D: T({ c: '#a088ff', m: 0.5, r: 0.06 }) },
   lave: { pat: 'lave', ps: 1.0, pg: 2.4, pulse: true, rim: ['#ff5a10', 0.7], A: T({ r: 0.85 }), B: T({ c: '#b09090', r: 0.8 }), C: { c: '#ff8a20', g: 0.9 }, D: { c: '#3a2222', d: '#ff5a10', r: 0.7 } },
+  // Légendaires : matière vivante (fx, dans paint.js) et aura (aura.js).
+  galaxie: { fx: 'galaxie', pat: 'nuit', tone: '#3a1f8a', rim: ['#8a6aff', 0.7], aura: 'planetes', A: T({ r: 0.35 }), B: T({ r: 0.3 }), C: { c: '#8affff', d: '#a86aff', g: 0.45, r: 0.25 }, D: T({ r: 0.35 }) },
+  prisme: { fx: 'prisme', pat: 'uni', tone: '#c9a4ff', rim: ['#ffffff', 0.35], aura: 'bulles', A: T({ m: 0.35, r: 0.12 }), B: T({ m: 0.45, r: 0.08 }), C: { c: '#4a3a86', d: '#1c1a48', m: 0.75, r: 0.14, g: 0.1 }, D: T({ m: 0.45, r: 0.08 }) },
 };
 
 // ---------- Couleurs propres à chaque aventurier ----------

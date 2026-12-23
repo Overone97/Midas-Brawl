@@ -38,7 +38,7 @@ Pause : Échap ou Start. Sur l'écran de sélection, chaque joueur rejoint en ap
 - **Amis** : pseudo et code ami, amis en ligne, invitation dans un salon (pas de discussion, rien enregistré sur un serveur).
 - **Téléphone-manette** : un QR code s'affiche à la sélection des persos ; chaque ami le scanne et son téléphone devient une manette (joystick, A, B), jusqu'à 4.
 - **Classement en ligne** : vrais joueurs du mode Classé (base Supabase partagée avec Orbiluce, objets `midas_*`, migration `orbiluce/supabase/migrations/008_midas_brawl.sql`) ; points calculés par le serveur.
-- **Boutique** : cabine d'essayage. Couleurs (4 par perso dans `src/characters/looks.js`, plus les communes) et 19 chapeaux 3D (`hats.js`, réglage par tête dans `heads.js`), en pièces d'or ou en **couronnes** (gagnées en remportant des combats). Zones de couleur : `assets/masks/`, générées par `tools/skinmask.py`. 2 tenues premium en gemmes (achat de gemmes pas encore ouvert).
+- **Boutique** : cabine d'essayage. Couleurs (4 par perso dans `src/characters/looks.js`, plus les communes) et 19 chapeaux 3D (`hats.js`, réglage par tête dans `heads.js`), en pièces d'or ou en **couronnes** (gagnées en remportant des combats). Zones de couleur : `assets/masks/`, générées par `tools/skinmask.py`. Légendaires (2 tenues animées, `paint.js` et `aura.js`, et 2 chapeaux) : 99 victoires en Coupe de Midas ; le prix de 2,99 € est affiché, sans paiement. 2 tenues premium en gemmes (achat de gemmes pas encore ouvert).
 
 ## Version PC (Windows)
 

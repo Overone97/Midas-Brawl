@@ -545,3 +545,17 @@ body.phone-mode #gl, body.phone-mode #ui { display: none; }
 /* Au doigt, le bouton retour commun suffit ; le panneau évite l'encoche. */
 body.touch .sh-back { display: none; }
 body.touch .shop2 .sh-panel { left: max(12px, var(--sl)); }
+
+/* Objets légendaires de la boutique */
+.sh-tile.vip { border-color: #ffd36a; background: linear-gradient(135deg, rgba(255, 90, 200, .42), rgba(120, 80, 255, .42) 50%, rgba(60, 210, 255, .42)); }
+.sh-star { position: absolute; top: -5px; left: 50%; transform: translateX(-50%); font: 12px/1 var(--font); padding: 3px 8px; border-radius: 8px; background: linear-gradient(#ffe7a0, #ffb52e); color: #3a1a08; white-space: nowrap; }
+.sh-tile.vip .sw, .sh-tile.vip img { margin-top: 6px; }
+.sh-price.duo { display: grid; justify-items: center; line-height: 1.15; padding: 2px 9px; color: #ffe27a; } .sh-price.duo i:not(.ic-cup) { font: 600 11px system-ui; color: #fff; opacity: .9; }
+.ic-cup { display: inline-block; width: 1em; height: 1em; margin-right: 4px; vertical-align: -.12em; } .ic-cup svg { display: block; width: 100%; height: 100%; }
+.sh-goal { position: relative; margin-top: 5px; height: 21px; border-radius: 11px; overflow: hidden; background: rgba(0, 0, 0, .45); min-width: 190px; } .sh-goal > i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #ff5ac8, #8a5aff, #3ac8ff); }
+.sh-goal span { position: relative; display: block; text-align: center; font: 13px/21px var(--font); color: #fff; white-space: nowrap; text-shadow: 0 1px 2px #000; } .sh-info > div:first-child { flex: 1; min-width: 0; }
+.sh-eur { flex: none; font: 17px/1.1 var(--font); color: #ffe9b0; text-align: center; } .sh-eur i { display: block; font: 600 12px system-ui; opacity: .8; }
+.sh-info .sh-luxe { min-height: 0; }
+.sw.fx-galaxie { background: radial-gradient(circle at 30% 30%, #fff 0 4%, transparent 6%), radial-gradient(circle at 70% 62%, #fff 0 3%, transparent 5%), radial-gradient(circle at 60% 35%, #ff4aa8, transparent 45%), radial-gradient(circle at 35% 70%, #2ac8ff, transparent 45%), #22106a; }
+.sw.fx-prisme { background: conic-gradient(#ff8ad8, #ffe07a, #7affc8, #7ab8ff, #c88aff, #ff8ad8); }
+@media (max-height: 350px) { .sh-info .sh-luxe { display: none; } .sh-star { font-size: 10px; padding: 2px 4px; } .sh-goal { min-width: 0; } .sh-goal span { font-size: 11px; } }

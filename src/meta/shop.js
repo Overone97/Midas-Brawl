@@ -4,6 +4,9 @@ import { store } from '../engine/util.js';
 import { CHAR_SKINS } from '../characters/looks.js';
 import { HATS, hatById } from '../characters/hats.js';
 
+// Victoires en Coupe de Midas à atteindre pour débloquer un objet légendaire.
+export const LEGEND = 99;
+
 export const SKINS = [
   { id: 'base', name: 'Tenue d\'origine', price: 0, cur: 'or' },
   { id: 'nuit', name: 'Nuit étoilée', price: 150, cur: 'or', hue: 0.66, sat: 0.55, light: 0.8, emissive: '#1a2a7a', ei: 0.25 },
@@ -17,6 +20,9 @@ export const SKINS = [
   { id: 'orrose', name: 'Or rose', price: 0, cur: 'or', exclusive: 'Parrainage : un ami venu par ton lien joue 3 parties', hue: 0.02, sat: 0.45, light: 1.05, metal: 0.75, rough: 0.25 },
   { id: 'diamant', name: 'Diamant', price: 300, cur: 'gemmes', premium: true, hue: 0.54, sat: 0.45, light: 1.3, metal: 0.55, rough: 0.05, emissive: '#bfefff', ei: 0.4 },
   { id: 'lave', name: 'Lave royale', price: 300, cur: 'gemmes', premium: true, hue: 0.03, sat: 0.9, light: 0.42, rough: 0.6, emissive: '#ff4a00', ei: 0.75 },
+  // Légendaires : 99 victoires en Coupe de Midas ; le prix en euros est seulement affiché (aucun paiement).
+  { id: 'galaxie', name: 'Mangeur de galaxies', price: 99, cur: 'coupes', eur: '2,99 €', luxe: 'Des étoiles naissent sur lui et des planètes lui tournent autour.' },
+  { id: 'prisme', name: 'Chrome arc-en-ciel', price: 99, cur: 'coupes', eur: '2,99 €', luxe: 'Du métal liquide qui change de couleur et souffle des bulles.' },
   // Couleurs propres à un seul aventurier (char) : src/characters/looks.js.
   ...CHAR_SKINS,
 ];
@@ -43,6 +49,8 @@ export const wallet = {
   get gemmes() { return store.get('wallet', blank).gemmes; },
   // Première fois : les victoires déjà remportées rapportent chacune une couronne (20 au plus).
   get cr() { const w = store.get('wallet', blank); return w.cr ?? Math.min(20, (store.get('account', {}) || {}).wins | 0); },
+  // Victoires en Coupe de Midas : un palier à atteindre, jamais dépensé.
+  get coupes() { return Object.values(store.get('cups', {})).reduce((a, b) => a + b, 0); },
   add(cur, n) {
     const w = { ...store.get('wallet', blank), cr: this.cr };
     w[cur] = Math.max(0, (w[cur] || 0) + n);
@@ -63,7 +71,7 @@ export const wallet = {
     if (it.exclusive) return 'exclusive';
     if (it.premium || it.cur === 'gemmes') return 'premium';
     if (this[it.cur] < it.price) return 'poor';
-    this.add(it.cur, -it.price);
+    if (it.cur !== 'coupes') this.add(it.cur, -it.price);
     store.set('skins', [...store.get('skins', []), key]);
     return 'ok';
   },

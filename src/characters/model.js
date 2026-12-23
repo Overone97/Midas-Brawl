@@ -7,7 +7,8 @@ import { TAU, damp, lerp, clamp, nativeRandom } from '../engine/util.js';
 import { skinById, splitOutfit } from '../meta/shop.js';
 import { SKIN_LOOKS, getTex, buildAccessory } from './skins.js';
 import { MODELS } from './assets.js';
-import { paintAsset } from './paint.js';
+import { paintAsset, paintCap } from './paint.js';
+import { Aura } from './aura.js';
 import { lookOf, PAT_TONE } from './looks.js';
 import { HatModel, hatById } from './hats.js';
 import { HEADS, headGeometry } from './heads.js';
@@ -1008,12 +1009,14 @@ export class CharacterModel {
   tintCap() {
     if (!this.skull) return;
     const H = HEADS[this.def.id].cap, look = lookOf(this.skin), z = look && H.zone && look[H.zone];
-    this.capColor = new THREE.Color(z ? (z.p && !look.pc ? PAT_TONE[look.pat] : z.c || z) : H.c);
+    paintCap(this.skull.material, look, this.bodyMat);
+    this.capColor = new THREE.Color(z ? (z.p && !look.pc ? look.tone || PAT_TONE[look.pat] : z.c || z) : H.c);
   }
 
   dispose() {
     this.mats.forEach((m) => m.dispose());
     if (this.headwear) this.headwear.dispose();
+    if (this.aura) this.aura.dispose();
     if (this.skull) this.skull.material.dispose();
   }
 
@@ -1034,6 +1037,12 @@ export class CharacterModel {
     let sk = skinById(id);
     if (sk.char && sk.char !== this.def.id) sk = skinById('base'); // couleur d'un autre perso
     this.skin = sk.id;
+    const aura = (lookOf(sk.id) || {}).aura || '';
+    if ((this.aura ? this.aura.kind : '') !== aura) {
+      if (this.aura) this.aura.dispose();
+      this.aura = aura ? new Aura(aura) : null;
+      if (aura) this.root.add(this.aura.group);
+    }
     // Vrais modèles : couleurs, matières et motifs par zones (looks.js).
     if (this.bodyMat) { paintAsset(this.bodyMat, this.def.id, lookOf(sk.id), vivid); return; }
     const look = SKIN_LOOKS[sk.id] || (sk.look && { tint: sk.look });
@@ -1119,6 +1128,8 @@ export class CharacterModel {
       if (a.flick) a.o.children.forEach((c, i) => { c.scale.y = 0.8 + 0.35 * Math.abs(Math.sin(this.t * 9 + i * 1.7)); });
     }
     const pu = this.bodyMat && this.bodyMat.userData.look && this.bodyMat.userData.look.pulse;
+    if (this.bodyMat && this.bodyMat.userData.paint && !s.statue) this.bodyMat.userData.paint.uTime.value = this.t;
+    if (this.aura) this.aura.update(dt, s.statue || this.gold > 0.5, this.airK);
     if (pu) this.bodyMat.userData.paint.uPulse.value = 0.8 + 0.3 * Math.sin(this.t * 3);
     if (this.skin === 'lave' && this.gold < 0.5) for (const m of this.mats) if (m.userData.pulse) m.emissiveIntensity = m.userData.orig.ei * (0.75 + 0.35 * Math.sin(this.t * 3));
     if (this.headwear) this.headwear.update(dt, { frozen: s.statue, speed: s.speed || 0 });

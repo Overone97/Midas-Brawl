@@ -3,7 +3,7 @@
 // jouant) ou couronnes (gagnées en remportant des combats). Les tenues en
 // gemmes sont visibles mais leur achat n'est pas ouvert.
 import * as THREE from 'three';
-import { h, crownIcon } from './dom.js';
+import { h, crownIcon, cupIcon } from './dom.js';
 import { hints } from './screens.js';
 import { skinsFor, splitOutfit, joinOutfit, hatKey, wallet } from '../meta/shop.js';
 import { HATS } from '../characters/hats.js';
@@ -21,6 +21,7 @@ const zoneColor = (z) => (z ? z.c || z : null);
 // Pastille d'une couleur : ses teintes en parts, comme un petit nuancier.
 function swatch(id, char) {
   const L = lookOf(id);
+  if (L && L.fx) return h('span', { class: 'sw fx-' + L.fx });
   if (!L) return h('span', { class: 'sw base', style: { '--a': ROSTER.find((r) => r.id === char).color } });
   const pc = L.pat && !L.pc ? PAT_TONE[L.pat] : L.pc;
   const c = ['A', 'B', 'C', 'D'].map((k) => (L[k] && L[k].p && !L.pc ? pc : zoneColor(L[k]))).filter(Boolean);
@@ -90,7 +91,7 @@ export class ShopScreen {
   get worn() { return splitOutfit(wallet.outfit(this.id)); }
   items() {
     return this.tab
-      ? [{ id: '', name: 'Sans chapeau', price: 0, key: 'base' }, ...HATS.map((x) => ({ ...x, key: hatKey(x.id) }))]
+      ? [{ id: '', name: 'Sans chapeau', price: 0, key: 'base' }, ...HATS.map((x) => ({ ...x, key: hatKey(x.id) })).sort((a, b) => !!b.luxe - !!a.luxe)]
       // Ses couleurs à lui d'abord, puis les tenues communes.
       : skinsFor(this.id).map((s) => ({ ...s, key: s.id })).sort((a, b) => rank(a) - rank(b));
   }
@@ -129,8 +130,10 @@ export class ShopScreen {
 
   focus(i) { this.row = 2; if (i === this.sel) return; this.sel = i; this.dress(); this.render(); }
 
-  priceTag(it) {
+  priceTag(it, tile = false) {
     if (wallet.owns(it.key)) return h('span', { class: 'sh-price own' }, 'À toi');
+    if (it.eur && tile) return h('span', { class: 'sh-price duo' }, h('span', {}, cupIcon(), Math.min(it.price, wallet.coupes) + '/' + it.price), h('i', {}, 'ou ' + it.eur));
+    if (it.cur === 'coupes') return null;
     if (it.exclusive) return h('span', { class: 'sh-price ex' }, 'À gagner');
     if (it.premium) return h('span', { class: 'sh-price gem' }, 'Bientôt');
     return it.cur === 'cr' ? h('span', { class: 'sh-price cr' }, crownIcon(), it.price) : h('span', { class: 'sh-price or' }, '● ' + it.price);
@@ -145,9 +148,9 @@ export class ShopScreen {
     [...this.tabs.children].forEach((b, i) => { b.className = (i === this.tab ? 'on' : '') + (this.row === 1 && i === this.tab ? ' focus' : ''); });
     const scroll = this.grid.scrollTop;
     this.grid.replaceChildren(...this.list.map((x, i) => {
-      const el = h('button', { type: 'button', class: 'sh-tile' + (i === this.sel ? ' sel' : '') + (i === this.sel && this.row === 2 ? ' focus' : '') + (x.id === on ? ' worn' : '') + (x.cur === 'cr' ? ' lux' : '') },
+      const el = h('button', { type: 'button', class: 'sh-tile' + (i === this.sel ? ' sel' : '') + (i === this.sel && this.row === 2 ? ' focus' : '') + (x.id === on ? ' worn' : '') + (x.cur === 'cr' || x.luxe ? ' lux' : '') + (x.luxe ? ' vip' : '') },
         this.tab ? (x.id ? h('img', { src: hatPics[x.id] || '', alt: '' }) : h('span', { class: 'sw none' })) : swatch(x.id, this.id),
-        h('small', {}, x.name), x.id === on ? h('span', { class: 'sh-price on' }, 'Porté') : this.priceTag(x));
+        h('small', {}, x.name), x.id === on ? h('span', { class: 'sh-price on' }, 'Porté') : this.priceTag(x, true), x.luxe ? h('em', { class: 'sh-star' }, '★ Légendaire') : null);
       // Souris : survoler essaie, cliquer achète. Doigt : un premier appui essaie.
       el.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && this.sel !== i) { sfx.move(); this.focus(i); } });
       el.addEventListener('click', () => { if (this.sel === i) this.act(); else { sfx.move(); this.focus(i); } });
@@ -157,9 +160,13 @@ export class ShopScreen {
     const t = this.grid.children[this.sel];
     if (t && this.row === 2) { const a = t.offsetTop - 8, b = t.offsetTop + t.offsetHeight + 8; if (a < this.grid.scrollTop) this.grid.scrollTop = a; else if (b > this.grid.scrollTop + this.grid.clientHeight) this.grid.scrollTop = b - this.grid.clientHeight; }
     const own = wallet.owns(it.key), worn = it.id === on, poor = !own && !it.exclusive && !it.premium && wallet[it.cur] < it.price;
-    const label = worn ? 'Tenue portée ✓' : own ? 'Porter' : it.exclusive ? 'À gagner' : it.premium ? 'Bientôt disponible' : 'Acheter';
+    const label = worn ? 'Tenue portée ✓' : own ? 'Porter' : it.exclusive ? 'À gagner' : it.premium ? 'Bientôt disponible' : it.cur === 'coupes' ? (poor ? 'Verrouillé' : 'Débloquer') : 'Acheter';
     const say = this.msg || (it.exclusive && !own ? it.exclusive : it.premium && !own ? 'Tenue en gemmes : l\'achat n\'est pas encore ouvert.' : poor ? (it.cur === 'cr' ? 'Il te manque ' + (it.price - wallet.cr) + ' couronne' + (it.price - wallet.cr > 1 ? 's' : '') + ' : gagne des combats !' : 'Il te manque ' + (it.price - wallet.or) + ' pièces d\'or.') : it.char ? 'Rien que pour ' + c.name + '.' : this.tab ? 'Pour tous tes aventuriers.' : it.id === 'base' ? 'Ses couleurs de naissance.' : 'Pour tous tes aventuriers.');
-    this.info.replaceChildren(h('div', {}, h('b', {}, it.name), h('p', { class: 'shop-status' }, say)),
+    // Légendaire : le prix en euros est écrit, mais rien ne peut encore être payé.
+    const euro = it.eur && !own ? h('small', { class: 'sh-eur' }, 'ou ' + it.eur, h('i', {}, 'bientôt')) : null;
+    const won = Math.min(it.price, wallet.coupes);
+    this.info.replaceChildren(h('div', {}, h('b', {}, it.name), it.luxe ? h('p', { class: 'sh-luxe' }, it.luxe) : null, it.luxe && !own ? h('div', { class: 'sh-goal' }, h('i', { style: { width: (won / it.price) * 100 + '%' } }), h('span', {}, cupIcon(), won + ' / ' + it.price + ' Coupes de Midas gagnées')) : null,
+      it.luxe && !this.msg ? null : h('p', { class: 'shop-status' }, say)), euro || '',
       h('button', { type: 'button', class: 'sh-act' + (worn || poor || (!own && (it.exclusive || it.premium)) ? ' off' : ''), onClick: () => this.act() }, label, !own && !it.exclusive && !it.premium ? this.priceTag(it) : null));
   }
 
@@ -218,4 +225,4 @@ export class ShopScreen {
   exit() { this.el.remove(); if (this.model) this.model.dispose(); }
 }
 
-function rank(s) { return s.id === 'base' ? 0 : s.char ? 1 : s.premium ? 4 : s.exclusive ? 3 : 2; }
+function rank(s) { return s.id === 'base' ? 0 : s.luxe ? 0.5 : s.char ? 1 : s.premium ? 4 : s.exclusive ? 3 : 2; }

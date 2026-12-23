@@ -280,6 +280,8 @@ export const SKIN_LOOKS = {
   royal: { map: 'royal', emap: 'royalE', ei: 0.6, metal: 0.25, rough: 0.55, face: '#ffe0c8', acc: 'couronne' },
   eclat: { map: 'eclat', metal: 0.7, rough: 0.2, face: '#fff4dc', faceMetal: 0.3, emissive: '#ffe9a8', ei: 0.25, acc: 'laurier' },
   orrose: { map: 'orrose', metal: 0.8, rough: 0.25, face: '#ffe2d8', faceMetal: 0.3, acc: 'couronne' },
+  galaxie: { map: 'nuit', emap: 'nuitE', ei: 1.8, metal: 0.2, rough: 0.35, face: '#b8a0ff', acc: 'lune' },
+  prisme: { map: 'diamant', emap: 'diamantE', ei: 1, metal: 0.7, rough: 0.06, face: '#f4dcff', acc: 'cristaux' },
   lave: { map: 'lave', emap: 'laveE', ei: 1.6, metal: 0.1, rough: 0.8, face: '#5a3a34', pulse: true, acc: 'flammes' },
 };
 

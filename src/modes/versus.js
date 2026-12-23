@@ -13,7 +13,7 @@ import { decorCrown } from '../minigames/decor.js';
 import { music, sfx, cry, trackFor } from '../audio/audio.js';
 import { isTouch } from '../engine/device.js';
 import { store, pick } from '../engine/util.js';
-import { wallet, ROUND_COINS, PODIUM_BONUS, crownsFor } from '../meta/shop.js';
+import { wallet, LEGEND, ROUND_COINS, PODIUM_BONUS, crownsFor } from '../meta/shop.js';
 import { ranked, rankOf } from '../meta/ranked.js';
 import { rankOnline } from '../net/rankonline.js';
 import { LOOT_VALUE } from '../minigames/base.js';
@@ -538,6 +538,9 @@ export class MatchScreen {
       cupBonus = CUP_BONUS;
       wallet.add('or', cupBonus);
       setTimeout(() => { sfx.crown(); this.app.toast('Trophée gagné : ' + this.opts.cup.name + ' ! +' + CUP_BONUS + ' pièces d\'or'); }, 1600);
+      // Les objets légendaires de la boutique demandent 99 victoires en coupe.
+      const n = wallet.coupes;
+      if (n <= LEGEND) setTimeout(() => this.app.toast(n === LEGEND ? '99 coupes ! Les objets légendaires t\'attendent en boutique.' : 'Objets légendaires : ' + n + ' / ' + LEGEND + ' coupes gagnées'), 7000);
       const nb = badges.check({});
       nb.forEach((b, i) => setTimeout(() => { sfx.crown(); this.app.toast('Badge débloqué : ' + b.name + (b.coins ? ' (+' + b.coins + ' pièces d\'or)' : '')); }, 4200 + i * 2700));
     }

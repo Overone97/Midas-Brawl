@@ -17,6 +17,7 @@ const ss = (a, b, x) => { const t = min(1, max(0, (x - a) / (b - a))); return t 
 const wob = (x, y, z) => sin(x * 3.1 + y * 1.7) * 0.5 + sin(y * 4.3 + z * 2.9 + 1) * 0.3 + sin(z * 5.7 + x * 3.7 + 2) * 0.2;
 
 // ---------- Atelier ----------
+const GLOW = { lum: 1, rayon: 1, verre: 1 }; // matières sans contour ni ombre
 class Hat {
   constructor() { this.groups = { base: [] }; this.movers = []; this.cur = 'base'; }
   // Matières : mat (feutre, tissu), sat (satiné), or (métal), lum (lumineux).
@@ -44,7 +45,7 @@ class Hat {
       const byKind = {};
       for (const [kind, g] of this.groups[k]) (byKind[kind] = byKind[kind] || []).push(g);
       out[k] = Object.entries(byKind).map(([kind, list]) => [kind, share(mergeGeometries(list))]);
-      const solid = this.groups[k].filter(([kind, , line]) => kind !== 'lum' && line).map(([, g]) => { const c = g.clone(); c.deleteAttribute('color'); return c; });
+      const solid = this.groups[k].filter(([kind, , line]) => !GLOW[kind] && line).map(([, g]) => { const c = g.clone(); c.deleteAttribute('color'); return c; });
       if (solid.length) out[k].hull = share(hull(mergeGeometries(solid)));
     }
     return { groups: out, movers: this.movers };
@@ -323,6 +324,105 @@ function flipIfDown(g) { // visière : dessus vers le haut, dessous vers le bas
   return g;
 }
 
+// ---------- Légendaires ----------
+Object.assign(MODELS, {
+  // Bébé dragon : il bat des ailes, regarde autour de lui et crache du feu.
+  dragon(h) {
+    const body = '#18b88a', dk = '#0b6a62', lt = '#5cf0b0', belly = '#ffe08a', wing = '#8a3ae0', wing2 = '#ff5ab0';
+    const skin = (x, y, z) => mix(dk, y > 0.3 ? lt : body, 0.62 + y * 0.45 + wob(x * 5, y * 5, z * 5) * 0.16);
+    // Corps assis, ventre doré à écailles
+    h.add('sat', ball(1, 32, 24), skin, { p: [0, 0.58, -0.05], s: [0.6, 0.62, 0.62], warp: (v) => { v.z -= max(0, v.y) * 0.12; } });
+    h.add('sat', ball(1, 28, 24), (x, y) => (sin(y * 24) > 0.55 ? '#e8a83a' : belly), { p: [0, 0.54, 0.1], s: [0.43, 0.54, 0.54] });
+    h.add('sat', horn([[0, 0.85, 0], [0, 1.15, 0.05], [0, 1.4, 0.16]], (t) => 0.36 - t * 0.08, 14, 18), skin);
+    for (const s of [-1, 1]) {
+      h.add('sat', ball(1, 20, 14), skin, { p: [s * 0.5, 0.3, 0.12], s: [0.26, 0.32, 0.42] });
+      h.add('sat', ball(1, 18, 12), body, { p: [s * 0.52, 0.09, 0.5], s: [0.2, 0.11, 0.28] });
+      for (const q of [-1, 0, 1]) h.add('sat', cone(0.05, 0.15, 8), '#fff6dc', { p: [s * 0.52 + q * 0.11, 0.07, 0.79], r: [PI / 2, 0, 0] });
+      h.add('sat', horn([[s * 0.42, 0.85, 0.32], [s * 0.5, 0.68, 0.6], [s * 0.3, 0.62, 0.72]], (t) => 0.1 - t * 0.025, 12, 10), body);
+    }
+    // Queue enroulée autour de la tête, pointe en cœur
+    const tail = []; for (let i = 0; i <= 12; i++) { const a = PI + i / 12 * 4.3; tail.push([sin(a) * (0.62 + 0.42 * ss(0, 4, i)), 0.24 - 0.16 * ss(0, 5, i) + 0.3 * ss(9, 12, i), cos(a) * (0.62 + 0.42 * ss(0, 4, i))]); }
+    h.add('sat', horn(tail, (t) => 0.25 * (1 - t) + 0.055, 60, 14), (x, y) => mix(dk, body, 0.55 + y));
+    const e = tail[12]; h.add('sat', cone(0.2, 0.4, 4), wing2, { p: [e[0], e[1] + 0.12, e[2]], r: [0, 0.6, 0], s: [1, 1, 0.45] });
+    // Crête dorée du dos
+    for (const [y, z, r, a] of [[1.32, -0.2, 0.12, -0.7], [1.08, -0.4, 0.15, -0.95], [0.78, -0.62, 0.17, -1.25], [0.46, -0.66, 0.14, -1.7]]) h.add('or', cone(r, r * 2.1, 4), GOLD, { p: [0, y, z], r: [a, 0, 0], s: [0.45, 1, 1] });
+    // Tête
+    const at = [0, 1.42, 0.14];
+    h.mover('tete', at, { look: 1 }, () => {
+      h.add('sat', ball(1, 32, 24), skin, { p: [0, 0.26, 0.08], s: [0.5, 0.45, 0.48] });
+      h.add('sat', ball(1, 28, 20), (x, y) => (y < -0.05 ? belly : mix(body, lt, 0.4 + y)), { p: [0, 0.13, 0.5], s: [0.36, 0.24, 0.34] });
+      h.add('sat', tube([[-0.27, 0.13, 0.68], [-0.13, 0.06, 0.81], [0, 0.08, 0.84], [0.13, 0.06, 0.81], [0.27, 0.13, 0.68]], 0.018, 20, 6), '#0a3a3a', { line: false });
+      for (const s of [-1, 1]) {
+        h.add('sat', ball(0.05, 10, 8), '#0a3a3a', { p: [s * 0.12, 0.26, 0.8], s: [1, 0.7, 0.6], line: false });
+        h.add('sat', ball(1, 20, 16), '#ffffff', { p: [s * 0.25, 0.42, 0.4], s: [0.165, 0.2, 0.13], r: [0, s * 0.35, 0] });
+        h.add('sat', ball(1, 18, 14), '#ff7a1a', { p: [s * 0.255, 0.41, 0.485], s: [0.115, 0.15, 0.07], r: [0, s * 0.35, 0], line: false });
+        h.add('sat', ball(1, 14, 12), '#1a0a20', { p: [s * 0.255, 0.41, 0.53], s: [0.05, 0.125, 0.04], r: [0, s * 0.35, 0], line: false });
+        h.add('lum', ball(0.036, 8, 6), '#ffffff', { p: [s * 0.255 - 0.045, 0.48, 0.555] });
+        h.add('or', horn([[s * 0.24, 0.62, 0], [s * 0.36, 0.86, -0.12], [s * 0.34, 1.06, -0.34]], (t) => 0.09 * (1 - t) + 0.012, 14, 10), GOLD2);
+        h.add('sat', cone(0.15, 0.46, 4), wing2, { p: [s * 0.58, 0.32, -0.06], r: [-0.4, 0, -s * 1.25], s: [1, 1, 0.35] });
+        h.add('sat', cone(0.035, 0.11, 8), '#ffffff', { p: [s * 0.17, 0.02, 0.76], r: [PI, 0, 0] });
+      }
+      for (const [y, z, r] of [[0.72, 0.16, 0.09], [0.7, -0.08, 0.11], [0.54, -0.32, 0.12]]) h.add('or', cone(r, r * 2.2, 4), GOLD, { p: [0, y, z], r: [-0.5 + z * 0.8, 0, 0], s: [0.45, 1, 1] });
+    });
+    h.mover('feu', at, { look: 1, fire: [0, 0.1, 0.86] }, () => {
+      for (const [r, L, c0, c1] of [[0.25, 1.05, '#ff3a0a', '#ff8a1a'], [0.17, 0.8, '#ff9a1a', '#ffd23a'], [0.09, 0.55, '#fff0a0', '#ffffff']]) h.add('lum', horn([[0, 0.1, 0.86], [0, 0.06, 0.86 + L * 0.5], [0, 0.14, 0.86 + L]], (t) => r * sin(PI * pow(min(1, t * 0.94 + 0.06), 0.75)) + 0.004, 16, 12), (x, y, z) => mix(c1, c0, (z - 0.86) / L), { p: [0, 0, r * 0.12] });
+    });
+    // Ailes de chauve-souris : membrane, doigts, griffe
+    for (const s of [-1, 1]) h.mover('aile' + (s > 0 ? 'R' : 'L'), [s * 0.3, 1.0, -0.32], { flap: s }, () => {
+      const P = [[0, 0], [0.62, 0.72], [1.55, 0.86], [1.42, 0.22], [1.12, -0.28], [0.55, -0.3]], q = ([x, y]) => new THREE.Vector2(x * s, y);
+      const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.quadraticCurveTo(s * 0.2, 0.55, s * 0.62, 0.72); sh.quadraticCurveTo(s * 1.15, 0.98, s * 1.55, 0.86);
+      for (const [a, b] of [[P[2], P[3]], [P[3], P[4]], [P[4], P[5]], [P[5], P[0]]]) sh.quadraticCurveTo(s * ((a[0] + b[0]) / 2 * 0.86), (a[1] + b[1]) / 2 * 0.86 + 0.08, q(b).x, q(b).y);
+      const r = [0, s * 0.5, 0];
+      h.add('mat', new THREE.ExtrudeGeometry(sh, { depth: 0.03, bevelEnabled: false, curveSegments: 10 }), (x, y) => mix(wing2, wing, 0.15 + abs(x) * 0.75), { r });
+      for (const k of [2, 3, 4]) h.add('sat', horn([[s * 0.62, 0.72, 0.015], [s * (0.62 + P[k][0]) / 2, (0.72 + P[k][1]) / 2 + 0.05, 0.05], [P[k][0] * s, P[k][1], 0.015]], (t) => 0.045 * (1 - t) + 0.014, 10, 8), body, { r });
+      h.add('sat', horn([[0, 0, 0.015], [s * 0.22, 0.48, 0.05], [s * 0.62, 0.72, 0.015]], (t) => 0.085 - t * 0.035, 12, 10), body, { r });
+      h.add('or', cone(0.05, 0.2, 8), GOLD2, { p: [s * 0.62 * cos(0.5), 0.84, -0.62 * sin(0.5) + 0.02] });
+    });
+  },
+  // Soucoupe volante qui enlève une vache, pilotée par un petit extraterrestre.
+  ovni(h) {
+    // Pré miniature d'où part la vache
+    h.add('mat', lathe([[1.0, -0.1], [1.06, 0.0], [0.9, 0.12], [0.45, 0.2], [0.001, 0.22]], 48), (x, y, z) => mix('#3f9a34', '#8fe04a', 0.5 + wob(x * 6, y * 3, z * 6)));
+    for (let i = 0; i < 16; i++) { const a = i * 2.4, R = 0.62 + (i % 3) * 0.13, y = 0.13 - (i % 3) * 0.05; if (i % 4) h.add('mat', cone(0.035, 0.18, 5), '#5cc83a', { p: [sin(a) * R, y + 0.07, cos(a) * R], r: [cos(a) * 0.25, 0, -sin(a) * 0.25], line: false }); else { h.add('sat', ball(0.055, 10, 8), ['#ff6aa8', '#ffffff', '#ffd23a'][i % 3], { p: [sin(a) * R, y + 0.07, cos(a) * R], s: [1, 0.6, 1] }); } }
+    h.mover('vache', [0, 0.78, 0], { lift: 1 }, () => {
+      const hide = (x, y, z) => (wob(x * 5 + 1.4, y * 5, z * 4) > 0.22 ? '#2a2230' : '#fffaf2');
+      h.add('sat', ball(1, 36, 26), hide, { s: [0.25, 0.23, 0.38] });
+      h.add('sat', ball(1, 24, 18), '#fffaf2', { p: [0, 0.18, 0.4], s: [0.165, 0.175, 0.17] });
+      h.add('sat', ball(1, 20, 14), '#ff9ab8', { p: [0, 0.1, 0.53], s: [0.135, 0.095, 0.09] });
+      h.add('sat', ball(1, 14, 10), '#ff9ab8', { p: [0, -0.21, -0.12], s: [0.11, 0.08, 0.12] });
+      for (const s of [-1, 1]) {
+        h.add('sat', ball(0.022, 8, 6), '#8a3050', { p: [s * 0.05, 0.12, 0.613], line: false });
+        h.add('sat', ball(1, 12, 10), '#ffffff', { p: [s * 0.08, 0.25, 0.525], s: [0.055, 0.065, 0.035], line: false });
+        h.add('sat', ball(0.028, 10, 8), '#1c1420', { p: [s * 0.078, 0.255, 0.555], line: false });
+        h.add('sat', ball(1, 12, 8), '#2a2230', { p: [s * 0.21, 0.24, 0.37], s: [0.09, 0.045, 0.035], r: [0, 0, s * -0.3] });
+        h.add('sat', cone(0.03, 0.12, 8), '#ffe9b8', { p: [s * 0.09, 0.38, 0.38], r: [0, 0, -s * 0.35] });
+        for (const z of [-1, 1]) { h.add('sat', horn([[s * 0.14, -0.12, z * 0.22], [s * 0.2, -0.26, z * 0.3], [s * 0.23, -0.38, z * 0.33]], () => 0.055, 8, 10), '#fffaf2'); h.add('sat', cyl(0.06, 0.066, 0.07, 12), '#2a2230', { p: [s * 0.235, -0.4, z * 0.335], r: [z * -0.2, 0, s * 0.2] }); }
+      }
+      h.add('sat', horn([[0, 0.06, -0.36], [0.05, 0.16, -0.5], [0.14, 0.1, -0.58]], (t) => 0.022 + (t > 0.8 ? 0.03 : 0), 14, 8), '#2a2230');
+      h.add('or', ball(0.05, 10, 8), GOLD, { p: [0, 0.0, 0.45] });
+    });
+    const Y = 1.72;
+    h.mover('rayon', [0, 0, 0], { beam: 1 }, () => h.add('rayon', cyl(0.34, 0.92, 1.5, 40, 1, true), (x, y) => mix('#5affb0', '#eaffc0', y / 1.5 + 0.5), { p: [0, 0.88, 0] }));
+    for (let i = 0; i < 3; i++) h.mover('onde' + i, [0, 0, 0], { wave: i / 3 }, () => h.add('lum', torus(1, 0.02, 6, 48), '#c8ffd8'));
+    h.mover('soucoupe', [0, Y, 0], { hover: 1 }, () => {
+      h.add('acier', lathe([[0.001, -0.2], [0.42, -0.2], [0.75, -0.13], [1.22, -0.02], [1.3, 0.05], [1.18, 0.12], [0.85, 0.22], [0.58, 0.3]], 64), (x, y, z) => { const r = hypot(x, z); return r > 1.23 ? '#ff4ac8' : y > 0.03 ? mix('#9a7aff', '#d8c8ff', y * 3.4) : '#5a48a8'; });
+      h.add('or', torus(0.58, 0.05, 8, 48), GOLD, { p: [0, 0.29, 0] });
+      h.add('lum', cyl(0.36, 0.36, 0.05, 32), '#d8ffc0', { p: [0, -0.2, 0] });
+      // Pilote
+      h.add('sat', ball(1, 24, 18), (x, y) => mix('#4ac83a', '#a8f05a', y + 0.4), { p: [0, 0.52, 0], s: [0.27, 0.27, 0.24] });
+      h.add('sat', ball(1, 16, 12), '#58d040', { p: [0, 0.28, 0], s: [0.2, 0.14, 0.17] });
+      for (const s of [-1, 1]) {
+        h.add('sat', ball(1, 16, 12), '#140a24', { p: [s * 0.115, 0.54, 0.2], s: [0.09, 0.125, 0.06], r: [0, 0, s * 0.35], line: false });
+        h.add('lum', ball(0.027, 8, 6), '#ffffff', { p: [s * 0.115 - 0.025, 0.59, 0.255] });
+      }
+      h.add('sat', tube([[-0.07, 0.4, 0.21], [0, 0.375, 0.225], [0.07, 0.4, 0.21]], 0.013, 10, 6), '#1a4a18', { line: false });
+      h.add('verre', new THREE.SphereGeometry(0.56, 36, 18, 0, TAU, 0, PI / 2), '#a8f0ff', { p: [0, 0.3, 0], s: [1, 1.05, 1] });
+      h.add('or', cyl(0.018, 0.018, 0.2, 8), GOLD, { p: [0, 0.97, 0] }); h.add('lum', ball(0.06, 12, 10), '#ff5a8a', { p: [0, 1.09, 0] });
+    });
+    for (const k of [0, 1]) h.mover('feux' + k, [0, Y, 0], { hover: 1, blink: k }, () => { for (let i = 0; i < 6; i++) { const a = ((i * 2 + k) / 12) * TAU; h.add('lum', ball(0.075, 12, 10), ['#ffe83a', '#3af0ff', '#ff5ac8'][(i + k) % 3], { p: [sin(a) * 1.03, 0.175, cos(a) * 1.03] }); } });
+  },
+});
+
 // ---------- Catalogue ----------
 // top : hauteur où se pose la couronne de Midas ; k : taille ; pose : voir plus haut.
 export const HATS = [
@@ -345,6 +445,9 @@ export const HATS = [
   { id: 'poule', name: 'Poule aux œufs d\'or', price: 12, cur: 'cr', top: 1.75, pose: 'pose', k: 0.95 },
   { id: 'nuage', name: 'Nuage d\'orage', price: 14, cur: 'cr', top: 1.65, pose: 'pose', k: 0.95 },
   { id: 'volcan', name: 'Volcan en éruption', price: 18, cur: 'cr', top: 1.45 },
+  // Légendaires : 99 victoires en Coupe de Midas ; le prix en euros est seulement affiché (aucun paiement).
+  { id: 'dragon', name: 'Dragon de poche', price: 99, cur: 'coupes', eur: '2,99 €', luxe: 'Il bat des ailes, surveille tes rivaux et crache du feu.', top: 2.35, pose: 'pose', k: 1.0 },
+  { id: 'ovni', name: 'Enlèvement de vache', price: 99, cur: 'coupes', eur: '2,99 €', luxe: 'Une soucoupe volante, son pilote et une vache qui n\'a rien demandé.', top: 2.9, pose: 'pose', k: 0.95 },
 ];
 export const hatById = (id) => HATS.find((h) => h.id === id) || null;
 
@@ -370,13 +473,15 @@ export class HatModel {
   mat(kind) {
     if (this.mats[kind]) return this.mats[kind];
     const [rough, metal] = KIND[kind] || [0.5, 0];
-    const m = kind === 'lum' ? new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rough, metalness: metal });
+    const m = kind === 'rayon' ? new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.BackSide })
+      : kind === 'verre' ? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.28, depthWrite: false })
+      : kind === 'lum' ? new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rough, metalness: metal });
     if (kind === 'mat' || kind === 'or') m.side = THREE.DoubleSide;
     return (this.mats[kind] = m);
   }
   part(list, outline) {
     const g = new THREE.Group();
-    for (const [kind, geo] of list) { const mesh = new THREE.Mesh(geo, this.mat(kind)); mesh.castShadow = kind !== 'lum'; g.add(mesh); }
+    for (const [kind, geo] of list) { const mesh = new THREE.Mesh(geo, this.mat(kind)); mesh.castShadow = !GLOW[kind]; g.add(mesh); }
     if (list.hull) { const o = new THREE.Mesh(list.hull, outline); o.userData.sharedMat = true; g.add(o); this.outlines.push(o); }
     this.group.add(g);
     return g;
@@ -388,7 +493,7 @@ export class HatModel {
       const m = this.mats[kind], [rough, metal] = KIND[kind] || [0.5, 0], on = k > 0.5;
       if (m.vertexColors === on) { m.vertexColors = !on; m.needsUpdate = true; }
       m.color.copy(WHITE).lerp(GOLDC, k);
-      if (kind === 'lum') continue;
+      if (kind === 'lum' || kind === 'rayon') continue;
       m.roughness = rough + (0.2 - rough) * k; m.metalness = metal + (1 - metal) * k;
       m.emissive.setRGB(f, f, f);
     }
@@ -415,6 +520,17 @@ export class HatModel {
       if (m.bolt) { const c = t % 2.6; o.visible = c < 0.12 || (c > 0.2 && c < 0.5) || (c > 1.5 && c < 1.62); }
       if (m.drop != null) { const c = (t * 1.1 + m.drop * 1) % 1; o.position.y = m.pivot[1] - c * 0.55; o.scale.setScalar(sin(c * PI)); }
       if (m.ember != null) { const c = (t * 0.7 + m.ember) % 1, d = m.dir + Math.floor(t * 0.7 + m.ember) * 1.3; o.position.set(sin(d) * c * 0.6, m.pivot[1] + sin(c * PI * 0.75) * 0.95, cos(d) * c * 0.6); o.scale.setScalar(max(0.01, 1 - c)); o.rotation.y = t * 5; }
+      // Dragon : regard, ailes, feu toutes les quatre secondes.
+      const c4 = t % 4, blow = c4 > 2.7 && c4 < 3.7 ? sin((c4 - 2.7) * PI) : 0;
+      if (m.look) { o.rotation.y = (sin(t * 0.9) * 0.4 + sin(t * 2.1) * 0.12) * (1 - blow); o.rotation.x = (c4 > 2.2 && c4 <= 2.7 ? -sin((c4 - 2.2) * TAU) * 0.22 : 0) + sin(t * 2) * 0.03; }
+      if (m.fire) { o.visible = blow > 0.02; const f = max(0.02, pow(blow, 0.6)) * (0.92 + 0.12 * sin(t * 47)); o.scale.set(f, f, f); _a.set(...m.fire).multiplyScalar(1 - f).applyEuler(o.rotation); o.position.set(...m.pivot).add(_a); }
+      if (m.flap) { const w = 4 + min(1, speed) * 9 + min(1, abs(L.y) * 6) * 12; m.ph = (m.ph || 0) + dt * w; o.rotation.z = m.flap * (0.12 + sin(m.ph) * 0.42); o.rotation.y = -m.flap * sin(m.ph - 0.8) * 0.16; }
+      // Soucoupe : flottement, feux, faisceau, vache aspirée.
+      if (m.hover) { o.position.y = m.pivot[1] + sin(t * 1.6) * 0.05; o.rotation.set(sin(t * 1.1) * 0.06, m.blink == null ? sin(t * 0.8) * 0.5 : t * 0.9, cos(t * 1.3) * 0.06); }
+      if (m.blink != null) o.visible = Math.floor(t * 4) % 2 === m.blink;
+      if (m.beam) o.scale.x = o.scale.z = 1 + sin(t * 9) * 0.03;
+      if (m.wave != null) { const c = (t * 0.55 + m.wave) % 1; o.position.y = 0.16 + c * 1.4; o.scale.set(0.9 - c * 0.55, 1, 0.9 - c * 0.55); }
+      if (m.lift) { o.position.y = m.pivot[1] + sin(t * 1.4) * 0.1; o.rotation.set(sin(t * 1.9) * 0.18, t * 0.8, sin(t * 1.5) * 0.24); o.scale.setScalar(1.25); }
       if (m.peck) { const c = t % 3.4; o.rotation.x = c > 2.6 ? sin((c - 2.6) / 0.8 * PI * 2) * 0.16 : 0; o.position.y = m.pivot[1] + abs(sin(t * 3)) * 0.03; o.rotation.y = sin(t * 0.9) * 0.18; }
     }
   }

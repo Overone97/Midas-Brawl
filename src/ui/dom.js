@@ -1,4 +1,5 @@
 // Mini-utilitaires DOM pour l'interface.
+import { ICONS } from './icons.js';
 export function h(tag, attrs = {}, ...children) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {
@@ -29,3 +30,4 @@ export function clear(el) {
 
 // Petite couronne : la monnaie des vainqueurs.
 export const crownIcon = () => h('i', { class: 'ic-cr', title: 'couronnes' });
+export const cupIcon = () => { const e = h('i', { class: 'ic-cup' }); e.innerHTML = ICONS.trophy; return e; };
