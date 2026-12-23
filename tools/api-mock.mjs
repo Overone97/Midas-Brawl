@@ -10,6 +10,7 @@ export function startApiMock(port = 4020) {
   const floor = (p) => (p >= 2100 ? 2100 : p >= 1800 ? 1800 : p >= 1500 ? 1500 : Math.floor(p / 100) * 100);
   const view = (r) => ({ code: r.code, name: r.name, pts: r.pts, played: r.played, wins: r.wins, pos: [...players.values()].filter((o) => o.pts > r.pts).length + 1, total: [...players.values()].filter((o) => o.played > 0).length });
   const daily = new Map();
+  const compte = []; // évènements du compteur anonyme, tels que reçus
   const dview = (sec) => {
     const l = [...daily.values()].sort((a, b) => b.best - a.best);
     const me = daily.get(sec);
@@ -46,6 +47,7 @@ export function startApiMock(port = 4020) {
       return dview(p_secret);
     },
     midas_daily_top({ p_secret }) { return dview(p_secret); },
+    midas_compter(b) { compte.push(b); return null; },
     midas_top() {
       const l = [...players.values()].filter((p) => p.played > 0).sort((a, b) => b.pts - a.pts);
       return l.map((p) => ({ pos: l.filter((o) => o.pts > p.pts).length + 1, name: p.name, pts: p.pts, played: p.played, wins: p.wins }));
@@ -72,5 +74,5 @@ export function startApiMock(port = 4020) {
   // Deux vrais joueurs déjà présents.
   fns.midas_join({ p_secret: 'x1', p_code: 'AAAAA1', p_name: 'Zoé', p_pts: 250 }); players.get('x1').played = 3;
   fns.midas_join({ p_secret: 'x2', p_code: 'AAAAA2', p_name: 'Malik', p_pts: 90 }); players.get('x2').played = 1;
-  return { close: () => srv.close(), calls: () => calls, players };
+  return { close: () => srv.close(), calls: () => calls, players, compte };
 }
