@@ -84,6 +84,9 @@ Tests (Chromium via Playwright) : `node tools/flow.mjs` (combat de bots complet 
 ## Lot 5 : 5 nouveaux mini-jeux (25 au total)
 Poules d'Or (poules.js), Sculpture Vivante (sculpture.js), Patate Dorée (patate.js, plateau qui penche ; toucher une patate expédie hors de l'arène, Action la frappe vers un rival), Enchères de Midas (encheres.js), Tondeuse Royale (tondeuse.js). 6e coupe : Jardin Royal.
 
+## 3 mini-jeux de plus (28 au total)
+L'Objet Volé (vole.js, trésors dans tresors.js), La Danse de Midas (danse.js), Gonfle le Dragon (dragon.js). Toute la difficulté est dans les tableaux EASY/HARD et RULES en haut de chaque fichier. `node tools/equilibre.mjs [manches] [jeux]` simule des centaines de manches (réussite par longueur, durée, victoires par profil).
+
 ## Vrais modèles 3D
 Modèles des persos dans assets/models/ID.bin (python3 tools/glb2bin.py in.glb assets/models/ID.bin [--rot 90] [--cut Y]), squelette par zones dans src/characters/assets.js (RIGS). Copiés dans dist/models et docs/models au build, chargés au démarrage ; sans fichier, le perso garde ses formes simples. Tests : ?nomodels=1 pour sauter le chargement.
 

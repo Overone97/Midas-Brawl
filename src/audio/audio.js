@@ -181,6 +181,9 @@ const SOUNDS = {
   crown: [0.12, (p) => p('jingles_STEEL11', { v: 1.03, send: 0.25 })],
   crownSteal: [0.12, (p) => { p('sfx100v2_air_03', { v: 0.55 }); p('jingles_STEEL16', { v: 1.1, t: 0.04, send: 0.25 }); }],
   crownFall: [0.3, (p) => p('jingles_PIZZA07', { v: 0.51, send: 0.4 })],
+  // Danse de Midas : une note par geste. Dragon : le souffle monte avec la pression.
+  note: [0.02, (p, k = 0) => p('item_gem_01', { v: 0.95, r: [0.75, 1.12, 1.5, 0.94][k], send: 0.15 })],
+  pump: [0.04, (p, k = 0) => p('bubble_02', { v: 0.5, r: 0.7 + k * 0.8, j: 0.03 })],
   // Déroulé d'une manche
   count: [0.1, (p) => p('wooden_01', { v: 0.88 })],
   go: [0.15, (p) => p('jingles_STEEL04', { v: 1.4, send: 0.2 })],
