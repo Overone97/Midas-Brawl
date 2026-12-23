@@ -1,8 +1,8 @@
 // Mini-jeu « La Grande Cavale » (famille Survie) : tout le monde fuit la vague
 // d'or de Midas. La piste défile : on saute les haies et les fosses, on se
 // décale devant les statues et les boules, et des pans de sol s'effondrent.
-// Heurter un obstacle fait reculer vers la vague ; tomber ou se faire rattraper
-// coûte une vie.
+// Heurter un obstacle fait reculer vers la vague. Une seule vie : tomber ou se
+// faire rattraper élimine.
 import * as THREE from 'three';
 import { MiniGame } from './base.js';
 import { buildBackdrop } from '../engine/backdrop.js';
@@ -14,7 +14,6 @@ import { rand, randi, pick, shuffle, clamp, damp, angleDamp, nativeRandom } from
 const COLS = 6, T = 2, HALF = (COLS * T) / 2; // 6 colonnes de dalles de 2 × 2
 const FAR = 38, NEAR = 12; // portion de piste générée devant / gardée derrière
 const HOME = 1, FRONT = -5; // place naturelle des coureurs, limite avant
-const LIVES = 3;
 const SOLID = 0, HOLE = 1, DOOMED = 2, CRACKED = 3, FALLING = 4;
 const colX = (c) => (c + 0.5) * T - HALF;
 
@@ -110,7 +109,7 @@ const TINT = {
 export class Cavale extends MiniGame {
   static meta = {
     id: 'cavale', name: 'La Grande Cavale', family: 'survie', world: 'temple', duration: 75, calmStart: 5,
-    rule: 'Fuis la vague d\'or ! Saute les haies et les fosses, esquive les statues, et méfie-toi du sol qui s\'effondre.',
+    rule: 'Fuis la vague d\'or ! Saute les haies et les fosses, esquive les statues, et méfie-toi du sol qui s\'effondre. Une seule vie !',
     controls: { action: 'Bousculer', jump: 'Sauter' },
     tips: ['Un choc te projette vers la vague : esquive !', 'Une dalle qui rougit va tomber', 'Bouscule un rival vers un trou'],
   };
@@ -177,8 +176,7 @@ export class Cavale extends MiniGame {
     const n = this.fighters.length;
     this.fighters.forEach((f, i) => {
       f.reset((i - (n - 1) / 2) * 2.6, HOME, Math.PI);
-      f.hp = LIVES;
-      f.safeT = f.hitT = f.tumble = f.roll = 0;
+      f.hitT = f.tumble = f.roll = 0;
     });
   }
 
@@ -334,8 +332,7 @@ export class Cavale extends MiniGame {
   solid(x, z) { const c = this.cellAt(x, z); return !!c && (c.s === SOLID || c.s === DOOMED || c.s === CRACKED); }
 
   // Un peu de tolérance au bord des dalles.
-  isGround(x, z, f) {
-    if (f && f.safeT > 0) return true;
+  isGround(x, z) {
     const m = 0.3;
     return this.solid(x - m, z - m) || this.solid(x + m, z - m) || this.solid(x - m, z + m) || this.solid(x + m, z + m);
   }
@@ -363,26 +360,12 @@ export class Cavale extends MiniGame {
     this.shove(f, 1.9, 1.0, 10);
   }
 
-  loseLife(f, how) {
-    f.hp--;
-    if (f.hp <= 0) {
-      const y = f.y;
-      this.eliminate(f, how === 'fall' ? 'fall' : 'ko');
-      f.falling = true;
-      if (how === 'wave') { f.y = Math.max(y, 0.5); f.vy = 11; f.kz = -2; }
-      return;
-    }
-    sfx.goldify();
-    this.fx.splash(f.x, how === 'wave' ? 1 : -1, f.z);
-    this.stage.addShake(0.4);
-    // Retour par le ciel, intouchable le temps de se replacer.
-    f.falling = false;
-    f.onGround = false;
-    f.x = clamp(f.x * 0.5, -3, 3); f.z = -1; f.y = 7;
-    f.vx = f.vz = f.vy = f.kx = f.kz = 0;
-    f.stun = 0; f.dashT = 0; f.tumble = 0;
-    f.safeT = 1.8; f.invul = 1.8;
-    f.lastHitBy = null;
+  // Une seule vie : la chute ou la vague élimine aussitôt.
+  out(f, how) {
+    const y = f.y;
+    this.eliminate(f, how === 'fall' ? 'fall' : 'ko');
+    f.falling = true;
+    if (how === 'wave') { f.y = Math.max(y, 0.5); f.vy = 11; f.kz = -2; }
   }
 
   collapse(cell) { cell.s = FALLING; cell.vy = 0; }
@@ -417,7 +400,7 @@ export class Cavale extends MiniGame {
     this.V = damp(this.V, play ? this.speedAt(this.time) : 0, play ? 3 : 2.2, dt);
     this.S += this.V * dt;
     if (play) this.generate();
-    this.waveZ = 7 - Math.min(1, this.time / 50) * 1.8;
+    this.waveZ = 7 - Math.min(1, this.time / 50) * 1.8 + Math.max(0, 1.2 - this.time * 0.15); // un peu de marge au départ
 
     // Pièces tombées d'une élimination : elles suivent la piste.
     for (const c of this.loot) { c.z += this.V * dt; c.sz += this.V * dt; }
@@ -461,7 +444,7 @@ export class Cavale extends MiniGame {
         if (Math.abs(f.x - o.x) > o.hw + f.radius * 0.6 || Math.abs(f.z - z) > o.hd + f.radius * 0.6) continue;
         // On ne traverse jamais un obstacle : il vole en éclats à chaque contact.
         this.smash(o);
-        if (!(f.safeT > 0) && !(f.hitT > 0)) this.crashInto(f, o);
+        if (!(f.hitT > 0)) this.crashInto(f, o);
       }
     }
     this.obs = this.obs.filter((o) => { if (o.dead) o.mesh.removeFromParent(); return !o.dead; });
@@ -469,16 +452,13 @@ export class Cavale extends MiniGame {
     // Coureurs
     if (play) for (const f of this.fighters) {
       if (!f.alive) continue;
-      f.safeT = Math.max(0, f.safeT - dt);
       f.hitT = Math.max(0, f.hitT - dt);
-      if (f.falling) { if (f.y < -5) this.loseLife(f, 'fall'); continue; }
-      // La protection du retour ne s'arrête jamais au-dessus d'un trou.
-      if (f.safeT > 0 && f.safeT < 0.1 && !this.solid(f.x, f.z)) f.safeT = f.invul = 0.1;
-      if (f.onGround && !(f.safeT > 0)) {
+      if (f.falling) { if (f.y < -5) this.out(f, 'fall'); continue; }
+      if (f.onGround) {
         const cell = this.cellAt(f.x, f.z);
         if (cell && cell.s === CRACKED) { cell.s = DOOMED; cell.t = 0.4; }
       }
-      if (f.z > this.waveZ - 1) this.loseLife(f, 'wave');
+      if (f.z > this.waveZ - 1) this.out(f, 'wave');
     } else if (this.state === 'end') {
       // Manche finie : le sol se referme sous les survivants.
       for (const f of this.fighters) if (f.alive && f.falling) { f.falling = false; f.y = 0; f.vy = 0; f.x = clamp(f.x, -4, 4); f.z = HOME; }
@@ -587,9 +567,9 @@ export class Cavale extends MiniGame {
 
   dispose() { for (const f of this.fighters) f.model.root.rotation.x = 0; super.dispose(); }
 
-  // Les vivants d'abord (vies, puis pièces) ; les autres selon leur durée de survie.
-  rankScore(f) { return f.alive ? f.hp * 100 + Math.min(99, f.score) : 0; }
-  hudInfo(f) { return { kind: 'hearts', value: Math.max(0, f.hp), max: LIVES }; }
+  // Les vivants d'abord (départagés aux pièces) ; les autres selon leur durée de survie.
+  rankScore(f) { return f.alive ? 1 + f.score : 0; }
+  hudInfo(f) { return { kind: 'coins', value: f.alive ? f.score + (f.score > 1 ? ' pièces' : ' pièce') : '' }; }
 
   // ---------- Bots ----------
   botThink(f, b, lvl) {
@@ -642,6 +622,6 @@ export class Cavale extends MiniGame {
       return;
     }
     const near = this.nearestEnemy(f);
-    if (near && near.d < 1.9 && f.actCd <= 0 && f.safeT <= 0 && leapT > 0.6 && Math.random() < lvl.aggr * 0.2) b.act = true;
+    if (near && near.d < 1.9 && f.actCd <= 0 && leapT > 0.6 && Math.random() < lvl.aggr * 0.2) b.act = true;
   }
 }
