@@ -7,6 +7,7 @@ import { music, sfx, applyVolumes, unlockAudio, cry } from '../audio/audio.js';
 import { input } from '../input/input.js';
 import { ROSTER } from '../characters/roster.js';
 import { wallet } from '../meta/shop.js';
+import { PC, toggleFullscreen } from '../engine/pc.js';
 
 export function logo(small = false) {
   return h('div', { class: 'logo' + (small ? ' small' : '') },
@@ -87,6 +88,7 @@ export class MainMenu {
         { label: 'Jouer avec des amis', sub: 'Sur ce PC, en ligne avec un code, ou tes contacts', onSelect: () => this.setLevel('friends'), badge: '▶' },
         { label: 'Progression', sub: 'Coupes, classé, défi du jour, profil, boutique', onSelect: () => this.setLevel('progress'), badge: '▶' },
         { label: 'Options', sub: 'Son, image et commandes', onSelect: () => app.go(new OptionsScreen()) },
+        PC && { label: 'Quitter', sub: 'Fermer Midas Brawl', onSelect: () => PC.quitter() },
       ],
       friends: [
         { label: 'Sur ce PC', sub: '2 à 4 joueurs : clavier, manettes ou téléphones. Choisis mini-jeu, manches et équipes', onSelect: () => app.go(app.screens.select({ next: 'versus' })), big: true },
@@ -140,7 +142,7 @@ export class OptionsScreen {
       { label: 'Sons des menus', options: vols, value: Math.round((settings.ui ?? 0.8) * 10), onChange: (v) => { settings.ui = v / 10; applyVolumes(); saveSettings(); sfx.confirm(); } },
       { label: 'Tremblement d\'écran', options: ['Oui', 'Non'], value: settings.shake ? 0 : 1, onChange: (v) => { settings.shake = v === 0; saveSettings(); } },
       { label: 'Qualité d\'image', options: ['Automatique', 'Haute', 'Moyenne', 'Basse'], value: Math.max(0, q.indexOf(settings.quality)), onChange: (v) => { settings.quality = q[v]; saveSettings(); app.stage.applyQuality(); } },
-      { label: 'Plein écran', onSelect: () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {}); } },
+      { label: 'Plein écran', sub: PC ? 'Ou la touche F11, à tout moment' : null, onSelect: toggleFullscreen },
       { label: 'Retour', onSelect: () => app.go(new MainMenu()) },
     ], { onBack: () => app.go(new MainMenu()) });
     const controls = h('div', { class: 'controls-card' },

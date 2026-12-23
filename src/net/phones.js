@@ -7,6 +7,7 @@ import { realtimeConfig } from './realtime.js';
 import { HostLink } from './link.js';
 import { makeCode } from './session.js';
 import { ROSTER, SLOT_COLORS } from '../characters/roster.js';
+import { publicUrl } from '../engine/pc.js';
 
 export const phones = {
   code: null,
@@ -61,7 +62,7 @@ export const phones = {
     return code;
   },
   url() {
-    return location.origin + location.pathname + '?pad=' + this.code;
+    return publicUrl() + '?pad=' + this.code;
   },
   count() { return this.devs.size; },
   // Chaque téléphone affiche sa couleur, son perso et le rôle des boutons.

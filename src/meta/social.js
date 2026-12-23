@@ -9,9 +9,10 @@ import { gameById } from '../minigames/index.js';
 import { CHAOS_MODS } from '../modes/chaos.js';
 import { ROSTER } from '../characters/roster.js';
 import { wallet } from './shop.js';
+import { PC } from '../engine/pc.js';
 
 export const SITE = 'https://overone97.github.io/Midas-Brawl/';
-const base = () => (location.protocol.startsWith('http') && !/claude|artifact/.test(location.host) ? location.origin + location.pathname : SITE);
+const base = () => (PC ? PC.site : location.protocol.startsWith('http') && !/claude|artifact/.test(location.host) ? location.origin + location.pathname : SITE);
 
 const b64 = (s) => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const unb64 = (s) => decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))));
@@ -36,7 +37,7 @@ export const defi = {
 
 // Partage : feuille de partage du téléphone, sinon copie dans le presse-papiers.
 export async function shareLink(url, text) {
-  try { if (navigator.share) { await navigator.share({ title: 'Midas Brawl', text, url }); return 'shared'; } } catch (e) { if (e && e.name === 'AbortError') return 'cancel'; }
+  try { if (navigator.share && !PC) { await navigator.share({ title: 'Midas Brawl', text, url }); return 'shared'; } } catch (e) { if (e && e.name === 'AbortError') return 'cancel'; }
   try { await navigator.clipboard.writeText(text + ' ' + url); return 'copied'; } catch { return 'shown'; }
 }
 

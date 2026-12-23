@@ -17,8 +17,9 @@ import { NetSession, makeCode, cleanCode } from '../net/session.js';
 import { skinById } from '../meta/shop.js';
 import { keysLine } from './select.js';
 import { presence } from './contacts.js';
+import { publicUrl } from '../engine/pc.js';
 
-const inviteLink = (code) => location.origin + location.pathname + '?salon=' + code;
+const inviteLink = (code) => publicUrl() + '?salon=' + code;
 
 export class OnlineMenu {
   constructor(opts = {}) { this.opts = opts; }

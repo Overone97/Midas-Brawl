@@ -1,0 +1,49 @@
+{
+  "name": "midas-brawl-pc",
+  "productName": "Midas Brawl",
+  "version": "1.0.0",
+  "description": "Midas Brawl pour Windows",
+  "author": "Midas Brawl",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test essais/contenu.test.js",
+    "installeur": "node ../tools/version.mjs --verifier && electron-builder --win nsis --x64 --publish never"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "io.github.overone97.midasbrawl",
+    "productName": "Midas Brawl",
+    "directories": { "buildResources": "ressources", "output": "sortie" },
+    "files": ["main.js", "contenu.js", "preload.js", "lanceur.html", "ressources/icon.png", "ressources/lilita.woff2", "ressources/lilita-LICENSE.txt"],
+    "extraResources": [{ "from": "../docs", "to": "jeu", "filter": ["**/*", "!**/*.txt"] }],
+    "electronLanguages": ["fr", "en-US"],
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "onlyLoadAppFromAsar": true
+    },
+    "win": { "target": "nsis", "icon": "ressources/icon.png" },
+    "nsis": {
+      "artifactName": "Midas-Brawl-Setup.${ext}",
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "Midas Brawl",
+      "installerLanguages": ["fr_FR"],
+      "language": "1036",
+      "include": "ressources/installeur.nsh"
+    },
+    "publish": { "provider": "github", "owner": "overone97", "repo": "Midas-Brawl" }
+  }
+}

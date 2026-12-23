@@ -40,6 +40,16 @@ Pause : Échap ou Start. Sur l'écran de sélection, chaque joueur rejoint en ap
 - **Classement en ligne** : vrais joueurs du mode Classé (base Supabase partagée avec Orbiluce, objets `midas_*`, migration `orbiluce/supabase/migrations/008_midas_brawl.sql`) ; points calculés par le serveur.
 - **Boutique** : tenues en pièces d'or gagnées en jouant ; 2 tenues premium en gemmes (achat de gemmes pas encore ouvert).
 
+## Version PC (Windows)
+
+Installeur : https://github.com/overone97/Midas-Brawl/releases/latest/download/Midas-Brawl-Setup.exe
+
+- `pc/` : application Electron. Un petit lanceur vérifie les nouveautés, puis le jeu s'ouvre dans sa fenêtre (F11 : plein écran). Le jeu est livré avec l'installeur, donc jouable sans Internet.
+- **Mise à jour du jeu** : `npm run publish` écrit `docs/version.json` ; dès que le site est en ligne, l'application télécharge les fichiers changés au lancement. Rien d'autre à faire. Après une fusion de branches, relancer `npm run publish`.
+- **Mise à jour du programme** (seulement si `pc/` change) : augmenter `version` dans `pc/package.json` et pousser sur `main` ; `.github/workflows/pc.yml` construit, teste sur Windows et publie.
+- Dans le code du jeu, `src/engine/pc.js` : `PC` (null dans un navigateur) et `publicUrl()` pour tout lien à partager.
+- Connexion Google : navigateur du joueur, puis `docs/connexion-pc.html` rappelle l'application (`midasbrawl://`). Tests : `node tools/cloud-pc.mjs`, `cd pc && npm test`.
+
 ## Développement
 
 ```sh
@@ -58,7 +68,7 @@ Tests (Chromium via Playwright) : `node tools/flow.mjs` (combat de bots complet 
 - `src/minigames/` : un fichier par mini-jeu, plus le socle commun `base.js`
 - `src/modes/` : modes de jeu (Combat libre)
 - `src/ui/` : interface (menus, sélection, HUD, styles)
-- `src/audio/` : musique et bruitages générés (Web Audio API)
+- `src/audio/` : musique et bruitages (Web Audio API) ; les bruitages sont dans `assets/sfx/` (CC0), préparés par `tools/sfx-prep.mjs` et intégrés au build
 
 ## Feuille de route
 

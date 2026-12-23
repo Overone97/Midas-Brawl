@@ -1,8 +1,9 @@
-// Son entièrement synthétisé avec la Web Audio API : bruitages, cris des
-// personnages (synthèse de formants) et musique générée (un thème par monde).
+// Son du jeu (Web Audio API) : bruitages (fichiers de assets/sfx/), cris des
+// personnages (synthèse de formants) et musique (MP3, ou un thème généré).
 import { settings } from '../engine/settings.js';
 import { THEMES } from './themes.js';
 import { nativeRandom } from '../engine/util.js';
+import SFX_FILES from 'virtual:sfx';
 
 let ctx = null;
 let master, comp, musicBus, sfxBus, uiBus, reverb, reverbSend, sfxRev, musRev, uiRev;
@@ -44,6 +45,7 @@ export function unlockAudio() {
   noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
   const d = noiseBuf.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = nativeRandom() * 2 - 1;
+  loadSfx();
   applyVolumes();
   if (music.pending) { const p = music.pending; music.pending = null; music.play(p, music.pendingTrack); }
 }
@@ -77,118 +79,123 @@ function env(g, t, a, peak, dur, rel = 0.05) {
   g.gain.setTargetAtTime(0.0001, t + a + Math.max(0, dur - a), rel);
 }
 
-function tone({ type = 'sine', f0 = 440, f1 = null, dur = 0.15, vol = 0.3, a = 0.005, t = 0, dest = sfxBus, rel = 0.04, glide = 'exp', send = 0, detune = 0 }) {
-  if (!ctx) return;
-  const st = now() + t;
-  const o = ctx.createOscillator();
-  o.type = type;
-  o.detune.value = detune;
-  o.frequency.setValueAtTime(f0, st);
-  if (f1 != null) {
-    if (glide === 'exp') o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), st + dur);
-    else o.frequency.linearRampToValueAtTime(f1, st + dur);
-  }
-  const g = ctx.createGain();
-  env(g, st, a, vol, dur, rel);
-  o.connect(g); g.connect(dest);
-  if (send) { const s = ctx.createGain(); s.gain.value = send; g.connect(s); s.connect(revOf(dest)); }
-  o.start(st); o.stop(st + dur + rel * 6 + 0.05);
-}
-
-function noise({ dur = 0.2, vol = 0.3, type = 'bandpass', f0 = 1000, f1 = null, q = 1, t = 0, a = 0.003, dest = sfxBus, rel = 0.05, send = 0 }) {
-  if (!ctx) return;
-  const st = now() + t;
-  const src = ctx.createBufferSource();
-  src.buffer = noiseBuf;
-  src.loop = true;
-  const f = ctx.createBiquadFilter();
-  f.type = type; f.Q.value = q;
-  f.frequency.setValueAtTime(f0, st);
-  if (f1 != null) f.frequency.exponentialRampToValueAtTime(Math.max(30, f1), st + dur);
-  const g = ctx.createGain();
-  env(g, st, a, vol, dur, rel);
-  src.connect(f); f.connect(g); g.connect(dest);
-  if (send) { const s = ctx.createGain(); s.gain.value = send; g.connect(s); s.connect(revOf(dest)); }
-  src.start(st, nativeRandom() * 0.5); src.stop(st + dur + rel * 6 + 0.05);
-}
-
 // ---------- Bruitages ----------
-export const sfx = {
-  move() { tone({ type: 'triangle', f0: 880, f1: 990, dur: 0.05, dest: uiBus, vol: 0.12 }); },
-  confirm() { tone({ type: 'square', f0: 660, dur: 0.06, dest: uiBus, vol: 0.1 }); tone({ type: 'square', f0: 990, dur: 0.1, dest: uiBus, vol: 0.1, t: 0.06, send: 0.3 }); },
-  back() { tone({ type: 'triangle', f0: 500, f1: 300, dur: 0.12, dest: uiBus, vol: 0.14 }); },
-  join() { [523, 659, 784, 1046].forEach((f, i) => tone({ type: 'square', f0: f, dur: 0.07, vol: 0.09, t: i * 0.045, send: 0.3 })); },
-  locked() { tone({ type: 'square', f0: 180, dur: 0.12, dest: uiBus, vol: 0.12 }); },
-  jump() { tone({ type: 'square', f0: 260, f1: 620, dur: 0.12, vol: 0.08 }); },
-  land() { noise({ dur: 0.07, vol: 0.12, type: 'lowpass', f0: 600 }); },
-  dash() { noise({ dur: 0.18, vol: 0.22, type: 'bandpass', f0: 600, f1: 2600, q: 1.2 }); },
-  whoosh() { noise({ dur: 0.16, vol: 0.18, type: 'bandpass', f0: 1800, f1: 500, q: 2 }); },
-  hit(power = 1) {
-    tone({ type: 'sine', f0: 180, f1: 50, dur: 0.18, vol: 0.5 * power });
-    noise({ dur: 0.12, vol: 0.35 * power, type: 'lowpass', f0: 3200, f1: 400 });
-    tone({ type: 'square', f0: 1400, f1: 700, dur: 0.05, vol: 0.08 * power });
-  },
-  bonk() { tone({ type: 'triangle', f0: 340, f1: 140, dur: 0.12, vol: 0.3 }); noise({ dur: 0.05, vol: 0.18, type: 'highpass', f0: 2500 }); },
-  pickup() { tone({ type: 'triangle', f0: 400, f1: 800, dur: 0.08, vol: 0.18 }); },
-  throw() { noise({ dur: 0.2, vol: 0.2, type: 'bandpass', f0: 900, f1: 3000, q: 1.5 }); tone({ type: 'triangle', f0: 500, f1: 260, dur: 0.12, vol: 0.12 }); },
-  crash() {
-    noise({ dur: 0.3, vol: 0.38, type: 'lowpass', f0: 2400, f1: 300 });
-    tone({ type: 'square', f0: 220, f1: 90, dur: 0.1, vol: 0.12 });
-    for (let i = 0; i < 4; i++) tone({ type: 'sine', f0: 1800 + nativeRandom() * 1600, dur: 0.06, vol: 0.06, t: 0.04 + i * 0.05, send: 0.4 });
-  },
-  explode() {
-    tone({ type: 'sine', f0: 120, f1: 30, dur: 0.55, vol: 0.7 });
-    noise({ dur: 0.6, vol: 0.5, type: 'lowpass', f0: 4000, f1: 150, rel: 0.12, send: 0.3 });
-  },
-  coin(k = 0) { const f = 1320 * Math.pow(1.06, k % 6); tone({ type: 'square', f0: f, dur: 0.04, vol: 0.06 }); tone({ type: 'square', f0: f * 1.5, dur: 0.12, vol: 0.06, t: 0.04, send: 0.3 }); },
-  bounce() { tone({ type: 'sine', f0: 520, f1: 380, dur: 0.07, vol: 0.18 }); },
-  kick() { tone({ type: 'sine', f0: 300, f1: 120, dur: 0.1, vol: 0.35 }); noise({ dur: 0.08, vol: 0.25, type: 'bandpass', f0: 2400, q: 0.8 }); },
-  goal() {
-    tone({ type: 'sawtooth', f0: 220, f1: 110, dur: 0.35, vol: 0.18 });
-    [880, 1100, 1320, 1760].forEach((f, i) => tone({ type: 'sine', f0: f, dur: 0.12, vol: 0.08, t: 0.05 + i * 0.05, send: 0.5 }));
-  },
-  crumble() { noise({ dur: 0.35, vol: 0.16, type: 'lowpass', f0: 900, f1: 200 }); },
-  warn() { tone({ type: 'triangle', f0: 1500, dur: 0.05, vol: 0.05 }); },
-  fall() { tone({ type: 'sine', f0: 900, f1: 180, dur: 0.7, vol: 0.14, glide: 'lin' }); },
-  splash() {
-    noise({ dur: 0.45, vol: 0.32, type: 'bandpass', f0: 1600, f1: 400, q: 0.7, send: 0.3 });
-    [1568, 2093, 2637].forEach((f, i) => tone({ type: 'sine', f0: f, dur: 0.25, vol: 0.06, t: 0.1 + i * 0.06, send: 0.6 }));
-  },
-  goldify() {
-    [523, 659, 784, 1046, 1318, 1568].forEach((f, i) => tone({ type: 'sine', f0: f, dur: 0.35, vol: 0.09, t: i * 0.06, send: 0.7 }));
-    tone({ type: 'triangle', f0: 2093, dur: 0.6, vol: 0.05, t: 0.36, send: 0.8 });
-  },
-  count() { tone({ type: 'square', f0: 660, dur: 0.12, vol: 0.12 }); },
-  go() { [523, 659, 784].forEach((f) => tone({ type: 'square', f0: f * 2, dur: 0.4, vol: 0.08, send: 0.4 })); },
-  whistle() { tone({ type: 'sine', f0: 2200, f1: 2400, dur: 0.35, vol: 0.12 }); tone({ type: 'sine', f0: 2200, dur: 0.25, vol: 0.1, t: 0.4 }); },
-  tick() { tone({ type: 'square', f0: 1200, dur: 0.03, vol: 0.06 }); },
-  fanfare() {
-    const n = [[523, 0, 0.12], [523, 0.13, 0.12], [523, 0.26, 0.12], [698, 0.4, 0.5], [880, 0.95, 0.15], [784, 1.12, 0.15], [1046, 1.3, 0.8]];
-    n.forEach(([f, t, d]) => { tone({ type: 'square', f0: f, dur: d, vol: 0.09, t, send: 0.4 }); tone({ type: 'triangle', f0: f / 2, dur: d, vol: 0.12, t }); });
-  },
-  point() { tone({ type: 'square', f0: 990, f1: 1320, dur: 0.08, vol: 0.08, send: 0.3 }); },
-  // Gong métallique d'une statue d'or : partiels inharmoniques + choc.
-  clang() {
-    noise({ dur: 0.05, vol: 0.3, type: 'highpass', f0: 3000 });
-    [[392, 0.16], [1046, 0.1], [1590, 0.07], [2390, 0.05], [3120, 0.03]].forEach(([f, v]) => tone({ type: 'sine', f0: f, dur: 0.9, vol: v, a: 0.002, rel: 0.25, send: 0.6 }));
-    tone({ type: 'triangle', f0: 130, f1: 90, dur: 0.3, vol: 0.25 });
-  },
-  crown() {
-    [784, 988, 1175, 1568].forEach((f, i) => tone({ type: 'square', f0: f, dur: 0.09, vol: 0.07, t: i * 0.06, send: 0.5 }));
-    tone({ type: 'sine', f0: 2093, dur: 0.5, vol: 0.06, t: 0.26, send: 0.8 });
-  },
-  crownSteal() {
-    noise({ dur: 0.25, vol: 0.12, type: 'bandpass', f0: 1800, f1: 600, q: 1.5 });
-    [523, 659, 784, 1047, 1319].forEach((f, i) => tone({ type: 'triangle', f0: f, dur: 0.12, vol: 0.09, t: 0.05 + i * 0.05, send: 0.5 }));
-    tone({ type: 'sine', f0: 2637, dur: 0.6, vol: 0.06, t: 0.3, send: 0.9 });
-  },
-  crownFall() {
-    for (let i = 0; i < 6; i++) tone({ type: 'sine', f0: 2400 - i * 180, dur: 0.18, vol: 0.035, t: i * 0.2, send: 0.9 });
-  },
-  wheel() { tone({ type: 'square', f0: 1700, dur: 0.02, vol: 0.05 }); },
-  raspberry() { tone({ type: 'sawtooth', f0: 140, f1: 110, dur: 0.45, vol: 0.12, detune: 30 }); noise({ dur: 0.45, vol: 0.12, type: 'bandpass', f0: 400, q: 3 }); },
-  wink() { tone({ type: 'sine', f0: 1800, f1: 2600, dur: 0.12, vol: 0.08, send: 0.6 }); tone({ type: 'sine', f0: 2600, dur: 0.25, vol: 0.05, t: 0.1, send: 0.8 }); },
+// Sons libres de droits (assets/sfx/, voir assets/sfx/LICENCE.md), intégrés au
+// jeu. Ils sont tous rangés au même volume : seul « v » règle leur place.
+const buffers = new Map(); // nom -> { buf, on } ; on = début réel du son
+function loadSfx() {
+  for (const [name, bytes] of Object.entries(SFX_FILES)) {
+    const copy = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+    ctx.decodeAudioData(copy, (buf) => {
+      // Le MP3 ajoute un court silence au début : on le saute pour que le son
+      // tombe pile sur l'action.
+      const d = buf.getChannelData(0);
+      let peak = 0;
+      for (let i = 0; i < d.length; i++) peak = Math.max(peak, Math.abs(d[i]));
+      let i = 0;
+      while (i < d.length && Math.abs(d[i]) < peak * 0.04) i++;
+      buffers.set(name, { buf, on: Math.max(0, i / buf.sampleRate - 0.002) });
+    }, () => {});
+  }
+}
+
+// Joue un son : v = volume, r = vitesse (hauteur), j = petite variation de
+// hauteur au hasard, t = retard, send = écho.
+function hitSound(name, { v = 0.5, r = 1, j = 0, t = 0, dest = sfxBus, send = 0 } = {}, k = 1) {
+  const s = buffers.get(name);
+  if (!s) return;
+  const src = ctx.createBufferSource();
+  src.buffer = s.buf;
+  src.playbackRate.value = r * (1 + (nativeRandom() * 2 - 1) * j);
+  const g = ctx.createGain();
+  g.gain.value = v * k;
+  src.connect(g); g.connect(dest);
+  if (send) { const e = ctx.createGain(); e.gain.value = send; g.connect(e); e.connect(revOf(dest)); }
+  src.start(now() + t, s.on);
+}
+
+// Un même bruit répété ne doit jamais fatiguer : deux déclenchements trop
+// proches n'en font qu'un, et une rafale devient de plus en plus discrète.
+const recent = new Map(); // bruit -> { last, heat }
+function calm(id, gap) {
+  const t = now();
+  const s = recent.get(id) || { last: -9, heat: 0 };
+  if (t - s.last < gap) return 0;
+  s.heat = Math.max(0, s.heat - (t - s.last) * 2.5) + 1;
+  s.last = t;
+  recent.set(id, s);
+  return Math.max(0.4, 1 / (1 + Math.max(0, s.heat - 1.5) * 0.22));
+}
+
+// Tire une variante sans jamais rejouer la précédente.
+const lastPick = new Map();
+function pick(id, names) {
+  let i = Math.floor(nativeRandom() * names.length);
+  if (names.length > 1 && i === lastPick.get(id)) i = (i + 1) % names.length;
+  lastPick.set(id, i);
+  return names[i];
+}
+
+// Fabrique un bruitage : fn reçoit play(nom ou variantes, réglages) et les paramètres.
+const make = (id, gap, fn) => (...args) => {
+  if (!ctx) return;
+  const k = calm(id, gap);
+  if (k) fn((n, o) => hitSound(Array.isArray(n) ? pick(id, n) : n, o, k), ...args);
 };
+// Gamme pentatonique : une suite de points monte sans jamais sonner faux.
+const PENTA = [0, 2, 4, 7, 9, 12];
+const up = (k) => Math.pow(2, PENTA[((Math.round(k) || 0) % 6 + 6) % 6] / 12);
+
+const SOUNDS = {
+  // Menus
+  move: [0.03, (p) => p(['click-tap-medium', 'click-tap-soft'], { v: 0.78, j: 0.04, dest: uiBus })],
+  confirm: [0.05, (p) => { p('pop-medium-bubble', { v: 1.09, j: 0.02, dest: uiBus }); p('tone-step-3', { v: 0.52, t: 0.03, dest: uiBus, send: 0.2 }); }],
+  back: [0.05, (p) => p('pop-medium-out', { v: 0.94, r: 0.72, j: 0.02, dest: uiBus })],
+  locked: [0.12, (p) => p('notification-failure-knock', { v: 1.09, dest: uiBus })],
+  join: [0.08, (p) => p('notification-success-bubble', { v: 1.3, send: 0.2 })],
+  // Mouvements
+  jump: [0.05, (p) => p('swish-soft', { v: 0.62, r: 1.2, j: 0.08 })],
+  land: [0.06, (p) => p(['foley-fabric-touch', 'impact-light-soft'], { v: 0.47, j: 0.08 })],
+  dash: [0.06, (p) => p('whoosh-fast-soft', { v: 0.66, r: 0.95, j: 0.08 })],
+  whoosh: [0.06, (p) => p(['swish-medium', 'swish-soft'], { v: 0.44, j: 0.08 })],
+  throw: [0.06, (p) => { p('whoosh-fast-soft', { v: 1.04, r: 1.1, j: 0.06 }); p('pop-small-out', { v: 0.47, r: 0.9 }); }],
+  pickup: [0.05, (p) => p(['pop-small-in', 'pop-small-bubble'], { v: 1.56, j: 0.05 })],
+  fall: [0.15, (p) => p('faller-1s-soft', { v: 0.94, r: 0.9, j: 0.03 })],
+  // Chocs
+  hit: [0.05, (p, power = 1) => {
+    p(power >= 0.9 ? ['impact-heavy-soft', 'impact-heavy-firm'] : ['impact-medium-soft', 'impact-medium-firm', 'impact-medium-hard'], { v: 4.94 * power, j: 0.07 });
+    p('impact-light-firm', { v: 2.08 * power, j: 0.08 });
+  }],
+  bonk: [0.05, (p) => { p('foley-wood-touch', { v: 2.5, r: 0.95, j: 0.07 }); p('pop-large-in', { v: 1.04, r: 0.9 }); }],
+  kick: [0.05, (p) => { p('impact-medium-firm', { v: 3.09, r: 1.1, j: 0.06 }); p('pop-large-out', { v: 1.55, j: 0.05 }); }],
+  bounce: [0.07, (p) => p(['pop-large-in', 'foley-plastic-touch'], { v: 1.33, j: 0.08 })],
+  crash: [0.08, (p) => { p('impact-heavy-soft', { v: 1.43, j: 0.05 }); p('props-box-open', { v: 1.17, r: 1.2, j: 0.05 }); p('foley-glass-touch', { v: 0.52, t: 0.05, j: 0.1, send: 0.2 }); }],
+  explode: [0.1, (p) => { p('boom-hit-medium', { v: 5.43, j: 0.04 }); p('appear-poof', { v: 2.96, r: 0.8, send: 0.25 }); }],
+  crumble: [0.08, (p) => p('foley-wood-slide', { v: 0.33, r: 0.8, j: 0.1 })],
+  splash: [0.1, (p) => p('props-splash', { v: 1.61, r: 0.95, j: 0.06, send: 0.15 })],
+  clang: [0.1, (p) => { p('cinematic-metal-big', { v: 1.56, r: 1.6 }); p('tone-ding-low', { v: 1.04, r: 0.75, send: 0.3 }); }],
+  gong: [0.2, (p) => { p('cinematic-metal-big', { v: 1.66, r: 1.1 }); p('tone-ding-low', { v: 1.04, r: 0.5, send: 0.4 }); }],
+  // Points, pièces et couronne
+  coin: [0.06, (p, k = 0) => { p('tone-step-4', { v: 0.94, r: up(k), send: 0.15 }); p('money-coin-drop', { v: 0.21, r: 0.85, j: 0.05 }); }],
+  point: [0.06, (p) => { p('tone-step-3', { v: 0.83 }); p('tone-step-5', { v: 0.83, t: 0.08, send: 0.2 }); }],
+  goal: [0.15, (p) => p('notification-success-fanfare', { v: 1.5, send: 0.2 })],
+  goldify: [0.15, (p) => { p('shimmer-medium-soft', { v: 1.17, send: 0.3 }); p('notification-success-flourish', { v: 0.91 }); }],
+  crown: [0.12, (p) => { p('notification-success-chime', { v: 0.94, r: 0.9, send: 0.3 }); p('shimmer-short-soft', { v: 0.49, t: 0.12 }); }],
+  crownSteal: [0.12, (p) => { p('whoosh-medium-soft', { v: 0.73, r: 1.3 }); p('notification-success-flourish', { v: 1.09, t: 0.06, send: 0.3 }); }],
+  crownFall: [0.3, (p) => p('shimmer-medium-soft', { v: 0.83, r: 0.75, send: 0.5 })],
+  // Déroulé d'une manche
+  count: [0.1, (p) => p('tone-step-1', { v: 1.43 })],
+  go: [0.15, (p) => p('notification-success-clear', { v: 1.56, r: 0.94, send: 0.2 })],
+  whistle: [0.2, (p) => { p('tone-ding-low', { v: 0.98, r: 1.12, send: 0.2 }); p('tone-ding-low', { v: 0.98, r: 0.84, t: 0.2, send: 0.3 }); }],
+  tick: [0.05, (p) => p('mechanical-switch-light', { v: 0.71, j: 0.03 })],
+  warn: [0.08, (p) => p('click-rocker-medium', { v: 0.54, j: 0.06 })],
+  wheel: [0.03, (p) => p('click-rocker-soft', { v: 0.62, j: 0.04 })],
+  fanfare: [0.4, (p) => { p('sting-playful-short', { v: 1.66, send: 0.2 }); p('sting-bright-short', { v: 0.99, t: 0.65, send: 0.25 }); p('celebration-applause-small', { v: 0.66, t: 0.5 }); }],
+  // Emotes
+  raspberry: [0.2, (p) => p('transform-deflate', { v: 0.72, r: 0.85, j: 0.05 })],
+  wink: [0.1, (p) => { p('pop-small-bubble', { v: 0.94 }); p('shimmer-short-soft', { v: 0.68, t: 0.06, send: 0.3 }); }],
+};
+export const sfx = Object.fromEntries(Object.entries(SOUNDS).map(([id, [gap, fn]]) => [id, make(id, gap, fn)]));
 
 // ---------- Cris (formants) ----------
 const VOWELS = { a: [800, 1200], e: [480, 1900], i: [300, 2300], o: [500, 880], u: [330, 760], r: [600, 1400] };
@@ -220,8 +227,11 @@ export function cry(def, pitchMul = 1) {
       src.connect(bp); bp.connect(g); g.connect(out);
     }
     if (def.raw) { const rg = ctx.createGain(); rg.gain.value = def.raw; src.connect(rg); rg.connect(out); }
-    out.connect(sfxBus);
-    const s = ctx.createGain(); s.gain.value = 0.25; out.connect(s); s.connect(sfxRev);
+    // Voix adoucie : moins forte et sans les aigus qui grésillent.
+    const soft = ctx.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = 1700; soft.Q.value = 0.5;
+    const lvl = ctx.createGain(); lvl.gain.value = 0.55;
+    out.connect(soft); soft.connect(lvl); lvl.connect(sfxBus);
+    const s = ctx.createGain(); s.gain.value = 0.25; lvl.connect(s); s.connect(sfxRev);
     src.start(t); src.stop(t + dur + 0.25);
     t += dur + (def.gap || 0.02);
   }
@@ -314,7 +324,7 @@ const music = {
     bus.connect(musicBus);
     // Sur le site (même origine) le morceau passe par les réglages de volume ;
     // sinon (fichier local), on règle directement le volume du lecteur.
-    if (location.protocol.startsWith('http')) { try { ctx.createMediaElementSource(a).connect(bus); } catch { this.direct = true; } } else this.direct = true;
+    if (location.protocol !== 'file:') { try { ctx.createMediaElementSource(a).connect(bus); } catch { this.direct = true; } } else this.direct = true;
     applyVolumes();
     const fail = () => {
       if (this.audio !== a) return;
@@ -419,4 +429,4 @@ const music = {
 export { music };
 
 // Pour les tests : gains réels des bus.
-export const audioState = () => (ctx ? { master: master.gain.value, music: musicBus.gain.value, sfx: sfxBus.gain.value, ui: uiBus.gain.value, musRev: musRev.gain.value, sfxRev: sfxRev.gain.value, uiRev: uiRev.gain.value, file: music.audio ? { src: music.audio.src.split('/').pop(), vol: music.audio.volume, muted: music.audio.muted, direct: music.direct, paused: music.audio.paused } : null, current: music.current } : null);
+export const audioState = () => (ctx ? { master: master.gain.value, music: musicBus.gain.value, sfx: sfxBus.gain.value, ui: uiBus.gain.value, musRev: musRev.gain.value, sfxRev: sfxRev.gain.value, uiRev: uiRev.gain.value, file: music.audio ? { src: music.audio.src.split('/').pop(), vol: music.audio.volume, muted: music.audio.muted, direct: music.direct, paused: music.audio.paused } : null, current: music.current, sounds: buffers.size } : null);
