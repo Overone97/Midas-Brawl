@@ -24,6 +24,14 @@ try {
   await page.waitForFunction(() => document.querySelector('.rk-online').textContent.startsWith('En ligne'));
   check((await page.textContent('.nt-name')) === 'Choisis ton pseudo', 'sans pseudo, le jeu invite à en choisir un');
   await page.click('.nt-btn');
+  await page.keyboard.type('Gros C0n'); await page.keyboard.press('Enter');
+  check(await page.isVisible('.nt-err') && await page.isVisible('.nt input') && mine()[0].name === 'Aventurier', 'pseudo grossier refusé, la saisie reste ouverte');
+  await page.screenshot({ path: out + '-refus.jpg', type: 'jpeg', quality: 80 });
+  await page.click('.nt .ol-copy');
+  check(await page.isVisible('.nt input'), 'le bouton OK le refuse aussi');
+  await page.evaluate(() => document.activeElement.blur());
+  check((await page.textContent('.nt-name')) === 'Choisis ton pseudo', 'quitter la saisie ne garde pas le pseudo grossier');
+  await page.click('.nt-btn');
   await page.keyboard.type('Zed s Été<b>');
   check(await page.evaluate(() => window.__midas.screen.constructor === window.__midas.screens.ranked().constructor), 'taper ne déclenche pas les touches du jeu');
   await page.keyboard.press('Enter');

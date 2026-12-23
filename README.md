@@ -35,7 +35,8 @@ Pause : Échap ou Start. Sur l'écran de sélection, chaque joueur rejoint en ap
 - **Emotes** (rire, clin d'œil, grimace, pièce) : touches 1-4 (clavier gauche), 7-0 (clavier droit), gâchettes LB/RB/LT/RT, boutons en haut du téléphone. Synchronisées en ligne.
 - **Jouer en ligne** : salon à code, lien d'invitation, partie synchronisée entre amis.
 - **Classé** : rangs Bronze, Argent, Or, Platine, Diamant (3 divisions), Maître, Grand Maître, Challenger. Adversaires bots de niveau 1 à 20 selon les points. Classement local : les rivaux sont des bots, toujours marqués BOT.
-- **Pseudo** : crayon dans Classé, dans le classement et dans le Profil (test : tools/pseudo.mjs).
+- **Pseudo** : crayon dans Classé, dans le classement et dans le Profil (test : tools/pseudo.mjs) ; gros mots refusés, listes dans src/meta/rude.js (test : tools/filtre.mjs).
+- **Compteur anonyme** : src/net/compteur.js envoie les manches lancées, finies, quittées, etc. ; la base ne garde que des totaux par jour (orbiluce, 013_midas_compteur.sql, vue fondateur.midas_minijeux). Un nouveau mini-jeu est compté tout seul, seul son nom complet est à ajouter à la vue (test : tools/compteur.mjs).
 - **Amis** : pseudo et code ami, amis en ligne, invitation dans un salon (pas de discussion, rien enregistré sur un serveur).
 - **Téléphone-manette** : un QR code s'affiche à la sélection des persos ; chaque ami le scanne et son téléphone devient une manette (joystick, A, B), jusqu'à 4.
 - **Classement en ligne** : vrais joueurs du mode Classé (base Supabase partagée avec Orbiluce, objets `midas_*`, migration `orbiluce/supabase/migrations/008_midas_brawl.sql`) ; points calculés par le serveur.

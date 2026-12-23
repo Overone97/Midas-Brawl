@@ -5,7 +5,7 @@ import { store } from '../engine/util.js';
 import { profile } from '../meta/profile.js';
 
 let cfgP = null;
-function apiConfig() {
+export function apiConfig() {
   if (cfgP) return cfgP;
   const p = new URLSearchParams(location.search);
   if (p.get('api')) return (cfgP = Promise.resolve({ url: p.get('api'), key: 'test' }));

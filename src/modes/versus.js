@@ -16,6 +16,7 @@ import { store, pick } from '../engine/util.js';
 import { wallet, LEGEND, ROUND_COINS, PODIUM_BONUS, crownsFor } from '../meta/shop.js';
 import { ranked, rankOf } from '../meta/ranked.js';
 import { rankOnline } from '../net/rankonline.js';
+import { Compteur } from '../net/compteur.js';
 import { LOOT_VALUE } from '../minigames/base.js';
 import { pickChaos, chaosWheel, WHEEL_TIME, CHAOS_MODS } from './chaos.js';
 import { Emotes } from '../ui/emotes.js';
@@ -59,6 +60,7 @@ export class MatchScreen {
     this.paused = false;
     this.absent = new Set();
     this.emotes = new Emotes();
+    this.compteur = new Compteur(this.opts, this.fighters);
     // Statistiques du combat pour les badges (joueurs de cet appareil).
     this.mstats = { kos: 0, elims: 0, steals: 0, loot: 0, rounds: 0, roundWins: 0, chaosWins: 0, won: false, first: !!this.opts.first };
     this.nextRound();
@@ -97,6 +99,7 @@ export class MatchScreen {
     // Mort subite : manche courte et nerveuse pour départager le sommet.
     if (this.sudden) G = GAMES.find((x) => x.meta.id === SUDDEN_GAME) || G;
     this.lastGame = G;
+    if (!this.sudden) this.compteur.start(G.meta.id); // la mort subite est imposée : pas comptée
     // Roue du chaos toutes les N manches (jamais en classé).
     const every = this.opts.ranked || this.sudden ? 0 : this.opts.chaos ?? 3;
     this.chaos = every && this.roundNo % every === 0 ? (this.opts.forceMod && CHAOS_MODS.find((m) => m.id === this.opts.forceMod)) || pickChaos(G) : null;
@@ -262,6 +265,7 @@ export class MatchScreen {
   isLocalHuman(f) { return !f.isBot && (!this.opts.net || !!(input.alias || {})[f.dev]); }
 
   scoreRound(result) {
+    this.compteur.end('finie');
     const sides = result.sides;
     const n = sides.length;
     this.lastGains = new Map();
@@ -423,6 +427,7 @@ export class MatchScreen {
   }
 
   startPodium() {
+    this.compteur.podium();
     this.cleanupRound();
     this.phase = 'podium';
     this.phaseT = 0;
@@ -680,7 +685,7 @@ export class MatchScreen {
       { label: 'Reprendre', onSelect: () => this.closePause() },
       free && this.phase !== 'results' && { label: 'Finir la manche maintenant', sub: 'Classement selon les scores actuels', onSelect: () => { this.closePause(); this.forceEnd(false); } },
       free && { label: 'Terminer le combat', sub: 'Dernière manche : on passe au podium', onSelect: () => { this.closePause(); this.forceEnd(true); } },
-      { label: 'Recommencer la manche', onSelect: () => { this.closePause(); this.roundNo--; this.nextRound(); } },
+      { label: 'Recommencer la manche', onSelect: () => { this.closePause(); this.compteur.end('recommencee'); this.roundNo--; this.nextRound(); } },
       { label: 'Quitter le combat', sub: this.opts.ranked ? 'En classé, abandonner compte comme une 4e place' : undefined, onSelect: () => {
         this.closePause();
         if (this.opts.ranked && !this.rankedDone) { this.rankedDone = true; const last = ranked.apply(4); rankOnline.result(4).then((r) => r && ranked.sync(r.pts), () => {}); this.app.go(this.app.screens.ranked({ last })); return; }
@@ -694,6 +699,7 @@ export class MatchScreen {
   // Fin de manche forcée (pause locale, ou commande de l'hôte en ligne,
   // appliquée à la même image chez tout le monde). last : c'est la dernière.
   forceEnd(last) {
+    this.compteur.end('passee');
     if (last) this.opts.rounds = this.roundNo;
     if (this.phase === 'results') { if (last) this.continue(); return; }
     if (this.phase === 'wheel') { if (this.wheel) this.wheel.remove(); this.wheel = null; this.phase = 'intro'; }
@@ -731,6 +737,7 @@ export class MatchScreen {
   }
 
   exit() {
+    this.compteur.end('quittee');
     input.claimed = null;
     this.closePause();
     if (this.emotes) this.emotes.clear();
