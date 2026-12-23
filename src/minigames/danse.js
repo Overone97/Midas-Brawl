@@ -22,7 +22,7 @@ const RULES = [
   { first: 4, last: 10, beat: 0.6, faster: 0.04, fastest: 0.38, base: 1.6, step: 0.65 },
 ];
 const LIVES = 2;
-const PX = [-5.1, -1.7, 1.7, 5.1], HOME_Z = 2.4;
+const PX = [-4.5, -1.5, 1.5, 4.5], HOME_Z = 2.4;
 // Bots : longueur retenue sans peine, puis risque d'erreur par geste en trop.
 const SPAN = [4.5, 6, 7.5], SLIP = [0.012, 0.006, 0.003], OVER = [0.05, 0.035, 0.025];
 
@@ -118,7 +118,7 @@ export class Danse extends MiniGame {
     // Disque et pastilles de progression de chaque joueur
     this.spots = this.fighters.map((f, i) => {
       const mat = new THREE.MeshStandardMaterial({ color: this.colorOf(f), roughness: 0.5 });
-      const d = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.25, 0.12, 36), mat);
+      const d = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.2, 0.12, 36), mat);
       d.position.set(PX[i], 0.0, HOME_Z);
       d.receiveShadow = true;
       this.group.add(d);
@@ -126,8 +126,8 @@ export class Danse extends MiniGame {
       c.width = 320; c.height = 64;
       const tex = new THREE.CanvasTexture(c);
       tex.colorSpace = THREE.SRGBColorSpace;
-      const label = new THREE.Mesh(new THREE.PlaneGeometry(2.9, 0.58), new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false }));
-      label.position.set(PX[i], 0.32, HOME_Z + 1.42);
+      const label = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.52), new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false }));
+      label.position.set(PX[i], 0.5, HOME_Z + 1.15);
       label.rotation.x = -0.45;
       this.group.add(label);
       return { c, tex, key: '' };
