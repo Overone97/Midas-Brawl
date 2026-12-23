@@ -123,10 +123,12 @@ export function poseRig(m, dt, s, { run, airK, carryK, lean, phase }) {
   if (s.emote != null && run < 0.3) layer(ease(0, 0.2, s.emote) * (1 - ease(1.5, 1.9, s.emote)), (p) => { call('cheer')(p, s.emote); grip(p); });
   if (s.stun) layer(1, (p) => { call('stun')(p, t); grip(p); });
   const show = s.defeat != null || s.victory != null;
-  if (show) { P.reset(); if (s.defeat != null) call('lose')(P, s.defeat); else call('win')(P, s.victory); rate = 18; }
+  if (show) { P.reset(); if (s.defeat != null) call('lose')(P, s.defeat); else if (s.play) s.play(P, call); else call('win')(P, s.victory); rate = s.play ? 24 : 18; }
 
   // Chaque os rejoint sa pose en douceur : pas d'à-coup d'un geste à l'autre.
   const k = 1 - Math.exp(-rate * dt);
+  // Après un tour complet, on repart de l'angle équivalent au lieu de se dévisser.
+  cur.rot.y += Math.round((P.rot.y - cur.rot.y) / (Math.PI * 2)) * Math.PI * 2;
   for (const n of QK) cur[n].slerp(P[n], k);
   for (const n of VK) cur[n].lerp(P[n], k);
   const B = m.rigBones;

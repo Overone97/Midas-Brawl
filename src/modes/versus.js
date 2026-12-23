@@ -25,6 +25,7 @@ import { referral } from '../meta/social.js';
 import { sendDefi } from '../ui/defi.js';
 import { profile } from '../meta/profile.js';
 import { presence } from '../ui/contacts.js';
+import { CrownPlay } from '../characters/crownplay.js';
 import { phones } from '../net/phones.js';
 import { account, levelOf, ROUND_XP, MATCH_XP, MATCH_WIN_XP } from '../meta/account.js';
 
@@ -468,8 +469,10 @@ export class MatchScreen {
     const blocks = [[0, 1.7, gold, w0], [-(w0 + w1) / 2 - 0.1, 1.15, silver, w1], [(w0 + w2) / 2 + 0.1, 0.7, bronze, w2]];
     // Tout ce qui doit rester à l'écran : marches, persos, couronne.
     this.podiumPts = [];
+    const champs = byStep.get(0) || [];
+    this.crownPlay = champs.length && champs.every(CrownPlay.can) ? new CrownPlay({ crown, winners: champs, cup: !!this.opts.cup, group: g, fx: this.app.fx }) : null;
     const box = (x0, x1, y0, y1, z) => { for (const x of [x0, x1]) for (const y of [y0, y1]) this.podiumPts.push(new THREE.Vector3(x, y, z)); };
-    if (!this.opts.cup) box(-0.6, 0.6, this.crownY, this.crownY + 0.75, 0);
+    box(-0.6, 0.6, 5.35, 6.1, 0); // couronne en l'air, ou coupe brandie
     blocks.forEach(([x, hgt, mat, w], i) => {
       if (i > 0 && !byStep.get(i)) return;
       box(x - w / 2, x + w / 2, 0, hgt, 1);
@@ -632,8 +635,9 @@ export class MatchScreen {
   updatePodium(dt) {
     if (this.podiumSize !== window.innerWidth + 'x' + window.innerHeight) this.framePodium();
     const fx = this.app.fx;
-    this.crown.rotation.y += dt;
-    if (!this.opts.cup) this.crown.position.y = this.crownY + Math.sin(this.phaseT * 2) * 0.15;
+    const play = this.crownPlay;
+    if (!play) this.crown.rotation.y += dt;
+    if (!play && !this.opts.cup) this.crown.position.y = this.crownY + Math.sin(this.phaseT * 2) * 0.15;
     for (const f of this.podiumFighters) {
       if (f.podiumStep === 0) f.victory += dt;
       else if (f.podiumStep === 1 && this.phaseT > 2.5) f.victory = f.victory == null ? 0 : f.victory + dt * 0.6;
@@ -641,9 +645,10 @@ export class MatchScreen {
       const sore = f.podiumStep === 2 && this.podiumFighters.length > 3;
       if (f.podiumStep === 2 && !sore && this.phaseT > 2.5) f.victory = f.victory == null ? 0 : f.victory + dt * 0.6;
       if (sore && this.phaseT > 1.8) f.defeat = (f.defeat || 0) + dt;
-      f.model.update(dt, { victory: f.victory, defeat: sore ? f.defeat : null, statue: f.podiumStep >= 3 });
+      f.model.update(dt, { victory: f.victory, play: play && play.poses.get(f), defeat: sore ? f.defeat : null, statue: f.podiumStep >= 3 });
       if (f.podiumStep === 0 && f.victory > 0.5) podiumFx(fx, f, 0);
     }
+    if (play) play.update(dt);
     if (Math.random() < 0.25) fx.coinBurst((Math.random() - 0.5) * 9, 9, (Math.random() - 0.5) * 3, 1, 0.5, 0);
     if (Math.random() < 0.3) fx.glitter((Math.random() - 0.5) * 2, 1.8, 0, 2, 0.8);
   }
