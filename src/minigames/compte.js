@@ -1,6 +1,6 @@
 // Mini-jeu « Compte les Trésors » (famille Réflexes) : des trésors défilent
 // derrière les joueurs. Compte ceux que le roi demande, puis donne ton chiffre.
-// Le compte exact rapporte 3 points.
+// Le compte exact rapporte 3 points ; à égalité, le plus rapide en gagne 1 de plus.
 import { floorMaterial, stoneMaterial, rockMaterial, radialMaterial } from '../engine/materials.js';
 import * as THREE from 'three';
 import { MiniGame } from './base.js';
@@ -26,6 +26,7 @@ const mats = [
 ];
 mats[1].userData.shared = true;
 mats[2].userData.shared = true;
+const ANSWER_TIME = 9;
 const PX = [-4.5, -1.5, 1.5, 4.5];
 
 function makeLabel() {
@@ -42,7 +43,7 @@ export class Compte extends MiniGame {
     id: 'compte', name: 'Compte les Trésors', family: 'reflexes', world: 'cour', duration: 999,
     rule: 'Compte les trésors demandés qui passent. Puis choisis ton chiffre avec ← → et valide !',
     controls: { action: 'Valider', jump: '—' },
-    tips: ['Le compte exact vaut 3 points', 'Sinon, le plus proche gagne 1 point'],
+    tips: ['Compte exact : 3 points. Sinon, 1 point au plus proche', 'Égalité ? 1 point de plus au plus rapide !'],
   };
 
   build() {
@@ -115,7 +116,7 @@ export class Compte extends MiniGame {
     this.count = nT;
     this.showEnd = span + 30 / 3.5;
     for (const [i, f] of this.fighters.entries()) {
-      f.guess = 0; f.locked = false; f.repT = 0; f.victory = null;
+      f.guess = 0; f.locked = false; f.lockT = ANSWER_TIME; f.repT = 0; f.victory = null;
       const err = [[2, 0.85], [1, 0.55], [1, 0.15]][f.botLevel] || [2, 1];
       let d = Math.round(rand(-err[0], err[0]));
       if (!d) d = Math.random() < 0.5 ? 1 : -1;
@@ -126,7 +127,7 @@ export class Compte extends MiniGame {
     this.drawSign(this.variant ? 'Regarde bien…' : 'Compte les ' + KINDS[this.target].name + ' !', this.variant ? '#ffffff' : KINDS[this.target].color);
   }
 
-  spawn() { this.fighters.forEach((f, i) => { f.reset(PX[i], 2.8, 0); f.score = 0; }); }
+  spawn() { this.fighters.forEach((f, i) => { f.reset(PX[i], 2.8, 0); f.score = 0; f.thinkT = 0; }); }
 
   camera() { return { pos: new THREE.Vector3(0, 6.5, 14.5), look: new THREE.Vector3(0, 1.6, -1) }; }
   speedMul() { return 0; }
@@ -136,6 +137,7 @@ export class Compte extends MiniGame {
   onAction(f) {
     if (this.phase !== 'answer' || f.locked) return;
     f.locked = true;
+    f.lockT = this.phaseT;
     sfx.confirm();
     f.model.swing();
   }
@@ -174,10 +176,10 @@ export class Compte extends MiniGame {
         }
         if (Math.abs(mx) < 0.4) f.repHeld = false;
       }
-      if (this.fighters.every((f) => f.locked) || this.phaseT > 9) this.reveal();
+      if (this.fighters.every((f) => f.locked) || this.phaseT > ANSWER_TIME) this.reveal();
     } else if (this.phase === 'reveal' && this.phaseT > 3.2) {
       this.roundN++;
-      if (this.roundN >= this.rounds) { this.duration = this.time; return; }
+      if (this.roundN >= this.rounds) { this.breakFinalTie(); this.duration = this.time; return; }
       this.startRound();
     }
   }
@@ -188,13 +190,44 @@ export class Compte extends MiniGame {
     const exact = this.fighters.filter((f) => f.guess === this.count);
     if (exact.length) {
       for (const f of exact) { f.score += 3; f.victory = 0; this.fx.coinBurst(f.x, 2.4, f.z, 14, 5, 0.2); }
+      this.speedBonus(exact);
       cry(exact[0].def.cry);
       sfx.goal();
     } else {
       const best = Math.min(...this.fighters.map((f) => Math.abs(f.guess - this.count)));
-      for (const f of this.fighters) if (Math.abs(f.guess - this.count) === best) { f.score += 1; f.victory = 0; }
+      const near = this.fighters.filter((f) => Math.abs(f.guess - this.count) === best);
+      for (const f of near) { f.score += 1; f.victory = 0; }
+      this.speedBonus(near);
       sfx.point();
     }
+    for (const f of this.fighters) f.thinkT += f.lockT;
+  }
+
+  // Plusieurs camps ont aussi bien répondu : 1 point de plus au plus rapide.
+  speedBonus(winners) {
+    if (new Set(winners.map((f) => f.team)).size < 2) return;
+    const t = Math.min(...winners.map((f) => f.lockT));
+    if (t >= ANSWER_TIME) return; // personne n'a validé
+    const first = winners.filter((f) => f.lockT === t);
+    if (first.length > 1) return;
+    this.givePoint(first[0], 'Le plus rapide');
+  }
+
+  // Égalité en tête à la fin : le point décisif va au camp le plus rapide sur toute la partie.
+  breakFinalTie() {
+    const top = Math.max(...this.fighters.map((f) => this.rankScore(f)));
+    const tied = this.fighters.filter((f) => this.rankScore(f) === top);
+    if (new Set(tied.map((f) => f.team)).size < 2) return;
+    const mean = (f) => { const t = this.fighters.filter((o) => o.team === f.team); return t.reduce((s, o) => s + o.thinkT, 0) / t.length; };
+    const best = Math.min(...tied.map(mean));
+    const first = tied.filter((f) => mean(f) === best);
+    if (new Set(first.map((f) => f.team)).size > 1) return;
+    this.givePoint(first.reduce((a, b) => (b.thinkT < a.thinkT ? b : a)), 'Égalité ! Le plus rapide');
+  }
+
+  givePoint(f, why) {
+    f.score += 1;
+    this.events.push({ type: 'msg', text: `${why} : ${f.def.name}, +1 point`, color: f.color });
   }
 
   updateVisuals(dt) {
