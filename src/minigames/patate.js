@@ -14,7 +14,21 @@ const R = 6.6, MAXT = 0.2, SLIDE = 26;
 const POT_R = 0.38;    // rayon de contact d'une patate (un peu indulgent)
 const JUMP_OVER = 0.55; // hauteur de saut qui suffit pour passer au-dessus
 const ROLL_MIN = 2.6, ROLL_MAX = 11, KICK = 12;
+// Le plateau perd son bord par étapes : rayons successifs et instants de chute.
+const RADII = [R, 5.6, 4.7, 3.8], SHRINK_AT = [14, 26, 38], WARN = 3, PARTS = 14;
 const DROP_H = 9, DROP_V = 8;
+
+// Morceau d'anneau épais (disque plein si r0 = 0), avec le dessin du plateau entier.
+function slab(r0, r1, a0, len) {
+  const sh = new THREE.Shape();
+  sh.absarc(0, 0, r1, a0, a0 + len, false);
+  if (r0 > 0) sh.absarc(0, 0, r0, a0 + len, a0, true);
+  const g = new THREE.ExtrudeGeometry(sh, { depth: 0.5, bevelEnabled: false, curveSegments: r0 > 0 ? 8 : 72 });
+  g.rotateX(Math.PI / 2);
+  const p = g.attributes.position, uv = g.attributes.uv;
+  for (let i = 0; i < p.count; i++) uv.setXY(i, p.getZ(i) / (2 * R) + 0.5, p.getX(i) / (2 * R) + 0.5);
+  return g;
+}
 
 // Forme bosselée d'une patate, la même pour toutes.
 function potatoGeometry() {
@@ -34,16 +48,32 @@ export class Patate extends MiniGame {
     id: 'patate', name: 'Patate Dorée', family: 'survie', world: 'volcan', duration: 60, calmStart: 3,
     rule: 'Touche une patate brûlante et tu t\'envoles hors de l\'arène ! Saute par-dessus, ou frappe-la pour l\'envoyer sur un rival.',
     controls: { action: 'Frapper', jump: 'Sauter' },
-    tips: ['Frappe une patate : elle file droit devant toi', 'Le plateau penche là où vous êtes, et les patates suivent'],
+    tips: ['Frappe une patate : elle file droit devant toi', 'Le plateau penche là où vous êtes, et les patates suivent', 'Quand le bord rougit, il va tomber : reviens au centre'],
   };
 
   build() {
     this.bd = buildBackdrop(this.stage, 'volcan');
     this.plate = new THREE.Group();
-    const top = new THREE.Mesh(new THREE.CylinderGeometry(R, R * 0.96, 0.5, 72), [new THREE.MeshStandardMaterial({ color: 0xd8a030, metalness: 0.8, roughness: 0.3 }), radialMaterial({ a: '#ffe7a8', b: '#f6d27a', line: '#c9862a', rings: 5 }), new THREE.MeshStandardMaterial({ color: 0xb07a20 })]);
-    top.position.y = -0.25;
-    top.receiveShadow = true;
-    this.plate.add(top);
+    const mats = [radialMaterial({ a: '#ffe7a8', b: '#f6d27a', line: '#c9862a', rings: 5 }), new THREE.MeshStandardMaterial({ color: 0xd8a030, metalness: 0.8, roughness: 0.3 })];
+    const core = new THREE.Mesh(slab(0, RADII[RADII.length - 1], 0, TAU), mats);
+    core.receiveShadow = true;
+    this.plate.add(core);
+    // Anneaux extérieurs, découpés en morceaux qui s'effondrent un à un.
+    this.r = R;
+    this.ringI = 0;
+    this.rings = [];
+    for (let k = 0; k < RADII.length - 1; k++) {
+      // Matériau propre à l'anneau : il rougit avant de tomber.
+      const ringMats = mats.map((m) => m.clone());
+      const parts = [];
+      for (let n = 0; n < PARTS; n++) {
+        const m = new THREE.Mesh(slab(RADII[k + 1], RADII[k], (n / PARTS) * TAU, TAU / PARTS), ringMats);
+        m.receiveShadow = true;
+        this.plate.add(m);
+        parts.push(m);
+      }
+      this.rings.push({ mats: ringMats, parts, fall: -1 });
+    }
     const pivot = new THREE.Mesh(new THREE.ConeGeometry(1.2, 4, 24), new THREE.MeshStandardMaterial({ color: 0x8a5a20, metalness: 0.6, roughness: 0.4 }));
     pivot.rotation.x = Math.PI;
     pivot.position.y = -2.5;
@@ -77,7 +107,7 @@ export class Patate extends MiniGame {
   }
 
   camera() { return { pos: new THREE.Vector3(0, 16, 15), look: new THREE.Vector3(0, -1, 0.6) }; }
-  isGround(x, z) { return Math.hypot(x, z) < R; }
+  isGround(x, z) { return Math.hypot(x, z) < this.r; }
   grip() { return 7; }
   // Hauteur du plateau incliné en (x, z) : sert à poser les modèles.
   heightAt(x, z) { return -x * Math.sin(this.tz) + z * Math.sin(this.tx); }
@@ -106,11 +136,26 @@ export class Patate extends MiniGame {
     this.shove(f, 1.9, 1.0, 10);
   }
 
+  // Le bord actuel est-il sur le point de tomber ?
+  warning() { return this.ringI < SHRINK_AT.length && this.time > SHRINK_AT[this.ringI] - WARN; }
+
+  shrink() {
+    if (this.ringI >= SHRINK_AT.length) return;
+    if (this.warning() && !this.warned) { this.warned = true; this.events.push({ type: 'msg', text: 'Le bord va s\'effondrer !', color: '#ff8a3d' }); sfx.gong(); }
+    if (this.time < SHRINK_AT[this.ringI]) return;
+    this.rings[this.ringI].fall = 0;
+    this.ringI++;
+    this.r = RADII[this.ringI];
+    this.warned = false;
+    this.stage.addShake(0.6);
+    sfx.explode();
+  }
+
   // Fait tomber une patate du ciel, le plus loin possible des joueurs.
   dropPot(p) {
     let bx = 0, bz = 0, bd = -1;
     for (let i = 0; i < 5; i++) {
-      const a = rand(0, TAU), r = rand(0, 3.6);
+      const a = rand(0, TAU), r = rand(0, this.r * 0.55);
       const x = Math.cos(a) * r, z = Math.sin(a) * r;
       let d = 99;
       for (const f of this.fighters) if (f.alive) d = Math.min(d, Math.hypot(f.x - x, f.z - z));
@@ -158,6 +203,7 @@ export class Patate extends MiniGame {
     // Pente : accélération vers le bas du plateau.
     const ax = Math.sin(this.tz) * SLIDE, az = -Math.sin(this.tx) * SLIDE;
     if (this.state === 'play') for (const f of this.fighters) if (f.alive && !f.falling && f.onGround) { f.kx += ax * dt * 0.55; f.kz += az * dt * 0.55; }
+    if (this.state === 'play') this.shrink();
     // De plus en plus de patates : une au départ (deux en corsé), une de plus toutes les 5 secondes.
     if (this.state === 'play' && this.time > 1) {
       const want = Math.min(this.maxPots, 1 + this.variant + Math.floor(this.time / 5));
@@ -192,7 +238,7 @@ export class Patate extends MiniGame {
       const goal = clamp(sp, ROLL_MIN, lim);
       if (sp > 1e-3) { p.vx *= goal / sp; p.vz *= goal / sp; } else p.vx = ROLL_MIN;
       p.x += p.vx * dt; p.z += p.vz * dt;
-      if (Math.hypot(p.x, p.z) > R) { p.y = this.heightAt(p.x, p.z); p.state = 'out'; p.vy = 0; sfx.whoosh(); continue; }
+      if (Math.hypot(p.x, p.z) > this.r) { p.y = this.heightAt(p.x, p.z); p.state = 'out'; p.vy = 0; sfx.whoosh(); continue; }
       if (this.state !== 'play' || p.calm > 0) continue;
       for (const f of this.fighters) {
         if (!f.alive || f.falling || f.y > JUMP_OVER) continue;
@@ -234,6 +280,20 @@ export class Patate extends MiniGame {
   updateVisuals(dt) {
     this.bd.update(this.vt);
     this.plate.rotation.set(this.tx, 0, this.tz);
+    this.rings.forEach((g, k) => {
+      if (g.fall < 0) {
+        const hot = k === this.ringI && this.warning() ? 0.45 + 0.4 * Math.sin(this.vt * 14) : 0;
+        for (const m of g.mats) m.emissive.setRGB(hot, hot * 0.08, 0);
+        return;
+      }
+      g.fall += dt;
+      g.parts.forEach((m, n) => {
+        const t = Math.max(0, g.fall - (n % 5) * 0.06);
+        m.position.y = -13 * t * t;
+        m.rotation.y = t * 0.15 * (n % 2 ? 1 : -1);
+        m.visible = m.position.y > -14;
+      });
+    });
     this.potMat.emissiveIntensity = 0.35 + 0.2 * Math.sin(this.vt * 7);
     for (const p of this.pots) {
       p.m.visible = p.state !== 'off';
@@ -291,7 +351,9 @@ export class Patate extends MiniGame {
         } else if (tHit < 0.3 && Math.random() < lvl.dodge) b.jump = true;
       }
     }
-    const lim = R * 0.55, gr = Math.hypot(gx, gz);
+    // Dès que le bord rougit, on se replie vers l'intérieur.
+    const safeR = this.warning() ? RADII[this.ringI + 1] : this.r;
+    const lim = safeR * 0.55, gr = Math.hypot(gx, gz);
     if (gr > lim) { gx *= lim / gr; gz *= lim / gr; }
     const ne = this.nearestEnemy(f);
     if (ne && ne.d < 1.8 && f.actCd <= 0 && !b.act && Math.random() < lvl.aggr * 0.5) { b.face = Math.atan2(ne.f.x - f.x, ne.f.z - f.z); b.act = true; }
