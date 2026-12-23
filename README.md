@@ -38,7 +38,7 @@ Pause : Échap ou Start. Sur l'écran de sélection, chaque joueur rejoint en ap
 - **Amis** : pseudo et code ami, amis en ligne, invitation dans un salon (pas de discussion, rien enregistré sur un serveur).
 - **Téléphone-manette** : un QR code s'affiche à la sélection des persos ; chaque ami le scanne et son téléphone devient une manette (joystick, A, B), jusqu'à 4.
 - **Classement en ligne** : vrais joueurs du mode Classé (base Supabase partagée avec Orbiluce, objets `midas_*`, migration `orbiluce/supabase/migrations/008_midas_brawl.sql`) ; points calculés par le serveur.
-- **Boutique** : tenues en pièces d'or gagnées en jouant ; 2 tenues premium en gemmes (achat de gemmes pas encore ouvert).
+- **Boutique** : cabine d'essayage. Couleurs (4 par perso dans `src/characters/looks.js`, plus les communes) et 19 chapeaux 3D (`hats.js`, réglage par tête dans `heads.js`), en pièces d'or ou en **couronnes** (gagnées en remportant des combats). Zones de couleur : `assets/masks/`, générées par `tools/skinmask.py`. 2 tenues premium en gemmes (achat de gemmes pas encore ouvert).
 
 ## Version PC (Windows)
 
@@ -58,7 +58,7 @@ npm run build        # construit dist/index.html (un seul fichier autonome)
 npm run publish      # build + copie dans docs/ (GitHub Pages)
 ```
 
-Tests (Chromium via Playwright) : `node tools/flow.mjs` (combat de bots complet jusqu'au podium), `node tools/menus.mjs` (parcours des menus au clavier), `node tools/pad.mjs` (manette simulée), `node tools/shots.mjs` (captures des mini-jeux), `node tools/allgames.mjs` (une manche de bots par jeu), `node tools/human.mjs` (appuis clavier réels ; `?demo=<jeu>&human=1` met le joueur 1 au clavier), `node tools/online.mjs [--relay]`, `node tools/shop.mjs`, `node tools/skins.mjs` (galerie des tenues), `node tools/ranked.mjs`, `node tools/contacts.mjs` (amis et invitations via le faux serveur), `node tools/phones.mjs [--relay]` (téléphone-manette), `tools/api-mock.mjs` (faux serveur du classement, utilisé par ranked.mjs), `node tools/playtest.mjs [jeux] [variantes] [équipes]` (playtest des bots sur les 20 jeux × variantes × modes d'équipe : erreurs, NaN, manches bloquées ou trop courtes), `node tools/chars.mjs [sortie] [ids]` (planches de personnages sous 4 angles).
+Tests (Chromium via Playwright) : `node tools/flow.mjs` (combat de bots complet jusqu'au podium), `node tools/menus.mjs` (parcours des menus au clavier), `node tools/pad.mjs` (manette simulée), `node tools/shots.mjs` (captures des mini-jeux), `node tools/allgames.mjs` (une manche de bots par jeu), `node tools/human.mjs` (appuis clavier réels ; `?demo=<jeu>&human=1` met le joueur 1 au clavier), `node tools/online.mjs [--relay]`, `node tools/shop.mjs`, `node tools/wardrobe.mjs sortie.jpg propres:orso` (planches de tenues et chapeaux), `node tools/ranked.mjs`, `node tools/contacts.mjs` (amis et invitations via le faux serveur), `node tools/phones.mjs [--relay]` (téléphone-manette), `tools/api-mock.mjs` (faux serveur du classement, utilisé par ranked.mjs), `node tools/playtest.mjs [jeux] [variantes] [équipes]` (playtest des bots sur les 20 jeux × variantes × modes d'équipe : erreurs, NaN, manches bloquées ou trop courtes), `node tools/chars.mjs [sortie] [ids]` (planches de personnages sous 4 angles).
 
 ### Organisation du code
 
