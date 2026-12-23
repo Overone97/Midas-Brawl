@@ -924,6 +924,12 @@ export class CharacterModel {
     if (this.outline) this.outline.material = skinnedOutlineMat(human ? color : null);
   }
 
+  // Vu de près (podium) : contour sombre d'origine, sans anneau.
+  clearPlayer() {
+    if (this.ring) { this.ring.removeFromParent(); this.ring = null; }
+    if (this.outline) this.outline.material = skinnedOutlineMat();
+  }
+
   // Tenue : vraie matière (texture, reflets, lueur) sur les tissus et
   // accessoires, peau teintée, et un accessoire qui change la silhouette.
   // Les yeux et la ceinture d'or ne changent pas.

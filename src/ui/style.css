@@ -198,10 +198,11 @@ kbd { display: inline-block; font: 13px/1 var(--font); letter-spacing: .5px; col
 .pod-title span { font: 64px var(--font); background: linear-gradient(180deg, var(--gold1), var(--gold2) 55%, var(--gold3)); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; filter: drop-shadow(0 5px 0 var(--ink)); }
 .pod-side { position: absolute; right: 4vw; bottom: 6vh; display: flex; flex-direction: column; gap: 16px; opacity: 0; transform: translateX(40px); transition: .5s; }
 .podium-ui.ready .pod-side { opacity: 1; transform: none; }
-.pod-side .menu { min-width: 340px; }
-.pod-side .menu-item { font-size: 22px; padding: 10px 18px; }
+.pod-side .menu { min-width: clamp(220px, 17.7vw, 340px); }
+.pod-side .menu-item { font-size: clamp(15px, 1.25vw, 22px); padding: 10px 18px; }
+.pod-side .rr-emotes { margin: 0; color: var(--cream); background: var(--panel); border-radius: 10px; padding: 4px 10px; opacity: 1; }
 .pod-list { background: var(--panel); border-radius: 18px; padding: 10px 16px; display: flex; flex-direction: column; gap: 4px; }
-.pod-row { display: grid; grid-template-columns: 44px 1fr auto; gap: 8px; font: 20px var(--font); border-left: 6px solid var(--tc); padding-left: 10px; }
+.pod-row { display: grid; grid-template-columns: 44px 1fr auto; gap: 8px; font: clamp(14px, 1.15vw, 20px) var(--font); border-left: 6px solid var(--tc); padding-left: 10px; }
 .pod-row b { color: var(--gold2); font-weight: normal; }
 .pause { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(20, 8, 36, .55); backdrop-filter: blur(4px); pointer-events: auto; }
 
@@ -498,3 +499,15 @@ body.phone-mode #gl, body.phone-mode #ui { display: none; }
 .iv-skip { position: absolute; right: 28px; bottom: 24px; font: 22px var(--font); padding: 10px 22px; border-radius: 14px; border: 3px solid var(--ink); background: linear-gradient(#fff0a8, #ffc83d); color: var(--ink); cursor: pointer; }
 .df-verdict { font: 700 16px system-ui; margin: 6px 0; color: #ffd9a0; }
 .df-verdict.win { color: #8dff9a; }
+/* Podium sur petit écran : titre et menu compacts, la scène garde la place. */
+@media (max-height: 520px) {
+  .pod-title { top: 8px; } .pod-title small { display: none; } .pod-title span, .pod-title.long span { font-size: 28px; -webkit-text-stroke-width: 3px; } .pod-bonus, .rk-pod { font-size: 14px; margin-top: 0; }
+  .pod-side { right: 2vw; bottom: 3vh; gap: 6px; } .pod-side .menu { min-width: 190px; gap: 5px; } .pod-side .menu-item { font-size: 14px; padding: 5px 12px; } .pod-side .rr-emotes { display: none; }
+  .pod-list { padding: 5px 10px; gap: 1px; } .pod-row { font-size: 13px; grid-template-columns: 28px 1fr auto; }
+}
+@media (max-width: 640px) and (orientation: portrait) {
+  .pod-title { left: 12px; right: 12px; } .pod-title small { font-size: 15px; } .pod-title span, .pod-title.long span { font-size: 30px; -webkit-text-stroke-width: 3px; } .pod-bonus, .rk-pod { font-size: 15px; }
+  .pod-side { left: 16px; right: 16px; bottom: 16px; gap: 8px; } .pod-side .menu { gap: 6px; } .pod-side .menu-item { font-size: 17px; padding: 7px 14px; } .pod-side .rr-emotes { display: none; }
+}
+.pod-row .rr-place { font-size: inherit; }
+@media (orientation: landscape) { body:has(.podium-ui) .gtoast { top: auto; bottom: 3vh; } }

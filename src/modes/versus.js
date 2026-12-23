@@ -434,11 +434,10 @@ export class MatchScreen {
     ground.position.y = -0.4;
     ground.receiveShadow = true;
     g.add(ground);
-    g.position.x = -2.3;
     const crown = this.opts.cup ? trophy(this.opts.cup.color) : decorCrown(0.42);
     // Le trophée trône au bord de la marche du vainqueur, sous le titre.
     if (this.opts.cup) crown.scale.setScalar(0.62);
-    this.crownY = this.opts.cup ? 1.75 : 5.5;
+    this.crownY = this.opts.cup ? 1.75 : 5.35;
     crown.position.set(0, this.crownY, this.opts.cup ? 0.62 : 0);
     g.add(crown);
     this.crown = crown;
@@ -467,8 +466,13 @@ export class MatchScreen {
     const wOf = (s) => Math.max(2.3, ((byStep.get(s) || []).length) * gap(s) + 0.5);
     const w0 = wOf(0), w1 = wOf(1), w2 = wOf(2);
     const blocks = [[0, 1.7, gold, w0], [-(w0 + w1) / 2 - 0.1, 1.15, silver, w1], [(w0 + w2) / 2 + 0.1, 0.7, bronze, w2]];
+    // Tout ce qui doit rester à l'écran : marches, persos, couronne.
+    this.podiumPts = [];
+    const box = (x0, x1, y0, y1, z) => { for (const x of [x0, x1]) for (const y of [y0, y1]) this.podiumPts.push(new THREE.Vector3(x, y, z)); };
+    if (!this.opts.cup) box(-0.6, 0.6, this.crownY, this.crownY + 0.75, 0);
     blocks.forEach(([x, hgt, mat, w], i) => {
       if (i > 0 && !byStep.get(i)) return;
+      box(x - w / 2, x + w / 2, 0, hgt, 1);
       const b = new THREE.Mesh(new THREE.BoxGeometry(w, hgt, 2.0), mat);
       b.position.set(x, hgt / 2, 0);
       b.castShadow = b.receiveShadow = true;
@@ -483,7 +487,10 @@ export class MatchScreen {
         f.y = y;
         f.model.root.position.set(x, y, z);
         f.model.root.rotation.y = 0;
-        f.model.root.scale.setScalar(s === 0 ? sc0 : 1);
+        const sc = s === 0 ? sc0 : 1;
+        f.model.root.scale.setScalar(sc);
+        f.model.clearPlayer();
+        box(x - 0.9 * sc, x + 0.9 * sc, y, y + 2.4 * sc, z);
         if (s >= 3) f.model.setGold(1, true);
         f.podiumStep = s;
         f.victory = s === 0 ? 0 : null; f.defeat = null;
@@ -492,8 +499,6 @@ export class MatchScreen {
       });
     }
     stage.setView(new THREE.Vector3(0, 8, 16), new THREE.Vector3(0, 2, 0), true);
-    const back = Math.max(0, w0 + w1 + w2 - 7.4) * 0.9;
-    stage.setView(new THREE.Vector3(0.2, 3.6 + back * 0.15, 10.5 + back), new THREE.Vector3(0.2, 2.1, 0), false, 1.2);
     music.play('podium');
     sfx.fanfare();
     const winners = byStep.get(0) || [];
@@ -582,11 +587,50 @@ export class MatchScreen {
         rk ? (this.rkEl = h('em', { class: 'rk-pod' }, this.rkText(rk))) : null),
       h('div', { class: 'pod-side' }, list, this.podiumMenu.el, this.emoteHint()));
     this.app.ui.appendChild(this.podiumEl);
+    this.framePodium();
     this.podiumEl.style.pointerEvents = 'none';
     setTimeout(() => { if (this.podiumEl) { this.podiumEl.classList.add('ready'); this.podiumEl.style.pointerEvents = ''; } }, 1800);
   }
 
+  // Cadrage : le vainqueur au centre de l'écran, et la scène entière dans la
+  // zone libre, sous le titre et sans passer derrière le classement. Mesuré sur
+  // l'affichage réel, donc valable pour toute taille d'écran et toute égalité.
+  framePodium() {
+    const W = window.innerWidth, H = window.innerHeight;
+    this.podiumSize = W + 'x' + H;
+    const title = this.podiumEl.querySelector('.pod-title'), side = this.podiumEl.querySelector('.pod-side');
+    const top = title.offsetTop + title.offsetHeight + H * 0.015;
+    const m = Math.min(W, H) * 0.03;
+    const cam = new THREE.PerspectiveCamera(this.app.stage.camera.fov, W / H, 0.1, 200);
+    const dir = new THREE.Vector3(0, 0.16, 1).normalize();
+    const look = new THREE.Vector3(), v = new THREE.Vector3();
+    const solve = (right, bottom) => {
+      const mid = 1 - (top + bottom) / H; // centre de la zone, en coordonnées écran (-1 à 1)
+      let y = 2.5;
+      for (let d = 6; d < 80; d *= 1.02) {
+        let l, r, lo, hi;
+        for (let k = 0; k < 4; k++) {
+          look.set(0, y, 0);
+          cam.position.copy(look).addScaledVector(dir, d);
+          cam.lookAt(look);
+          cam.updateMatrixWorld();
+          l = lo = Infinity; r = hi = -Infinity;
+          for (const p of this.podiumPts) { v.copy(p).project(cam); l = Math.min(l, v.x); r = Math.max(r, v.x); lo = Math.min(lo, v.y); hi = Math.max(hi, v.y); }
+          y += ((lo + hi) / 2 - mid) * d * Math.tan((cam.fov * Math.PI) / 360);
+        }
+        if ((l + 1) * W / 2 >= m && (r + 1) * W / 2 <= right && (1 - hi) * H / 2 >= top - 2 && (1 - lo) * H / 2 <= bottom + 2) return { d, y };
+      }
+      return { d: 80, y };
+    };
+    // À gauche du classement, ou au-dessus sur un écran en hauteur : le plus grand des deux.
+    const a = solve(side.offsetLeft - m, H - m), b = solve(W - m, side.offsetTop - m);
+    const { d, y } = a.d <= b.d ? a : b;
+    look.set(0, y, 0);
+    this.app.stage.setView(look.clone().addScaledVector(dir, d / (this.app.stage.aspectFit || 1)), look, false, 1.2);
+  }
+
   updatePodium(dt) {
+    if (this.podiumSize !== window.innerWidth + 'x' + window.innerHeight) this.framePodium();
     const fx = this.app.fx;
     this.crown.rotation.y += dt;
     if (!this.opts.cup) this.crown.position.y = this.crownY + Math.sin(this.phaseT * 2) * 0.15;
@@ -598,10 +642,10 @@ export class MatchScreen {
       if (f.podiumStep === 2 && !sore && this.phaseT > 2.5) f.victory = f.victory == null ? 0 : f.victory + dt * 0.6;
       if (sore && this.phaseT > 1.8) f.defeat = (f.defeat || 0) + dt;
       f.model.update(dt, { victory: f.victory, defeat: sore ? f.defeat : null, statue: f.podiumStep >= 3 });
-      if (f.podiumStep === 0 && f.victory > 0.5) podiumFx(fx, f, this.podiumGroup.position.x);
+      if (f.podiumStep === 0 && f.victory > 0.5) podiumFx(fx, f, 0);
     }
-    if (Math.random() < 0.25) fx.coinBurst((Math.random() - 0.5) * 9 - 2.3, 9, (Math.random() - 0.5) * 3, 1, 0.5, 0);
-    if (Math.random() < 0.3) fx.glitter((Math.random() - 0.5) * 2 - 2.3, 1.8, 0, 2, 0.8);
+    if (Math.random() < 0.25) fx.coinBurst((Math.random() - 0.5) * 9, 9, (Math.random() - 0.5) * 3, 1, 0.5, 0);
+    if (Math.random() < 0.3) fx.glitter((Math.random() - 0.5) * 2, 1.8, 0, 2, 0.8);
   }
 
   rkText(rk) {
