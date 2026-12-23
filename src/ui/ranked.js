@@ -1,6 +1,7 @@
 // Mode classé : rang, points, lancement d'une partie contre des bots du
 // niveau du joueur, et classement (rivaux bots clairement signalés).
 import { h } from './dom.js';
+import { input } from '../input/input.js';
 import { MenuList } from './menu.js';
 import { buildLobby } from './lobby3d.js';
 import { hints } from './screens.js';
@@ -75,7 +76,7 @@ export class RankedScreen {
 
   play() {
     const app = this.app;
-    const dev = this.lastDev || 'kb1';
+    const dev = this.lastDev || input.lastDevice;
     const lvl = botLevelFor(ranked.pts);
     const me = ROSTER[this.pick.char];
     const skin = this.owned[this.pick.skin] ? this.owned[this.pick.skin].id : 'base';

@@ -3,6 +3,7 @@
 import { settings } from '../engine/settings.js';
 import { THEMES } from './themes.js';
 import { nativeRandom } from '../engine/util.js';
+import { isTouch } from '../engine/device.js';
 
 let ctx = null;
 let master, comp, musicBus, sfxBus, uiBus, reverb, reverbSend, sfxRev, musRev, uiRev;
@@ -21,7 +22,7 @@ function mkReverb(c) {
 }
 
 export function unlockAudio() {
-  if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
+  if (ctx) { if (ctx.state !== 'running') ctx.resume().catch(() => {}); music.kick(); return; }
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return;
   ctx = new AC({ latencyHint: 'interactive' });
@@ -303,7 +304,10 @@ const music = {
     this.playSynth(name, key);
   },
   playFile(name, track, key) {
-    const a = new Audio('music/' + track + '.mp3');
+    // L'iPhone n'autorise la musique que sur un lecteur déjà lancé par un appui :
+    // on garde donc le même lecteur pour tous les morceaux.
+    const a = isTouch ? (this.shared ||= new Audio()) : new Audio();
+    a.src = 'music/' + track + '.mp3';
     a.loop = track !== 'victoire';
     this.current = key;
     this.audio = a;
@@ -314,7 +318,7 @@ const music = {
     bus.connect(musicBus);
     // Sur le site (même origine) le morceau passe par les réglages de volume ;
     // sinon (fichier local), on règle directement le volume du lecteur.
-    if (location.protocol.startsWith('http')) { try { ctx.createMediaElementSource(a).connect(bus); } catch { this.direct = true; } } else this.direct = true;
+    if (location.protocol.startsWith('http')) { try { a.node ||= ctx.createMediaElementSource(a); a.node.disconnect(); a.node.connect(bus); } catch { this.direct = true; } } else this.direct = true;
     applyVolumes();
     const fail = () => {
       if (this.audio !== a) return;
@@ -322,9 +326,11 @@ const music = {
       this.stop(0.05);
       this.playSynth(name, key);
     };
-    a.addEventListener('error', fail);
-    a.play().catch((e) => { if (e && e.name !== 'NotAllowedError') fail(); });
+    a.onerror = fail;
+    a.play().catch((e) => { if (e && e.name !== 'NotAllowedError' && e.name !== 'AbortError') fail(); });
   },
+  // Relance la musique après un appui (démarrage refusé, retour d'arrière-plan).
+  kick() { if (this.audio && this.audio.paused && !this.audio.ended) this.audio.play().catch(() => {}); },
   playSynth(name, key) {
     const th = THEMES[name];
     if (!th) return;
@@ -341,7 +347,7 @@ const music = {
     this.timer = setInterval(() => this.tick(), 25);
   },
   stop(fade = 0.4) {
-    if (this.audio) { const a = this.audio; this.audio = null; setTimeout(() => { a.pause(); a.src = ''; }, fade * 1000 + 50); }
+    if (this.audio) { const a = this.audio; this.audio = null; setTimeout(() => { if (a !== this.shared) { a.pause(); a.src = ''; } else if (!this.audio) a.pause(); }, fade * 1000 + 50); }
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
     if (this.bus && ctx) {
@@ -417,6 +423,10 @@ const music = {
 };
 
 export { music };
+
+// Téléphone verrouillé ou autre appli au premier plan : silence, puis reprise.
+export function suspendAudio() { if (music.audio) music.audio.pause(); if (ctx) ctx.suspend().catch(() => {}); }
+export function resumeAudio() { if (ctx) ctx.resume().catch(() => {}); music.kick(); }
 
 // Pour les tests : gains réels des bus.
 export const audioState = () => (ctx ? { master: master.gain.value, music: musicBus.gain.value, sfx: sfxBus.gain.value, ui: uiBus.gain.value, musRev: musRev.gain.value, sfxRev: sfxRev.gain.value, uiRev: uiRev.gain.value, file: music.audio ? { src: music.audio.src.split('/').pop(), vol: music.audio.volume, muted: music.audio.muted, direct: music.direct, paused: music.audio.paused } : null, current: music.current } : null);

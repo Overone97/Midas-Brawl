@@ -4,7 +4,7 @@
   "description": "Party game web Midas Brawl",
   "scripts": {
     "build": "node tools/build.mjs",
-    "publish": "node tools/build.mjs && mkdir -p docs/models && cp dist/index.html docs/index.html && cp dist/models/*.bin docs/models/ && mkdir -p docs/music && cp dist/music/*.mp3 docs/music/"
+    "publish": "node tools/build.mjs && mkdir -p docs/models && cp dist/index.html docs/index.html && cp dist/models/*.bin docs/models/ && mkdir -p docs/music && cp dist/music/*.mp3 docs/music/ && mkdir -p docs/icons && cp dist/icons/*.png docs/icons/ && cp dist/sw.js dist/manifest.webmanifest docs/"
   },
   "license": "UNLICENSED",
   "dependencies": {

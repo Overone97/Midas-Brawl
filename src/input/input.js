@@ -2,6 +2,8 @@
 // Chaque « appareil » donne un déplacement, une action (A) et un saut (B),
 // plus des évènements de menu (haut, bas, gauche, droite, valider, retour, pause).
 
+import { isTouch } from '../engine/device.js';
+
 const KB = {
   kb1: {
     up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'],
@@ -42,6 +44,10 @@ class Input {
     this.lastDevice = 'kb1';
     this.anyKey = false;
     this.listeners = new Set();
+    // Écran tactile : rempli par ui/touch.js, lu comme un téléphone-manette.
+    this.touch = { x: 0, z: 0, a: 0, j: 0, ac: 0, jc: 0, pc: 0, ec: 0, ei: 0, prevAc: 0, prevJc: 0, prevPc: 0, prevEc: 0 };
+    this.claimed = null; // en combat : appareils déjà pris par un joueur
+    if (isTouch) { this.phones.set('touch', this.touch); this.states.touch = blankState(); this.lastDevice = 'touch'; }
     this._detectLayout();
 
     window.addEventListener('keydown', (e) => {
@@ -57,8 +63,11 @@ class Input {
     });
     window.addEventListener('keyup', (e) => this.down.delete(e.code));
     window.addEventListener('blur', () => this.down.clear());
-    window.addEventListener('pointerdown', () => {
+    // Au doigt on attend « click » : changer d'écran dès l'appui ferait
+    // retomber le même toucher sur le bouton du nouvel écran.
+    window.addEventListener(isTouch ? 'click' : 'pointerdown', () => {
       this.anyKey = true;
+      if (isTouch) this.lastDevice = 'touch';
       this.listeners.forEach((f) => f());
     });
   }
@@ -200,8 +209,22 @@ class Input {
         if (!this.anyKey) { this.anyKey = true; this.listeners.forEach((f) => f()); }
       }
       this._menu(dev, s, dt, s.actionPressed, s.jumpPressed, s.pausePressed);
+      if (dev === 'touch') this._mergeFree(s);
     }
     this.pressedThisFrame.clear();
+  }
+
+  // Jeu lancé au doigt, puis manette Bluetooth prise en main : tout appareil
+  // qui n'appartient à personne pilote aussi le joueur tactile.
+  _mergeFree(s) {
+    if (!this.claimed) return;
+    for (const dev of ['kb1', 'kb2', ...this.pads.values()]) {
+      if (this.claimed.has(dev)) continue;
+      const o = this.states[dev];
+      if (Math.hypot(o.mx, o.mz) > Math.hypot(s.mx, s.mz)) { s.mx = o.mx; s.mz = o.mz; }
+      s.action ||= o.action; s.jump ||= o.jump;
+      s.actionPressed ||= o.actionPressed; s.jumpPressed ||= o.jumpPressed;
+    }
   }
 
   _menu(dev, s, dt, confirm, back, pause) {
@@ -225,8 +248,8 @@ class Input {
   // Étiquettes lisibles des touches pour l'écran de tutoriel et la sélection.
   label(dev, what) {
     dev = this.real(dev);
-    if (what === 'emote') return this.isPhone(dev) ? 'boutons du haut' : this.isPad(dev) ? 'gâchettes' : dev === 'kb1' ? '1 2 3 4' : '7 8 9 0';
-    if (this.isPhone(dev)) return { move: 'Joystick', action: 'A', jump: 'B', back: 'B', pause: '❚❚', actionLong: 'A', jumpLong: 'B' }[what];
+    if (what === 'emote') return dev === 'touch' ? 'bouton ☺' : this.isPhone(dev) ? 'boutons du haut' : this.isPad(dev) ? 'gâchettes' : dev === 'kb1' ? '1 2 3 4' : '7 8 9 0';
+    if (this.isPhone(dev) || dev === 'touch') return { move: 'Joystick', action: 'A', jump: 'B', back: 'B', pause: '❚❚', actionLong: 'A', jumpLong: 'B' }[what];
     if (this.isPad(dev)) return { move: 'Stick', action: 'A', jump: 'B', back: 'B', pause: 'Start', actionLong: 'A', jumpLong: 'B' }[what];
     const az = this.layout === 'azerty';
     if (dev === 'kb1') return { move: az ? 'ZQSD' : 'WASD', action: 'Espace', jump: 'Maj gauche', back: 'Échap', pause: 'Échap', actionLong: 'Espace ou F', jumpLong: 'Maj G ou G' }[what];
@@ -235,6 +258,7 @@ class Input {
 
   deviceName(dev) {
     dev = this.real(dev);
+    if (dev === 'touch') return 'Écran tactile';
     if (dev === 'kb1') return 'Clavier gauche';
     if (dev === 'kb2') return 'Clavier droit';
     if (dev.startsWith('ph')) return 'Téléphone ' + (Number(dev.slice(2)) + 1);
@@ -243,6 +267,7 @@ class Input {
 
   rumble(dev, strength = 0.5, ms = 120) {
     if (dev && dev[0] === 'n') { if (!this.alias || !this.alias[dev]) return; dev = this.alias[dev]; }
+    if (dev === 'touch') { try { navigator.vibrate?.(Math.min(120, ms)); } catch { /* rien */ } return; }
     if (!dev || !this.isPad(dev)) return;
     if (this.isPhone(dev)) { this.onPhoneRumble && this.onPhoneRumble(dev, ms); return; }
     const gp = this.readPads()[Number(dev.slice(3))];

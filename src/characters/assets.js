@@ -4,6 +4,8 @@
 // Squelette automatique par zones, en coordonnées du modèle d'origine (-0,5 à 0,5) :
 // neck = début/fin du passage corps→tête ; armX = écart au centre où commencent
 // les bras ; armTop = hauteur où le bras rejoint l'épaule ; hip = haut des jambes.
+import { isTouch } from '../engine/device.js';
+
 export const RIGS = {
   jlcrabs: { height: 1.62, rig: { midX: 0.02, neck: [-0.04, 0.05], headPivot: [0.03, 0.0], armX: [0.25, 0.33], armTop: [-0.07, 0.02], shoulder: [0.29, -0.06], hip: [-0.44, -0.38], hipPivot: [0.11, -0.4] } },
   orso: { height: 1.7, rig: { midX: 0, neck: [0.17, 0.25], headPivot: [0, 0.2], armX: [0.25, 0.31], armTop: [0.12, 0.2], shoulder: [0.27, 0.16], hip: [-0.3, -0.22], hipPivot: [0.12, -0.25] } },
@@ -35,7 +37,7 @@ async function loadOne(id) {
   const base = 8 + hl;
   const [p, u, n, ix, tx, sj, sw] = H.parts.map(([o, l]) => [base + o, l]);
   const img = new Blob([new Uint8Array(buf, tx[0], tx[1])], { type: 'image/jpeg' });
-  const bmp = await createImageBitmap(img, { imageOrientation: 'none' });
+  const bmp = await createImageBitmap(img, isTouch ? { imageOrientation: 'none', resizeWidth: 512, resizeHeight: 512, resizeQuality: 'high' } : { imageOrientation: 'none' });
   MODELS[id] = {
     ...RIGS[id], verts: H.verts, wide: H.wide, min: H.min, max: H.max,
     pos: new Uint16Array(buf, p[0], p[1] / 2), uv: new Uint16Array(buf, u[0], u[1] / 2), nrm: new Int8Array(buf, n[0], n[1]),

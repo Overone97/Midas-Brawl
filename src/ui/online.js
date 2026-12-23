@@ -17,6 +17,8 @@ import { NetSession, makeCode, cleanCode } from '../net/session.js';
 import { skinById } from '../meta/shop.js';
 import { keysLine } from './select.js';
 import { presence } from './contacts.js';
+import { shareLink } from '../meta/social.js';
+import { isTouch } from '../engine/device.js';
 
 const inviteLink = (code) => location.origin + location.pathname + '?salon=' + code;
 
@@ -81,9 +83,9 @@ export class JoinScreen {
   enter(app) {
     this.app = app;
     if (!app.lobby) app.lobby = buildLobby(app);
-    this.field = h('input', { class: 'ol-code', maxlength: '4', placeholder: 'CODE', autocomplete: 'off', spellcheck: 'false' });
+    this.field = h('input', { class: 'ol-code', maxlength: '4', placeholder: 'CODE', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false' });
     this.field.value = this.code;
-    this.status = h('p', { class: 'ol-status' }, 'Tape le code à 4 lettres du salon, puis Entrée.');
+    this.status = h('p', { class: 'ol-status' }, 'Tape le code à 4 lettres du salon' + (isTouch ? '.' : ', puis Entrée.'));
     const go = h('button', { class: 'menu-item big focus', type: 'button' }, h('span', { class: 'mi-label' }, 'Rejoindre'));
     const back = h('button', { class: 'menu-item', type: 'button' }, h('span', { class: 'mi-label' }, 'Retour'));
     go.addEventListener('click', () => this.join());
@@ -96,7 +98,7 @@ export class JoinScreen {
     this.el = h('div', { class: 'screen main-menu online' },
       h('div', { class: 'mm-left' }, logo(true), h('div', { class: 'panel ol-panel' }, h('h2', {}, 'Rejoindre un salon'), this.field, this.status, h('div', { class: 'menu' }, go, back))));
     app.ui.appendChild(this.el);
-    setTimeout(() => this.field.focus(), 50);
+    if (!isTouch) setTimeout(() => this.field.focus(), 50); // au doigt, le clavier cacherait l'écran
     realtimeConfig().then((cfg) => {
       this.cfg = cfg;
       if (!cfg) this.setStatus('Le jeu en ligne fonctionne sur la version hébergée du jeu (lien public).', true);
@@ -139,6 +141,7 @@ export class JoinScreen {
 }
 
 export class OnlineLobby {
+  backType = 'pause';
   constructor(session) { this.s = session; }
 
   enter(app) {
@@ -166,8 +169,9 @@ export class OnlineLobby {
     this.slotsEl = h('div', { class: 'ol-slots' });
     this.side = h('div', { class: 'ol-side' });
     this.toastEl = h('div', { class: 'ol-toast' });
-    const copy = h('button', { class: 'ol-copy', type: 'button' }, 'Copier le lien d\'invitation');
+    const copy = h('button', { class: 'ol-copy', type: 'button' }, isTouch ? 'Inviter un ami' : 'Copier le lien d\'invitation');
     copy.addEventListener('click', () => {
+      if (isTouch) { shareLink(inviteLink(s.code), 'Rejoins mon salon Midas Brawl, code ' + s.code + ' !').then((r) => { if (r === 'copied') this.flash('Lien copié : colle-le à ton ami !'); }); return; }
       navigator.clipboard?.writeText(inviteLink(s.code)).then(() => { copy.textContent = 'Lien copié !'; setTimeout(() => (copy.textContent = 'Copier le lien d\'invitation'), 1600); }, () => {});
     });
     this.el = h('div', { class: 'screen ol-lobby' },
@@ -202,7 +206,7 @@ export class OnlineLobby {
   launch() {
     const c = this.s.lobby.cfg;
     if (c.variant === 1 && !this.variantOk()) c.variant = 0;
-    if (!this.s.launch()) { sfx.locked(); this.flash('Tous les joueurs doivent être prêts (Action pour rejoindre, puis Action).'); }
+    if (!this.s.launch()) { sfx.locked(); this.flash('Tous les joueurs doivent être prêts ' + (isTouch ? '(touche « Prêt »).' : '(Action pour rejoindre, puis Action).')); }
   }
 
   quit() {
@@ -217,24 +221,36 @@ export class OnlineLobby {
     return owner === 0 ? 'Hôte' : 'Ami ' + owner;
   }
 
+  // Au doigt : boutons sur sa propre place.
+  touchSlot(sl, c) {
+    const btn = (type, text, cls = 'tb-arr') => h('button', { class: cls, type: 'button', onclick: () => this.onEvent({ type, dev: 'touch' }) }, text);
+    return [
+      h('div', { class: 'ol-face' }, sl.ready ? null : btn('left', '◀\uFE0E'), h('img', { src: this.app.portraits[c.id] || '' }), sl.ready ? null : btn('right', '▶\uFE0E')),
+      h('b', {}, c.name),
+      sl.ready ? h('span', { class: 'ol-skin' }, skinById(sl.skin).name) : btn('down', 'Tenue : ' + skinById(sl.skin).name, 'tb-skin'),
+      sl.ready ? btn('back', 'Prêt ! (changer)', 'tb-go ok') : btn('confirm', 'Prêt', 'tb-go'),
+    ];
+  }
+
   render() {
     const s = this.s, L = s.lobby;
+    const joined = L.slots.some((sl) => sl && sl.owner === s.myIdx && sl.dev === 'touch');
     this.code.textContent = L.code;
     this.slotsEl.innerHTML = '';
     L.slots.forEach((sl, i) => {
       if (!sl) {
-        this.slotsEl.appendChild(h('div', { class: 'ol-slot empty', style: { '--pc': SLOT_COLORS[i] } }, h('b', {}, 'Place libre'), h('span', {}, 'Appuie sur Action pour rejoindre'), h('em', {}, 'sinon : bot')));
+        this.slotsEl.appendChild(h('div', { class: 'ol-slot empty', style: { '--pc': SLOT_COLORS[i] } }, h('b', {}, 'Place libre'), isTouch ? (joined ? null : h('button', { class: 'tb-go', type: 'button', onclick: () => this.onEvent({ type: 'confirm', dev: 'touch' }) }, 'Rejoindre')) : h('span', {}, 'Appuie sur Action pour rejoindre'), h('em', {}, 'sinon : bot')));
         return;
       }
       const c = ROSTER.find((r) => r.id === sl.charId);
       const mine = sl.owner === s.myIdx;
       this.slotsEl.appendChild(h('div', { class: 'ol-slot' + (sl.ready ? ' ready' : '') + (mine ? ' mine' : ''), style: { '--pc': SLOT_COLORS[i] } },
         h('small', {}, 'J' + (i + 1) + ' · ' + this.ownerName(sl.owner) + (mine ? ' (' + input.deviceName(sl.dev) + ')' : '')),
-        h('div', { class: 'ol-face' }, !sl.ready && mine ? h('i', {}, '◀') : null, h('img', { src: this.app.portraits[c.id] || '' }), !sl.ready && mine ? h('i', {}, '▶') : null),
+        ...(mine && sl.dev === 'touch' ? this.touchSlot(sl, c) : [h('div', { class: 'ol-face' }, !sl.ready && mine ? h('i', {}, '◀') : null, h('img', { src: this.app.portraits[c.id] || '' }), !sl.ready && mine ? h('i', {}, '▶') : null),
         h('b', {}, c.name),
         h('span', { class: 'ol-skin' }, (!sl.ready && mine ? '▲ ' : '') + skinById(sl.skin).name + (!sl.ready && mine ? ' ▼' : '')),
         mine ? keysLine(sl.dev, 'ol-keys') : null,
-        h('span', { class: 'ol-state' }, sl.ready ? 'Prêt !' : 'Choisit…')));
+        h('span', { class: 'ol-state' }, sl.ready ? 'Prêt !' : 'Choisit…')])));
     });
     const cfg = L.cfg;
     const g = cfg.game > 0 ? GAMES[cfg.game - 1].meta : null;

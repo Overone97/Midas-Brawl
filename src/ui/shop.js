@@ -1,6 +1,7 @@
 // Boutique : tenues payées en pièces d'or (gagnées en jouant) et tenues
 // premium en gemmes. L'achat de gemmes n'est pas encore ouvert.
 import { h } from './dom.js';
+import { isTouch } from '../engine/device.js';
 import { MenuList } from './menu.js';
 import { buildLobby } from './lobby3d.js';
 import { hints } from './screens.js';
@@ -19,9 +20,9 @@ export class ShopScreen {
     }));
     items.push({ label: 'Obtenir des gemmes', sub: 'Le paiement n\'est pas encore ouvert', disabled: true, badge: 'Bientôt' });
     items.push({ label: 'Retour', onSelect: () => app.go(app.screens.mainMenu()) });
-    this.menu = new MenuList(items, { onBack: () => app.go(app.screens.mainMenu()), className: 'shop-menu' });
+    this.menu = new MenuList(items, { onBack: () => app.go(app.screens.mainMenu()), className: 'shop-menu', tapToPreview: true });
     this.purse = h('div', { class: 'shop-purse' });
-    this.status = h('p', { class: 'ol-status shop-status' }, 'Gagne des pièces d\'or en jouant, puis choisis ta tenue à la sélection des persos (▲ ▼).');
+    this.status = h('p', { class: 'ol-status shop-status' }, 'Gagne des pièces d\'or en jouant, puis choisis ta tenue à la sélection des persos' + (isTouch ? '. Touche une tenue pour la voir, touche encore pour l\'acheter.' : ' (▲ ▼).'));
     this.el = h('div', { class: 'screen main-menu shop' },
       h('div', { class: 'mm-left' }, h('div', { class: 'panel shop-panel' }, h('h2', {}, 'Boutique'), this.purse, this.status, this.menu.el)),
       hints([['▲ ▼', 'Voir'], ['Valider', 'Acheter'], ['Retour', 'Menu']]));
@@ -48,7 +49,7 @@ export class ShopScreen {
     if (r === 'ok') {
       sfx.fanfare();
       this.app.fx.coinBurst(0, 3, 0, 24, 7, 0);
-      this.say(sk.name + ' est à toi ! Choisis-la à la sélection des persos avec ▲ ▼.');
+      this.say(sk.name + ' est à toi ! Choisis-la à la sélection des persos.');
     } else if (r === 'owned') this.say('Tu as déjà cette tenue.');
     else if (r === 'exclusive') { sfx.locked(); this.say('Tenue exclusive : ' + sk.exclusive.toLowerCase() + '.', true); }
     else if (r === 'premium') { sfx.locked(); this.say('Les tenues premium s\'achètent en gemmes. L\'achat de gemmes n\'est pas encore ouvert.', true); }
