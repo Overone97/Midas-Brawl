@@ -58,7 +58,7 @@ Tests (Chromium via Playwright) : `node tools/flow.mjs` (combat de bots complet 
 - `src/minigames/` : un fichier par mini-jeu, plus le socle commun `base.js`
 - `src/modes/` : modes de jeu (Combat libre)
 - `src/ui/` : interface (menus, sélection, HUD, styles)
-- `src/audio/` : musique et bruitages générés (Web Audio API)
+- `src/audio/` : musique et bruitages (Web Audio API) ; les bruitages sont dans `assets/sfx/` (CC0), préparés par `tools/sfx-prep.mjs` et intégrés au build
 
 ## Feuille de route
 
