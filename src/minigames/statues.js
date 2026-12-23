@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { MiniGame } from './base.js';
 import { buildBackdrop } from '../engine/backdrop.js';
-import { makeCourt, clampRect, SHARED_GOLD } from './decor.js';
+import { makeCourt, clampRect, SHARED_GOLD, SHARED_COIN } from './decor.js';
 import { sfx } from '../audio/audio.js';
 import { rand, pick, TAU } from '../engine/util.js';
 
@@ -116,7 +116,7 @@ export class Statues extends MiniGame {
       this.coinT -= dt;
       if (this.coinT <= 0 && this.coins.length < 6) {
         this.coinT = 1.6;
-        const m = new THREE.Mesh(coinGeo, SHARED_GOLD);
+        const m = new THREE.Mesh(coinGeo, SHARED_COIN);
         m.userData.sharedMat = true;
         m.castShadow = true;
         const c = { x: rand(-W + 0.8, W - 0.8), z: rand(-D + 0.8, D - 0.8), mesh: m, age: 0 };

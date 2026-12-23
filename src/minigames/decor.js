@@ -213,3 +213,7 @@ export function clampRect(f, W, D) {
 
 export const SHARED_GOLD = new THREE.MeshStandardMaterial({ color: 0xffc83d, metalness: 1, roughness: 0.22 });
 SHARED_GOLD.userData.shared = true;
+// Pièces à ramasser : l'or pur reflète le décor et vire au brun sur une face
+// plate. Celui-ci garde sa couleur vive sous tous les angles.
+export const SHARED_COIN = new THREE.MeshStandardMaterial({ color: 0xffd23f, metalness: 0.35, roughness: 0.3, emissive: 0xffa200, emissiveIntensity: 0.6 });
+SHARED_COIN.userData.shared = true;

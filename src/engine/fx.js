@@ -34,7 +34,7 @@ export class FX {
     // Pièces
     const coinGeo = new THREE.CylinderGeometry(0.17, 0.17, 0.05, 14);
     coinGeo.rotateX(Math.PI / 2);
-    this.coinMat = new THREE.MeshStandardMaterial({ color: 0xffc83d, metalness: 1, roughness: 0.22, emissive: 0x4a2a00, emissiveIntensity: 0.4 });
+    this.coinMat = new THREE.MeshStandardMaterial({ color: 0xffd23f, metalness: 0.35, roughness: 0.3, emissive: 0xffa200, emissiveIntensity: 0.6 });
     this.coinMesh = new THREE.InstancedMesh(coinGeo, this.coinMat, MAX_COINS);
     this.coinMesh.frustumCulled = false;
     this.coinMesh.castShadow = true;

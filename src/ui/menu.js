@@ -36,6 +36,7 @@ export class MenuList {
       const row = this.rows[i];
       row.className = 'menu-item' + (it.big ? ' big' : '') + (i === this.index ? ' focus' : '') + (it.disabled ? ' disabled' : '') + (it.options ? ' option' : '');
       row.innerHTML = '';
+      if (it.icon) row.appendChild(h('span', { class: 'mi-icon', html: it.icon }));
       row.appendChild(h('span', { class: 'mi-label' }, it.label));
       if (it.options) {
         const val = it.options[it.value];

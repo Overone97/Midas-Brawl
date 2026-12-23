@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { MiniGame } from './base.js';
 import { buildBackdrop } from '../engine/backdrop.js';
-import { makeCourt, clampRect, SHARED_GOLD } from './decor.js';
+import { makeCourt, clampRect, SHARED_COIN } from './decor.js';
 import { sfx } from '../audio/audio.js';
 import { rand, TAU } from '../engine/util.js';
 
@@ -40,7 +40,7 @@ export class Pluie extends MiniGame {
 
   drop(x, z, value, y = 10, vx = 0, vz = 0, vy = 0) {
     const bag = value >= 5;
-    const mesh = new THREE.Mesh(bag ? bagGeo : coinGeo, SHARED_GOLD);
+    const mesh = new THREE.Mesh(bag ? bagGeo : coinGeo, SHARED_COIN);
     mesh.castShadow = true;
     mesh.userData.sharedMat = true;
     if (bag) mesh.scale.set(1, 1.15, 1);

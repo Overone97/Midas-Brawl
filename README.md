@@ -94,3 +94,4 @@ Modèles des persos dans assets/models/ID.bin (python3 tools/glb2bin.py in.glb a
 
 ## Version mobile
 Sur téléphone et tablette (pointeur principal tactile, `src/engine/device.js`), le même lien ouvre une interface adaptée : joystick flottant, boutons A et B, écrans compacts à l'horizontale (`src/ui/touch.js`, `src/ui/touch.css`), rendu allégé (textures 512, moins de persos au menu). `?tactile=1` la force sur PC, `?tactile=0` la coupe. Installation sur l'écran d'accueil : `src/ui/install.js`, `src/pwa/` (manifeste et service worker), icônes par `tools/icons.mjs`. Tests : `node tools/mobile.mjs [captures] [iphone|petit|android|ipad] [menus|combat]` et `node tools/mobile-online.mjs`.
+- `node tools/mobile-lisible.mjs [captures] [menu,tuto,jeux…]` : format iPhone Pro Max, la scène remplit l'écran et aucun texte ne descend au milieu de l'arène.

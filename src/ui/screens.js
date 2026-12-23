@@ -9,6 +9,7 @@ import { isTouch, isIOS } from '../engine/device.js';
 import { canInstall } from './install.js';
 import { wallet } from '../meta/shop.js';
 import { PC, toggleFullscreen } from '../engine/pc.js';
+import { ICONS } from './icons.js';
 
 export function logo(small = false) {
   return h('div', { class: 'logo' + (small ? ' small' : '') },
@@ -59,6 +60,8 @@ import { levelChip } from './profile.js';
 import { daily } from '../meta/daily.js';
 import { challenge, todayChallenge } from '../meta/challenge.js';
 
+const MENU_ICONS = { Jouer: 'play', 'Coffre du jour': 'chest', 'Entre amis': 'friends', Progression: 'trophy', Options: 'gear', 'Combat libre': 'pad', 'En ligne': 'globe', Amis: 'friends', 'Défi du jour': 'target', 'Coupes de Midas': 'crown', Classé: 'shield', 'Profil et badges': 'user', Boutique: 'hat', Retour: 'back' };
+
 export class MainMenu {
   get noBack() { return this.level === 'root'; }
   enter(app) {
@@ -90,8 +93,8 @@ export class MainMenu {
       root: [
         { label: 'Jouer', sub: isTouch ? 'Contre 3 bots, 3 manches au hasard' : 'Une partie tout de suite contre 3 bots (3 manches au hasard)', onSelect: () => app.quickPlay(), big: true },
         daily.ready() && { label: 'Coffre du jour', sub: 'Jour ' + daily.nextStreak() + ' de ta série : un cadeau gratuit', onSelect: () => app.go(app.screens.daily()), badge: 'Prêt !' },
-        { label: 'Jouer avec des amis', sub: (isTouch ? 'En' : 'Sur ce PC, en') + ' ligne avec un code, ou tes contacts', onSelect: () => this.setLevel('friends'), badge: '▶' },
-        { label: 'Progression', sub: 'Coupes, classé, défi du jour, profil, boutique', onSelect: () => this.setLevel('progress'), badge: '▶' },
+        { label: isTouch ? 'Entre amis' : 'Jouer avec des amis', sub: (isTouch ? 'En' : 'Sur ce PC, en') + ' ligne avec un code, ou tes contacts', onSelect: () => this.setLevel('friends'), badge: isTouch ? null : '▶' },
+        { label: 'Progression', sub: 'Coupes, classé, défi du jour, profil, boutique', onSelect: () => this.setLevel('progress'), badge: isTouch ? null : '▶' },
         { label: 'Options', sub: 'Son, image et commandes', onSelect: () => app.go(new OptionsScreen()) },
         PC && { label: 'Quitter', sub: 'Fermer Midas Brawl', onSelect: () => PC.quitter() },
       ],
@@ -110,6 +113,7 @@ export class MainMenu {
         { label: 'Retour', onSelect: back },
       ],
     }[level].filter(Boolean);
+    if (isTouch) for (const it of items) it.icon = ICONS[MENU_ICONS[it.label]];
     return new MenuList(items, { onBack: level === 'root' ? () => app.go(new TitleScreen()) : back });
   }
 

@@ -81,7 +81,7 @@ export class ShopScreen {
     const fit = stage.aspectFit || 1, d = tall ? 12.5 / fit : 7.6; // la caméra recule de « fit » sur un écran étroit
     const half = Math.tan((stage.camera.fov * Math.PI) / 360) * d * fit;
     const pw = this.el ? this.el.firstChild.getBoundingClientRect() : null;
-    const off = tall || !pw ? 0 : (pw.right / window.innerWidth) * half * a;
+    const off = tall || !pw ? 0 : (pw.right / stage.w) * half * a;
     const up = tall ? -half * 0.5 : 0;
     stage.setView(new THREE.Vector3(-off, (tall ? 1.45 : 1.9) + up, d), new THREE.Vector3(-off, 1.3 + up, 0), instant, 6);
   }

@@ -6,7 +6,7 @@
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #2b1b5e; color: var(--cream); font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; user-select: none; -webkit-user-select: none; }
-#gl { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+#gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 #ui { position: fixed; inset: 0; pointer-events: none; }
 #ui .screen, #ui .panel, #ui button, #ui .podium-ui.ready { pointer-events: auto; }
 kbd { display: inline-block; font: 13px/1 var(--font); letter-spacing: .5px; color: var(--ink); background: linear-gradient(#fff, #ffe9b0); border: 2px solid var(--ink); border-bottom-width: 4px; border-radius: 7px; padding: 4px 7px 2px; margin: 0 4px; }

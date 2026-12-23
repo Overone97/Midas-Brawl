@@ -88,9 +88,10 @@ export class Stage {
     this.qualityTimer = 0;
     this.applyQuality();
     this.resize();
-    window.addEventListener('resize', () => this.resize());
-    // iOS donne parfois les anciennes dimensions juste après une rotation.
-    window.addEventListener('orientationchange', () => { for (const t of [120, 500]) setTimeout(() => this.resize(), t); });
+    // On suit la taille réelle du canvas, pas « resize » ni innerWidth : une appli
+    // iPhone installée démarre avec une largeur sans les encoches, puis s'élargit
+    // sans prévenir (la scène s'arrêtait alors avant le bord).
+    new ResizeObserver(() => { if (canvas.clientWidth !== this.w || canvas.clientHeight !== this.h) this.resize(); }).observe(canvas);
   }
 
   applyQuality() {
@@ -119,14 +120,20 @@ export class Stage {
   }
 
   resize() {
-    const w = window.innerWidth;
-    const h = window.innerHeight;
-    this.renderer.setSize(w, h, true); // taille CSS comprise : 100vh dépasse l'écran sur iPhone
+    const el = this.renderer.domElement;
+    const w = (this.w = el.clientWidth || window.innerWidth);
+    const h = (this.h = el.clientHeight || window.innerHeight);
+    this.renderer.setSize(w, h, false); // la taille affichée reste celle de la feuille de style
     this.camera.aspect = w / h;
     // Sur un écran étroit on recule un peu pour garder l'arène entière.
     this.aspectFit = Math.max(1, 1.55 / this.camera.aspect);
+    // Bandeau du haut sur téléphone : l'image descend et la caméra recule d'autant.
+    if (this.band && h <= 560) { this.aspectFit *= 1 + (this.band * 1.4) / h; this.camera.setViewOffset(w, h, 0, -this.band, w, h); }
+    else this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
   }
+
+  setBand(px) { this.band = px; this.resize(); }
 
   setView(pos, look, instant = false, speed = 3) {
     this.tPos.copy(pos);
@@ -186,8 +193,8 @@ export class Stage {
   // Projette un point du monde en pixels écran (étiquettes de joueurs).
   project(v, out) {
     const p = v.clone().project(this.camera);
-    out.x = (p.x * 0.5 + 0.5) * window.innerWidth;
-    out.y = (-p.y * 0.5 + 0.5) * window.innerHeight;
+    out.x = (p.x * 0.5 + 0.5) * this.w;
+    out.y = (-p.y * 0.5 + 0.5) * this.h;
     out.vis = p.z < 1;
     return out;
   }

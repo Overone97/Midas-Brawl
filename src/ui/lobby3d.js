@@ -213,7 +213,9 @@ export function buildLobby(app) {
       // Caméra décalée : la scène se tient à droite du panneau de menu.
       const a = Math.sin(t * 0.1) * 0.08;
       const panel = app.menuPanel ? 5.9 : 0;
-      if (panel) { look.set(-panel + 0.6, 2.1, -1.6); cam.set(-panel + 0.6 + Math.sin(a) * 18, 6.2, 17.8); }
+      // Téléphone à l'horizontale : colonne étroite, donc les persos plus près et plus au centre.
+      if (panel && isTouch && stage.h <= 560) { look.set(-1.5, 1.75, -1.6); cam.set(-1.5 + Math.sin(a) * 15, 4.6, 15); }
+      else if (panel) { look.set(-panel + 0.6, 2.1, -1.6); cam.set(-panel + 0.6 + Math.sin(a) * 18, 6.2, 17.8); }
       else { look.set(0, 3.4, -1.6); cam.set(Math.sin(a) * 18, 4.6, 16.5); }
       stage.setView(cam, look, false, 2);
       if (Math.random() < 0.25) app.fx.glitter((Math.random() - 0.5) * 14, 0.3 + Math.random() * 4, (Math.random() - 0.5) * 8, 1, 0.5);

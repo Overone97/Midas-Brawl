@@ -4,7 +4,7 @@
 import { h } from './dom.js';
 import { input } from '../input/input.js';
 import { settings } from '../engine/settings.js';
-import { isTouch, isAndroid, isStandalone } from '../engine/device.js';
+import { isTouch, isAndroid, isStandalone, insetTwice } from '../engine/device.js';
 import { suspendAudio, resumeAudio } from '../audio/audio.js';
 
 const R = 54; // course du joystick, en pixels
@@ -16,6 +16,8 @@ export class TouchUI {
     this.st = input.touch;
     this.pressed = { a: new Set(), j: new Set() };
     document.body.classList.add('touch');
+    document.body.classList.toggle('no-inset', insetTwice);
+    document.documentElement.style.background = '#000'; // à côté de l'encoche, quand le navigateur garde une bande
     this.lockGestures();
     this.build();
     this.applySide();

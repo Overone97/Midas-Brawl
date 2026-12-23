@@ -15,7 +15,7 @@ export class Hud {
     this.app = app;
     this.game = game;
     this.match = match;
-    this.el = h('div', { class: 'hud' });
+    this.el = h('div', { class: 'hud' + (game.fighters.length === 1 ? ' alone' : '') });
     this.timer = h('div', { class: 'hud-timer' });
     this.gname = h('div', { class: 'hud-game' }, game.meta.name + (game.variant ? ' · Corsée' : ''));
     this.round = h('div', { class: 'hud-round' }, match.sudden ? 'Mort subite' : 'Manche ' + match.roundNo + ' / ' + match.opts.rounds);
@@ -47,6 +47,7 @@ export class Hud {
     this._v = new THREE.Vector3();
     this._p = {};
     this.lastSec = -1;
+    if (isTouch) app.stage.setBand(26); // le bandeau du haut ne cache plus le fond de l'arène
   }
 
   toast(text, color = '#ffd23f') {
@@ -78,7 +79,7 @@ export class Hud {
         if (info && info.kind === 'hearts') for (let k = 0; k < info.max; k++) c.status.appendChild(h('i', { class: 'heart' + (k < info.value ? '' : ' empty') }));
         else if (info && info.kind === 'pips') for (let k = 0; k < info.max; k++) c.status.appendChild(h('i', { class: 'pip' + (k < info.value ? '' : ' empty') }));
         else if (info && info.kind === 'ko') c.status.appendChild(h('span', { class: 'ko' }, info.value + ' éjection' + (info.value > 1 ? 's' : '')));
-        else if (info && info.kind === 'coins') c.status.appendChild(h('span', { class: 'coins' }, info.value));
+        else if (info && info.kind === 'coins') c.status.appendChild(h('span', { class: 'coins' + (String(info.value).length > 13 && g.fighters.length > 1 ? ' long' : '') }, info.value));
         if (c.status.firstChild) c.card.classList.add('bump'), setTimeout(() => c.card.classList.remove('bump'), 250);
       }
       // Étiquette au-dessus de la tête
@@ -111,7 +112,7 @@ export class Hud {
     }
   }
 
-  dispose() { this.el.remove(); }
+  dispose() { this.el.remove(); this.app.stage.setBand(0); }
 }
 
 // Touches utiles dans ce mini-jeu : [touche, ce qu'elle fait].

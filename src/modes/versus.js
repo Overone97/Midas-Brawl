@@ -606,7 +606,7 @@ export class MatchScreen {
   // zone libre, sous le titre et sans passer derrière le classement. Mesuré sur
   // l'affichage réel, donc valable pour toute taille d'écran et toute égalité.
   framePodium() {
-    const W = window.innerWidth, H = window.innerHeight;
+    const { w: W, h: H } = this.app.stage;
     this.podiumSize = W + 'x' + H;
     const title = this.podiumEl.querySelector('.pod-title'), side = this.podiumEl.querySelector('.pod-side');
     const top = title.offsetTop + title.offsetHeight + H * 0.015;
@@ -640,7 +640,7 @@ export class MatchScreen {
   }
 
   updatePodium(dt) {
-    if (this.podiumSize !== window.innerWidth + 'x' + window.innerHeight) this.framePodium();
+    if (this.podiumSize !== this.app.stage.w + 'x' + this.app.stage.h) this.framePodium();
     const fx = this.app.fx;
     const play = this.crownPlay;
     if (!play) this.crown.rotation.y += dt;

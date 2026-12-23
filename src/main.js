@@ -82,7 +82,7 @@ if (!isPadPage) registerWorker();
 // iOS n'accepte de lancer le son qu'à la fin d'un toucher.
 if (isTouch) for (const t of ['touchend', 'click']) document.addEventListener(t, unlockAudio, { capture: true, passive: true });
 // Outils de test (galerie des personnages).
-app.dev = { renderTurnaround, renderPoses, renderClip, clipModel, renderWardrobe, masksReady, ROSTER, SKINS, HATS, music, audioState, applyVolumes, settings };
+app.dev = { gameById, GAMES, TEAM_MODES, renderTurnaround, renderPoses, renderClip, clipModel, renderWardrobe, masksReady, ROSTER, SKINS, HATS, music, audioState, applyVolumes, settings };
 // Avance rapide sans rendu (tests automatiques).
 app.ff = (sec, ev) => {
   for (let i = 0; i < sec * 60; i++) {
