@@ -1,5 +1,5 @@
 {
- "date": "2026-12-23T10:02:55.795Z",
+ "date": "2026-12-23T10:10:07.309Z",
  "fichiers": {
   "confidentialite.html": {
    "sha256": "c852749cfdf4fa7dff1ce7d40cddaffc9fb5fcd580ea505d8f6a07ea3a95f023",
@@ -10,8 +10,8 @@
    "taille": 1787
   },
   "index.html": {
-   "sha256": "dbf48f0abab5e3e3219d6c1a3bef824eaaabf4050c0d452cbac8b18a024562b0",
-   "taille": 1160123
+   "sha256": "9b9caea6c80b3ac4c0406d5b27fb62b2d17ec0d4afb4bdd2619914344e7789f9",
+   "taille": 1532248
   },
   "models/bambou.bin": {
    "sha256": "700a698125d06faeb146009c8937242f82b05f19711840269b32c877d908b7fa",

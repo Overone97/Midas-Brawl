@@ -84,7 +84,7 @@ export class Sculpture extends MiniGame {
       this.phase = 'warn'; this.phaseT = 0; sfx.tick();
     } else if (this.phase === 'warn' && this.phaseT > 0.7) {
       this.phase = 'look'; this.phaseT = 0; this.lookFor = rand(1.6, 2.8);
-      sfx.gong ? sfx.gong() : sfx.whistle();
+      sfx.gong();
       this.callout = { text: 'STATUE !', color: '#ff5a5a', key: 'look' + this.time.toFixed(1) };
     } else if (this.phase === 'look' && this.phaseT > this.lookFor) {
       this.phase = 'walk'; this.phaseT = 0; this.walkFor = rand(1.6, 4);
