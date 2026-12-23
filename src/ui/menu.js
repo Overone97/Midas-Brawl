@@ -1,18 +1,23 @@
 // Liste de menu navigable au clavier, à la manette et à la souris.
 import { h } from './dom.js';
+import { isTouch } from '../engine/device.js';
 import { sfx } from '../audio/audio.js';
 
 export class MenuList {
-  constructor(items, { onBack = null, className = '' } = {}) {
+  constructor(items, { onBack = null, className = '', tapToPreview = false } = {}) {
     this.items = items = items.filter(Boolean);
     this.onBack = onBack;
     this.index = Math.max(0, items.findIndex((i) => !i.disabled));
     this.el = h('div', { class: 'menu ' + className });
     this.rows = items.map((it, i) => {
       const row = h('button', { class: 'menu-item' + (it.big ? ' big' : ''), type: 'button' });
-      row.addEventListener('mouseenter', () => { if (this.index !== i) { this.index = i; sfx.move(); this.render(); } });
+      // Souris seulement : au doigt, iOS prendrait ce survol pour le toucher et
+      // avalerait le premier appui.
+      row.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'mouse') return; if (this.index !== i) { this.index = i; sfx.move(); this.render(); } });
       row.addEventListener('click', (e) => {
+        const seen = this.index === i;
         this.index = i;
+        if (tapToPreview && isTouch && !seen) { sfx.move(); this.render(); return; }
         if (it.options) {
           const r = row.getBoundingClientRect();
           this.change(e.clientX < r.left + r.width * 0.5 ? -1 : 1);

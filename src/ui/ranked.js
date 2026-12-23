@@ -1,11 +1,13 @@
 // Mode classé : rang, points, lancement d'une partie contre des bots du
 // niveau du joueur, et classement (rivaux bots clairement signalés).
 import { h } from './dom.js';
+import { input } from '../input/input.js';
 import { MenuList } from './menu.js';
 import { buildLobby } from './lobby3d.js';
 import { hints } from './screens.js';
 import { ROSTER } from '../characters/roster.js';
 import { TEAM_MODES } from './setup.js';
+import { isTouch } from '../engine/device.js';
 import { HATS } from '../characters/hats.js';
 import { skinsFor, splitOutfit, joinOutfit, hatKey, wallet } from '../meta/shop.js';
 import { ranked, rankOf, botLevelFor, leaderboard, TIERS } from '../meta/ranked.js';
@@ -39,10 +41,13 @@ export class RankedScreen {
     const dress = () => { const o = splitOutfit(wallet.outfit(id())); colorRow.options = skins().map((s) => s.name); colorRow.value = Math.max(0, skins().findIndex((s) => s.id === o.skin)); hatRow.value = Math.max(0, hats.findIndex((x) => x.id === o.hat)); };
     colorRow.onChange = hatRow.onChange = wear;
     dress();
+    // Petit écran : Jouer d'abord, pour rester visible sans faire défiler.
+    const play = { label: 'Jouer en classé', sub: '3 manches contre 3 bots de ton niveau', big: true, onSelect: () => this.play() };
     this.menu = new MenuList([
+      ...(isTouch ? [play] : []),
       { label: 'Personnage', options: ROSTER.map((c) => c.name), value: this.pick.char, onChange: (v) => { this.pick.char = v; dress(); } },
       colorRow, hatRow,
-      { label: 'Jouer en classé', sub: '3 manches contre 3 bots de ton niveau', big: true, onSelect: () => this.play() },
+      ...(isTouch ? [] : [play]),
       { label: 'Classement', onSelect: () => app.go(new LeaderboardScreen()) },
       { label: 'Retour', onSelect: () => app.go(app.screens.mainMenu()) },
     ], { onBack: () => app.go(app.screens.mainMenu()) });
@@ -83,7 +88,7 @@ export class RankedScreen {
 
   play() {
     const app = this.app;
-    const dev = this.lastDev || 'kb1';
+    const dev = this.lastDev || input.lastDevice;
     const lvl = botLevelFor(ranked.pts);
     const me = ROSTER[this.pick.char];
     const skin = wallet.outfit(me.id);

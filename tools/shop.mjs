@@ -69,7 +69,7 @@ assert.equal((await get(page, 'wallet')).cr, before + 2);
 await shot(page, 'podium');
 console.log('couronnes ok', before, '->', before + 2);
 // Téléphones.
-for (const [n, vp] of [['tel-paysage', { width: 844, height: 390 }], ['tel-portrait', { width: 390, height: 844 }]]) {
+for (const [n, vp] of [['tel-paysage', { width: 844, height: 390 }], ['tel-petit', { width: 667, height: 320 }]]) {
   const p = await open(vp, { ...old, outfits: { orso: 'jade+cowboy' } }, { hasTouch: true, isMobile: true });
   await p.evaluate(() => { const a = window.__midas; a.go(a.screens.shop()); });
   await p.waitForTimeout(600);

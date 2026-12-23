@@ -5,7 +5,8 @@ import { buildLobby } from './lobby3d.js';
 import { settings, saveSettings } from '../engine/settings.js';
 import { music, sfx, applyVolumes, unlockAudio, cry } from '../audio/audio.js';
 import { input } from '../input/input.js';
-import { ROSTER } from '../characters/roster.js';
+import { isTouch, isIOS } from '../engine/device.js';
+import { canInstall } from './install.js';
 import { wallet } from '../meta/shop.js';
 import { PC, toggleFullscreen } from '../engine/pc.js';
 
@@ -21,13 +22,14 @@ export function hints(list) {
 }
 
 export class TitleScreen {
+  noBack = true;
   enter(app) {
     this.app = app;
     app.lobby = app.lobby || buildLobby(app);
     this.el = h('div', { class: 'screen title-screen' },
       logo(),
-      h('div', { class: 'press' }, 'Appuie sur une touche'),
-      h('div', { class: 'title-foot' }, '1 à 4 joueurs · clavier et manettes'));
+      h('div', { class: 'press' }, isTouch ? 'Touche l\'écran pour jouer' : 'Appuie sur une touche'),
+      h('div', { class: 'title-foot' }, isTouch ? 'Seul contre les bots, ou en ligne avec tes amis' : '1 à 4 joueurs · clavier et manettes'));
     app.ui.appendChild(this.el);
     this.t = 0;
     music.play('menu');
@@ -41,7 +43,7 @@ export class TitleScreen {
       if (!app.onboarding.done()) app.startOnboarding();
       else app.go(new MainMenu());
     };
-    this.el.addEventListener('pointerdown', this.go);
+    this.el.addEventListener(isTouch ? 'click' : 'pointerdown', this.go);
   }
   update(dt) {
     this.t += dt;
@@ -58,6 +60,7 @@ import { daily } from '../meta/daily.js';
 import { challenge, todayChallenge } from '../meta/challenge.js';
 
 export class MainMenu {
+  get noBack() { return this.level === 'root'; }
   enter(app) {
     this.app = app;
     if (!app.lobby) app.lobby = buildLobby(app);
@@ -65,14 +68,15 @@ export class MainMenu {
     // Trois intentions : jouer tout de suite, jouer avec des amis, progresser.
     this.menu = this.buildMenu(this.level || 'root');
     // Panneau vertical à gauche (logo, menu, aides) ; la cour du temple à droite.
-    this.el = h('div', { class: 'screen main-menu' },
+    this.el = h('div', { class: 'screen main-menu' + (this.level === 'root' ? ' root' : '') },
       h('div', { class: 'mm-panel' },
         logo(true),
         levelChip(),
         h('div', { class: 'mm-orn' }),
         this.menuBox = h('div', { class: 'mm-menu' }, this.menu.el),
         h('div', { class: 'mm-orn' }),
-        hints([[input.label(input.lastDevice, 'action'), 'Sélectionner'], [input.label(input.lastDevice, 'back'), 'Retour']])));
+        hints([[input.label(input.lastDevice, 'action'), 'Sélectionner'], [input.label(input.lastDevice, 'back'), 'Retour']])),
+      canInstall() ? h('button', { class: 'mm-install', type: 'button', onclick: () => { sfx.confirm(); app.go(app.screens.install()); } }, 'Installer le jeu') : null);
     app.ui.appendChild(this.el);
     app.menuPanel = true;
     this.cryT = 2;
@@ -80,18 +84,19 @@ export class MainMenu {
   buildMenu(level) {
     const app = this.app;
     this.level = level;
+    if (this.el) this.el.classList.toggle('root', level === 'root');
     const back = () => { sfx.back(); this.setLevel('root'); };
     const items = {
       root: [
-        { label: 'Jouer', sub: 'Une partie tout de suite contre 3 bots (3 manches au hasard)', onSelect: () => app.quickPlay(), big: true },
+        { label: 'Jouer', sub: isTouch ? 'Contre 3 bots, 3 manches au hasard' : 'Une partie tout de suite contre 3 bots (3 manches au hasard)', onSelect: () => app.quickPlay(), big: true },
         daily.ready() && { label: 'Coffre du jour', sub: 'Jour ' + daily.nextStreak() + ' de ta série : un cadeau gratuit', onSelect: () => app.go(app.screens.daily()), badge: 'Prêt !' },
-        { label: 'Jouer avec des amis', sub: 'Sur ce PC, en ligne avec un code, ou tes contacts', onSelect: () => this.setLevel('friends'), badge: '▶' },
+        { label: 'Jouer avec des amis', sub: (isTouch ? 'En' : 'Sur ce PC, en') + ' ligne avec un code, ou tes contacts', onSelect: () => this.setLevel('friends'), badge: '▶' },
         { label: 'Progression', sub: 'Coupes, classé, défi du jour, profil, boutique', onSelect: () => this.setLevel('progress'), badge: '▶' },
         { label: 'Options', sub: 'Son, image et commandes', onSelect: () => app.go(new OptionsScreen()) },
         PC && { label: 'Quitter', sub: 'Fermer Midas Brawl', onSelect: () => PC.quitter() },
       ],
       friends: [
-        { label: 'Sur ce PC', sub: '2 à 4 joueurs : clavier, manettes ou téléphones. Choisis mini-jeu, manches et équipes', onSelect: () => app.go(app.screens.select({ next: 'versus' })), big: true },
+        { label: isTouch ? 'Combat libre' : 'Sur ce PC', sub: isTouch ? 'Contre des bots, ou à plusieurs avec des manettes. Choisis mini-jeu, manches et équipes' : '2 à 4 joueurs : clavier, manettes ou téléphones. Choisis mini-jeu, manches et équipes', onSelect: () => app.go(app.screens.select({ next: 'versus' })), big: true },
         { label: 'En ligne', sub: 'Crée un salon et invite tes amis avec un code', onSelect: () => app.go(app.screens.onlineMenu()) },
         { label: 'Amis', sub: 'Ton code ami, tes contacts en ligne et les invitations', onSelect: () => app.go(app.screens.contacts()) },
         { label: 'Retour', onSelect: back },
@@ -121,7 +126,7 @@ export class MainMenu {
     this.cryT -= dt;
     if (this.cryT < 0) {
       this.cryT = 6 + Math.random() * 6;
-      const m = this.app.lobby.models[Math.floor(Math.random() * ROSTER.length)];
+      const m = this.app.lobby.models[Math.floor(Math.random() * this.app.lobby.models.length)];
       m.vt = 6.5;
       cry(m.def.cry, 1);
     }
@@ -142,7 +147,9 @@ export class OptionsScreen {
       { label: 'Sons des menus', options: vols, value: Math.round((settings.ui ?? 0.8) * 10), onChange: (v) => { settings.ui = v / 10; applyVolumes(); saveSettings(); sfx.confirm(); } },
       { label: 'Tremblement d\'écran', options: ['Oui', 'Non'], value: settings.shake ? 0 : 1, onChange: (v) => { settings.shake = v === 0; saveSettings(); } },
       { label: 'Qualité d\'image', options: ['Automatique', 'Haute', 'Moyenne', 'Basse'], value: Math.max(0, q.indexOf(settings.quality)), onChange: (v) => { settings.quality = q[v]; saveSettings(); app.stage.applyQuality(); } },
-      { label: 'Plein écran', sub: PC ? 'Ou la touche F11, à tout moment' : null, onSelect: toggleFullscreen },
+      isTouch && { label: 'Joystick', options: ['À gauche', 'À droite'], value: settings.lefty ? 1 : 0, onChange: (v) => { settings.lefty = v === 1; saveSettings(); app.touch.applySide(); } },
+      canInstall() && { label: 'Installer le jeu', onSelect: () => app.go(app.screens.install()) },
+      !(isTouch && isIOS) && { label: 'Plein écran', sub: PC ? 'Ou la touche F11, à tout moment' : null, onSelect: toggleFullscreen },
       { label: 'Retour', onSelect: () => app.go(new MainMenu()) },
     ], { onBack: () => app.go(new MainMenu()) });
     const controls = h('div', { class: 'controls-card' },

@@ -91,3 +91,6 @@ Modèles des persos dans assets/models/ID.bin (python3 tools/glb2bin.py in.glb a
 - `tools/rig.py entrée.bin sortie.bin tools/rigs/ID.json` décolle les bras et pose le squelette (originaux dans `assets/models-src/`).
 - `src/characters/rigpose.js` = moteur de poses, `src/characters/moves.js` = gestes de chacun, `src/characters/clips-data.js` = animations de base de Quaternius (quaternius.com, CC0 1.0), converties par `tools/bake-anims.mjs`.
 - Vérifier à l'œil : `node tools/poses.mjs ID sortie.jpg`, `node tools/closeup.mjs sortie.jpg gorgo:win@1,orso:run@1`.
+
+## Version mobile
+Sur téléphone et tablette (pointeur principal tactile, `src/engine/device.js`), le même lien ouvre une interface adaptée : joystick flottant, boutons A et B, écrans compacts à l'horizontale (`src/ui/touch.js`, `src/ui/touch.css`), rendu allégé (textures 512, moins de persos au menu). `?tactile=1` la force sur PC, `?tactile=0` la coupe. Installation sur l'écran d'accueil : `src/ui/install.js`, `src/pwa/` (manifeste et service worker), icônes par `tools/icons.mjs`. Tests : `node tools/mobile.mjs [captures] [iphone|petit|android|ipad] [menus|combat]` et `node tools/mobile-online.mjs`.

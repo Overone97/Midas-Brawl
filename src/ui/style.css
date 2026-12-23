@@ -542,3 +542,6 @@ body.phone-mode #gl, body.phone-mode #ui { display: none; }
 }
 .pod-row .rr-place { font-size: inherit; }
 @media (orientation: landscape) { body:has(.podium-ui) .gtoast { top: auto; bottom: 3vh; } }
+/* Au doigt, le bouton retour commun suffit ; le panneau évite l'encoche. */
+body.touch .sh-back { display: none; }
+body.touch .shop2 .sh-panel { left: max(12px, var(--sl)); }

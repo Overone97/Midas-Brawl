@@ -50,6 +50,7 @@ function firstMatch(app) {
 
 // Vidéo d'accueil : docs/intro.mp4 si elle existe, sinon on passe aussitôt.
 export class IntroVideo {
+  noBack = true;
   constructor(next) { this.next = next; }
   enter(app) {
     this.app = app;

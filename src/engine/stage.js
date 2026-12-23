@@ -3,6 +3,11 @@
 import * as THREE from 'three';
 import { damp, vrand as rand } from './util.js';
 import { settings } from './settings.js';
+import { isTouch } from './device.js';
+
+// Finesse du rendu (basse, moyenne, haute) : un écran de téléphone est très
+// dense, en dessous de 1 l'image y deviendrait floue.
+const RATIOS = isTouch ? [1.1, 1.5, 2] : [0.85, 1.25, 1.75];
 
 function buildEnvScene() {
   // Une sphère dégradée chaude + quelques panneaux lumineux : les métaux dorés
@@ -78,19 +83,20 @@ export class Stage {
     this.shake = 0;
     this.shakeT = 0;
     this.zoomPunch = 0;
-    this.quality = 2; // 2 haute, 1 moyenne, 0 basse
+    this.quality = isTouch ? 1 : 2; // 2 haute, 1 moyenne, 0 basse
     this.frameTimes = [];
     this.qualityTimer = 0;
     this.applyQuality();
     this.resize();
     window.addEventListener('resize', () => this.resize());
+    // iOS donne parfois les anciennes dimensions juste après une rotation.
+    window.addEventListener('orientationchange', () => { for (const t of [120, 500]) setTimeout(() => this.resize(), t); });
   }
 
   applyQuality() {
     const dpr = window.devicePixelRatio || 1;
     const q = settings.quality === 'auto' ? this.quality : { haute: 2, moyenne: 1, basse: 0 }[settings.quality];
-    const ratio = q === 2 ? Math.min(dpr, 1.75) : q === 1 ? Math.min(dpr, 1.25) : Math.min(dpr, 0.85);
-    this.renderer.setPixelRatio(ratio);
+    this.renderer.setPixelRatio(Math.min(dpr, RATIOS[q]));
     this.sun.castShadow = q > 0;
     this.sun.shadow.mapSize.set(q === 2 ? 2048 : 1024, q === 2 ? 2048 : 1024);
     if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; }
@@ -100,17 +106,22 @@ export class Stage {
   // Qualité adaptative : si la moyenne dépasse ~19 ms par image, on baisse d'un cran.
   trackFrame(ms) {
     if (settings.quality !== 'auto') return;
+    if (ms > 250) return; // retour d'arrière-plan, chargement
     this.frameTimes.push(ms);
     if (this.frameTimes.length < 90) return;
     const avg = this.frameTimes.reduce((a, b) => a + b, 0) / this.frameTimes.length;
     this.frameTimes.length = 0;
-    if (avg > 19.5 && this.quality > 0) { this.quality--; this.applyQuality(); }
+    if (this.qualityLocked) return;
+    // Téléphone en économie d'énergie : bloqué à 30 images/s quoi qu'on fasse.
+    // Si la qualité basse n'apporte rien, autant garder une belle image.
+    if (isTouch && this.quality === 0 && this.firstAvg && avg > 28 && avg > this.firstAvg * 0.92) { this.qualityLocked = true; this.quality = 1; this.applyQuality(); return; }
+    if (avg > 19.5 && this.quality > 0) { this.firstAvg ||= avg; this.quality--; this.applyQuality(); }
   }
 
   resize() {
     const w = window.innerWidth;
     const h = window.innerHeight;
-    this.renderer.setSize(w, h, false);
+    this.renderer.setSize(w, h, true); // taille CSS comprise : 100vh dépasse l'écran sur iPhone
     this.camera.aspect = w / h;
     // Sur un écran étroit on recule un peu pour garder l'arène entière.
     this.aspectFit = Math.max(1, 1.55 / this.camera.aspect);

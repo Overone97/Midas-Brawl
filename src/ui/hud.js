@@ -5,6 +5,7 @@ import { h } from './dom.js';
 import { FAMILIES } from '../minigames/index.js';
 import { input } from '../input/input.js';
 import { TEAM_INFO } from '../characters/roster.js';
+import { isTouch } from '../engine/device.js';
 import { sfx } from '../audio/audio.js';
 
 const CORNERS = ['tl', 'tr', 'bl', 'br'];
@@ -149,8 +150,9 @@ export function introCard(app, game, match, humans) {
     h('div', { class: 'ic-tips' }, m.tips.map((t) => h('span', {}, t))),
     h('div', { class: 'ic-ctrls' }, ctrl),
     shared ? h('div', { class: 'ic-shared' }, 'Clavier partagé : ' + humans.filter((f) => input.real(f.dev) === 'kb1').map((f) => f.label).join(', ') + ' à gauche (' + input.label('kb1', 'move') + ' + Espace), ' + humans.filter((f) => input.real(f.dev) === 'kb2').map((f) => f.label).join(', ') + ' à droite (flèches + Entrée)') : null,
-    humans.length ? h('div', { class: 'ic-go' }, humans.length > 1 ? 'Chacun appuie sur Action quand il est prêt' : 'Appuie sur ' + input.label(humans[0].dev, 'action') + ' quand tu es prêt') : null,
+    humans.length ? h('div', { class: 'ic-go' }, humans.length > 1 ? 'Chacun appuie sur Action quand il est prêt' : input.real(humans[0].dev) === 'touch' ? 'Je suis prêt !' : 'Appuie sur ' + input.label(humans[0].dev, 'action') + ' quand tu es prêt') : null,
     h('div', { class: 'ic-bar' + (humans.length ? ' off' : '') }, bar));
+  if (isTouch && app.touch) el.addEventListener('click', () => app.touch.tap());
   app.ui.appendChild(el);
   return { el, bar, rows };
 }

@@ -22,7 +22,7 @@ await page.waitForTimeout(1200);
 await page.screenshot({ path: out + '-screen.jpg', type: 'jpeg', quality: 75 });
 // Lancer : 3 manches (sous Personnage, Couleur et Chapeau).
 for (let i = 0; i < 3; i++) { await page.keyboard.press('KeyS'); await page.waitForTimeout(200); }
-await page.keyboard.press('Space'); await page.waitForTimeout(800);
+await page.keyboard.press('Space'); await page.waitForFunction(() => window.__midas.screen.fighters, null, { timeout: 20000 });
 const info = await page.evaluate(() => { const s = window.__midas.screen; return { ranked: s.opts.ranked, rounds: s.opts.rounds, labels: s.fighters.map((f) => f.label + ':' + f.botLevel) }; });
 console.log('partie', JSON.stringify(info));
 const res = await page.evaluate(() => {

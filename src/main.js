@@ -30,6 +30,9 @@ import { ChallengeScreen } from './ui/challenge.js';
 import { DefiScreen } from './ui/defi.js';
 import { defi, referral } from './meta/social.js';
 import { cloud } from './net/cloud.js';
+import { isTouch, isPadPage } from './engine/device.js';
+import { touchUI } from './ui/touch.js';
+import { InstallScreen, registerWorker } from './ui/install.js';
 
 const canvas = document.getElementById('gl');
 const stage = new Stage(canvas);
@@ -57,6 +60,7 @@ const app = {
     profile: () => new ProfileScreen(),
     daily: () => new DailyScreen(),
     challenge: (o) => new ChallengeScreen(o),
+    install: () => new InstallScreen(),
     defi: (d, o) => new DefiScreen(d, o),
   },
   net: null,
@@ -73,6 +77,10 @@ const app = {
   },
 };
 window.__midas = app;
+touchUI.start(app);
+if (!isPadPage) registerWorker();
+// iOS n'accepte de lancer le son qu'à la fin d'un toucher.
+if (isTouch) for (const t of ['touchend', 'click']) document.addEventListener(t, unlockAudio, { capture: true, passive: true });
 // Outils de test (galerie des personnages).
 app.dev = { renderTurnaround, renderPoses, renderClip, clipModel, renderWardrobe, masksReady, ROSTER, SKINS, HATS, music, audioState, applyVolumes, settings };
 // Avance rapide sans rendu (tests automatiques).
@@ -97,7 +105,7 @@ function start() {
 Object.assign(app.portraits, renderPortraits(ROSTER));
 if (demo) {
   const G = gameById(demo);
-  app.session.players = [0, 1, 2, 3].map((i) => ({ slot: i, dev: i === 0 && params.get('human') ? 'kb1' : null, charId: ROSTER[(i * 2 + (Number(params.get('seed')) || 0)) % ROSTER.length].id }));
+  app.session.players = [0, 1, 2, 3].map((i) => ({ slot: i, dev: i === 0 && params.get('human') ? input.lastDevice : null, charId: ROSTER[(i * 2 + (Number(params.get('seed')) || 0)) % ROSTER.length].id }));
   app.go(new MatchScreen({
     games: G ? [G] : GAMES,
     variant: Number(params.get('variant') || 0),
@@ -167,6 +175,7 @@ function frame(now) {
     if (!(app.net && app.net.mode === 'match')) app.screen.update(dt);
   }
   app.screenAge += dt;
+  if (app.touch) app.touch.update();
   if (app.noRender) { requestAnimationFrame(frame); return; }
   stage.update(dt);
   const k = fx.curK ?? 1;

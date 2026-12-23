@@ -1,5 +1,5 @@
 {
- "date": "2026-12-23T10:18:06.561Z",
+ "date": "2026-12-23T10:43:48.625Z",
  "fichiers": {
   "confidentialite.html": {
    "sha256": "c852749cfdf4fa7dff1ce7d40cddaffc9fb5fcd580ea505d8f6a07ea3a95f023",
@@ -9,9 +9,89 @@
    "sha256": "b7f3dd267a4c793bf4585dd3bfa0b7ed78086196ceb643dc477f509706eb958d",
    "taille": 1787
   },
+  "icons/icon-180.png": {
+   "sha256": "118490af8773441590d4bd95233877a3014d3d2ca91d4ced1898f1bdc585f641",
+   "taille": 36809
+  },
+  "icons/icon-192.png": {
+   "sha256": "f6992cab46fe31497643b7a23d4b179dcc91fb1436a84b98ade18515306461e0",
+   "taille": 45790
+  },
+  "icons/icon-512.png": {
+   "sha256": "04c6a198c964b4d2bb8bf58479b6b02cc1295f7e2b070bbd1eaa0cc10241d831",
+   "taille": 251837
+  },
+  "icons/icon-maskable-512.png": {
+   "sha256": "9af1bfc64f76f2d5217490691a5007ce5895154d996388168fef47329d0df6ea",
+   "taille": 239262
+  },
   "index.html": {
-   "sha256": "796350bd043450611eedd1c117bc086c4e4d0c845eb59ad90f69c650797592a4",
-   "taille": 1645448
+   "sha256": "aa101910d6e77c0d092bfff6240e50888ce51488b573b9a04ae463db3c1f8c1b",
+   "taille": 1753458
+  },
+  "manifest.webmanifest": {
+   "sha256": "495eb45d8e5f3f50d89dc3987642560ab1d9f50adae13532b97e15c1205844e9",
+   "taille": 703
+  },
+  "masks/bambou.png": {
+   "sha256": "a7b09fde73fdc4ffc30e83ed3c2dd24e16da0b0b19d238df30b6792364962638",
+   "taille": 29943
+  },
+  "masks/bandelette.png": {
+   "sha256": "27f40a8b31f9866035a100ac4dc1afceb225eeaeaa96ee362d7fc182858adaf5",
+   "taille": 25867
+  },
+  "masks/clinquant.png": {
+   "sha256": "4782b8446ae2a1e639f2f27b947749a6e3217d0e69c07facbe7f04dea4f4f9c2",
+   "taille": 30305
+  },
+  "masks/gorgo.png": {
+   "sha256": "8dac09ed7deba1417e0539651e657c97efc7f8f91da83669b642e12cb5c2b718",
+   "taille": 34471
+  },
+  "masks/jlcrabs.png": {
+   "sha256": "955895cc786c113b11d328b63380e4e7935ffa19e07f71d0f7d9a93bb530d4e0",
+   "taille": 38509
+  },
+  "masks/krokus.png": {
+   "sha256": "5b1c70b7d6db6f58510f97e9be7499325ae9dc5b786403305bdc651b374c68f9",
+   "taille": 32316
+  },
+  "masks/moutardo.png": {
+   "sha256": "e38cdf86699c622b0320c44a78f0199db9d0b5c9c6cac95917d28c92a3d2c28b",
+   "taille": 25223
+  },
+  "masks/nanou.png": {
+   "sha256": "f332824b3d6d79eac11fb3cbe6090e5be5cab48e6f8748f5e949ab3471ee544a",
+   "taille": 20570
+  },
+  "masks/nixie.png": {
+   "sha256": "697dfcc4c63b2f60739f2618f7bbe091e17d463447ca608938ba7a4a9264d35f",
+   "taille": 37243
+  },
+  "masks/ombrax.png": {
+   "sha256": "946933839bffda8e7b2bfb1cbd5d68cbbe5b3e3507eac6568774413c3cc6c012",
+   "taille": 42679
+  },
+  "masks/orso.png": {
+   "sha256": "26a551081eb651106e58bdf9df37df57a3106018acd6b032113641e1e9cecec7",
+   "taille": 31848
+  },
+  "masks/pepita.png": {
+   "sha256": "69b988c650b9f23ba6be8ead52e1ec1f6fd9dd1ce3b3007dc2e1bdfabd4f2a3d",
+   "taille": 22119
+  },
+  "masks/rouage.png": {
+   "sha256": "084933ddd6d8afa31488ca51742e0f407dbf76eeec90d07af2a6288a88b92c70",
+   "taille": 37488
+  },
+  "masks/selena.png": {
+   "sha256": "5d4296760036c6bf3f7d09d8db2915a0ffb8b7d8a7435cd21b5cb7a5d1daa351",
+   "taille": 29640
+  },
+  "masks/seraphin.png": {
+   "sha256": "e391ff71bfc4afcd0e99c91913a2df36e1859cf519d31a07399b1ae5203ae229",
+   "taille": 29717
   },
   "models/bambou.bin": {
    "sha256": "700a698125d06faeb146009c8937242f82b05f19711840269b32c877d908b7fa",
@@ -100,6 +180,10 @@
   "online-config.json": {
    "sha256": "45fc81900ee10a88297f5ce6b84de31f459f43a351b48953ea00655d41102a69",
    "taille": 124
+  },
+  "sw.js": {
+   "sha256": "41f7b0a74de1e84a33759a59e89d47f71a812cc8d499b742e4f4c31ac41383b1",
+   "taille": 3027
   },
   "vendor/supabase.js": {
    "sha256": "d13ef7b494eb551da411a72eb746e08684940dd200d416d9d3703f6b155dcf98",

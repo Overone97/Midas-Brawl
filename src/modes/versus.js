@@ -11,6 +11,7 @@ import { GAMES } from '../minigames/index.js';
 import { buildBackdrop } from '../engine/backdrop.js';
 import { decorCrown } from '../minigames/decor.js';
 import { music, sfx, cry, trackFor } from '../audio/audio.js';
+import { isTouch } from '../engine/device.js';
 import { store, pick } from '../engine/util.js';
 import { wallet, ROUND_COINS, PODIUM_BONUS, crownsFor } from '../meta/shop.js';
 import { ranked, rankOf } from '../meta/ranked.js';
@@ -37,6 +38,7 @@ const SUDDEN_GAME = 'peinture';
 const CUP_BONUS = 100;
 
 export class MatchScreen {
+  noBack = true;
   constructor(opts) {
     this.opts = opts;
     this.teamMode = opts.teamMode;
@@ -45,6 +47,7 @@ export class MatchScreen {
   enter(app) {
     this.app = app;
     app.lobby = null;
+    input.claimed = new Set(app.session.players.filter((p) => p.dev).map((p) => input.real(p.dev)));
     this.fighters = app.session.players.map((p) => new Fighter({
       slot: p.slot, def: byId(p.charId), dev: p.dev, botLevel: this.opts.botLevel, team: this.teamMode.teams[p.slot], skin: p.skin, rankLevel: !p.dev && this.opts.ranked ? p.rankLevel : 0,
     }));
@@ -371,8 +374,9 @@ export class MatchScreen {
       this.lastCoins ? h('div', { class: 'rr-coins' }, '+' + this.lastCoins + ' pièces d\'or', h('small', {}, (this.lastLoot ? 'Dont ' + this.lastLoot + ' ramassées sur l\'arène · ' : '') + (this.chaos && this.chaos.mods.coins ? 'Pièces doubles ! · ' : '') + (this.duo ? 'Entre amis : ×2 · ' : '') + 'Total : ' + wallet.or + ' · à dépenser dans la Boutique')) : null,
       this.challengeScore ? (this.chEl = h('div', { class: 'rr-challenge' }, 'Score du défi : ' + this.challengeScore, h('small', {}, this.opts.defi ? (this.challengeScore > this.opts.defi.score ? 'Tu bats ' + this.opts.defi.name + ' (' + this.opts.defi.score + ') !' : 'À battre : ' + this.opts.defi.score) : 'Record du jour : ' + this.challengeBest))) : null,
       this.lastXp ? h('div', { class: 'rr-xp' }, '+' + this.lastXp.xp + ' XP · Niveau ' + this.lastXp.after + ' (' + Math.round(levelOf(account.xp).k * 100) + ' %)') : null,
-      h('div', { class: 'rr-next' }, last ? 'Valider pour voir le podium' : 'Valider pour la manche suivante'),
+      h('div', { class: 'rr-next' }, (isTouch ? 'Touche' : 'Valider') + (last ? ' pour voir le podium' : ' pour la manche suivante')),
       this.emoteHint());
+    if (this.app.touch) this.resultsEl.addEventListener('click', () => this.app.touch.tap());
     this.app.ui.appendChild(this.resultsEl);
     rows.forEach((r, i) => setTimeout(() => { r.classList.add('in'); sfx.point(); }, 150 + i * 140));
   }
@@ -724,6 +728,7 @@ export class MatchScreen {
   }
 
   exit() {
+    input.claimed = null;
     this.closePause();
     if (this.emotes) this.emotes.clear();
     if (this.bannerEl) this.bannerEl.remove();

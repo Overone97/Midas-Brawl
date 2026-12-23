@@ -82,10 +82,10 @@ export function fitOutfit(outfit, owned, char) {
   return joinOutfit(skin, hatById(o.hat) && owned.includes(hatKey(o.hat)) ? o.hat : '');
 }
 // Couleur suivante ('skin') ou chapeau suivant ('hat') parmi les objets possédés.
-export function cycleOutfit(outfit, owned, char, what) {
+export function cycleOutfit(outfit, owned, char, what, dir = 1) {
   const o = splitOutfit(fitOutfit(outfit, owned, char));
   const list = what === 'hat' ? ['', ...HATS.filter((x) => owned.includes(hatKey(x.id))).map((x) => x.id)] : skinsFor(char).filter((s) => owned.includes(s.id)).map((s) => s.id);
-  const cur = what === 'hat' ? o.hat : o.skin, next = list[(list.indexOf(cur) + 1) % list.length];
+  const cur = what === 'hat' ? o.hat : o.skin, next = list[(list.indexOf(cur) + dir + list.length) % list.length];
   return what === 'hat' ? joinOutfit(o.skin, next) : joinOutfit(next, o.hat);
 }
 export const hatName = (outfit) => (hatById(splitOutfit(outfit).hat) || { name: 'Sans chapeau' }).name;

@@ -8,6 +8,7 @@ import { decorCrown } from '../minigames/decor.js';
 import { radialMaterial, stoneMaterial, rockMaterial } from '../engine/materials.js';
 import { ROSTER } from '../characters/roster.js';
 import { CharacterModel } from '../characters/model.js';
+import { isTouch } from '../engine/device.js';
 import { TAU } from '../engine/util.js';
 
 // Place de chaque aventurier : rangée de devant puis rangée du fond.
@@ -16,6 +17,10 @@ const SPOTS = {
   pepita: [-5.2, -2.1], bandelette: [-4.4, -0.6], orso: [-2.4, -0.2], clinquant: [0.2, -0.4], rouage: [2.4, -0.2],
   nixie: [4.4, -0.6], seraphin: [6.4, -1.3], selena: [-1.1, -2.2], jlcrabs: [0.2, 3.6],
 };
+
+// Sur téléphone, un groupe plus petit : quinze vrais modèles animés d'un coup
+// feraient ramer le menu et chauffer l'appareil.
+const CAST = isTouch ? ROSTER.filter((c) => ['krokus', 'nanou', 'gorgo', 'bambou', 'ombrax', 'moutardo', 'jlcrabs', 'orso'].includes(c.id)) : ROSTER;
 
 function marble(color = '#f4ebdc', rough = 0.38) {
   return new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: 0.02 });
@@ -177,7 +182,7 @@ export function buildLobby(app) {
     const br = brazier(); br.position.set(s * 3.3, 0, -5.2); g.add(br); anims.push(br.userData.anim);
   }
   // Les aventuriers
-  const models = ROSTER.map((def, i) => {
+  const models = CAST.map((def, i) => {
     const m = new CharacterModel(def, wallet.outfit(def.id)); // habillé comme le joueur l'a choisi
     const sp = SPOTS[def.id] || [((i % 7) - 3) * 1.6, -2 - Math.floor(i / 7)];
     m.root.position.set(sp[0] * 0.86, 0, sp[1]);

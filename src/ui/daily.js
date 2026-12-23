@@ -1,5 +1,6 @@
 // Écran du coffre du jour : la série de 7 jours et l'ouverture du coffre.
 import { h } from './dom.js';
+import { isTouch } from '../engine/device.js';
 import { buildLobby } from './lobby3d.js';
 import { hints } from './screens.js';
 import { daily, CHEST_COINS } from '../meta/daily.js';
@@ -15,12 +16,13 @@ export class DailyScreen {
     this.days = CHEST_COINS.map((c, i) => h('div', { class: 'dc-day' + (i + 1 < this.streak ? ' done' : '') + (i + 1 === this.streak ? ' today' : '') },
       h('small', {}, 'Jour ' + (i + 1)), i === 6 ? h('b', { class: 'royal' }, 'Tenue Or royal') : h('b', {}, '● ' + c)));
     this.chest = h('div', { class: 'dc-chest' + (this.opened ? ' open' : '') }, h('i', { class: 'lid' }), h('i', { class: 'box' }), h('i', { class: 'lock' }));
-    this.msg = h('div', { class: 'dc-msg' }, this.opened ? 'Déjà ouvert aujourd\'hui. Reviens demain pour le jour ' + ((this.streak % 7) + 1) + ' !' : 'Jour ' + this.streak + ' de ta série. Valide pour ouvrir !');
+    this.msg = h('div', { class: 'dc-msg' }, this.opened ? 'Déjà ouvert aujourd\'hui. Reviens demain pour le jour ' + ((this.streak % 7) + 1) + ' !' : 'Jour ' + this.streak + ' de ta série. ' + (isTouch ? 'Touche le coffre !' : 'Valide pour ouvrir !'));
     this.el = h('div', { class: 'screen daily' },
       h('div', { class: 'panel dc-panel' }, h('h2', {}, 'Coffre du jour'),
         h('p', { class: 'dc-sub' }, 'Un coffre gratuit chaque jour. 7 jours de suite : la tenue exclusive Or royal. Un jour manqué, la série repart à 1.'),
         h('div', { class: 'dc-days' }, this.days), this.chest, this.msg),
       hints([['Valider', this.opened ? 'Retour' : 'Ouvrir'], ['Retour', 'Menu']]));
+    this.chest.addEventListener('click', () => this.onEvent({ type: 'confirm' }));
     app.ui.appendChild(this.el);
   }
 

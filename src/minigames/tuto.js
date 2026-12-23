@@ -63,7 +63,7 @@ export class Tuto extends MiniGame {
 
   say() {
     const f = this.fighters[0];
-    const k = (w) => input.label(f.dev, w);
+    const k = (w) => (w === 'move' && input.real(f.dev) === 'touch' ? 'le joystick' : input.label(f.dev, w));
     const lines = [
       ['Bouge avec ' + k('move') + ' et ramasse les pièces (' + this.n + '/3)', '#ffd23f'],
       ['Approche le mannequin et appuie sur ' + k('action') + ' pour le pousser (' + this.n + '/2)', '#ff8a3d'],
