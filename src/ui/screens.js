@@ -8,6 +8,7 @@ import { input } from '../input/input.js';
 import { isTouch, isIOS } from '../engine/device.js';
 import { canInstall } from './install.js';
 import { wallet } from '../meta/shop.js';
+import { PC, toggleFullscreen } from '../engine/pc.js';
 
 export function logo(small = false) {
   return h('div', { class: 'logo' + (small ? ' small' : '') },
@@ -92,6 +93,7 @@ export class MainMenu {
         { label: 'Jouer avec des amis', sub: (isTouch ? 'En' : 'Sur ce PC, en') + ' ligne avec un code, ou tes contacts', onSelect: () => this.setLevel('friends'), badge: '▶' },
         { label: 'Progression', sub: 'Coupes, classé, défi du jour, profil, boutique', onSelect: () => this.setLevel('progress'), badge: '▶' },
         { label: 'Options', sub: 'Son, image et commandes', onSelect: () => app.go(new OptionsScreen()) },
+        PC && { label: 'Quitter', sub: 'Fermer Midas Brawl', onSelect: () => PC.quitter() },
       ],
       friends: [
         { label: isTouch ? 'Combat libre' : 'Sur ce PC', sub: isTouch ? 'Contre des bots, ou à plusieurs avec des manettes. Choisis mini-jeu, manches et équipes' : '2 à 4 joueurs : clavier, manettes ou téléphones. Choisis mini-jeu, manches et équipes', onSelect: () => app.go(app.screens.select({ next: 'versus' })), big: true },
@@ -147,7 +149,7 @@ export class OptionsScreen {
       { label: 'Qualité d\'image', options: ['Automatique', 'Haute', 'Moyenne', 'Basse'], value: Math.max(0, q.indexOf(settings.quality)), onChange: (v) => { settings.quality = q[v]; saveSettings(); app.stage.applyQuality(); } },
       isTouch && { label: 'Joystick', options: ['À gauche', 'À droite'], value: settings.lefty ? 1 : 0, onChange: (v) => { settings.lefty = v === 1; saveSettings(); app.touch.applySide(); } },
       canInstall() && { label: 'Installer le jeu', onSelect: () => app.go(app.screens.install()) },
-      !(isTouch && isIOS) && { label: 'Plein écran', onSelect: () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {}); } },
+      !(isTouch && isIOS) && { label: 'Plein écran', sub: PC ? 'Ou la touche F11, à tout moment' : null, onSelect: toggleFullscreen },
       { label: 'Retour', onSelect: () => app.go(new MainMenu()) },
     ], { onBack: () => app.go(new MainMenu()) });
     const controls = h('div', { class: 'controls-card' },

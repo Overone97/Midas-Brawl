@@ -2,6 +2,7 @@
 // l'iPhone n'offre pas de bouton aux sites, on montre donc les étapes.
 import { h } from './dom.js';
 import { MenuList } from './menu.js';
+import { PC } from '../engine/pc.js';
 import { buildLobby } from './lobby3d.js';
 import { isTouch, isIOS, isStandalone } from '../engine/device.js';
 
@@ -9,7 +10,7 @@ let ask = null;
 window.addEventListener('beforeinstallprompt', (e) => { if (!isTouch) return; e.preventDefault(); ask = e; });
 window.addEventListener('appinstalled', () => { ask = null; });
 
-export const canInstall = () => isTouch && location.protocol.startsWith('http') && window.top === window && !isStandalone();
+export const canInstall = () => isTouch && !PC && location.protocol.startsWith('http') && window.top === window && !isStandalone();
 
 export function registerWorker() {
   if (!('serviceWorker' in navigator) || window.top !== window) return;

@@ -114,6 +114,7 @@ await wait(() => window.__midas.screen.paused); await page.waitForTimeout(300); 
 await page.locator('.pause .menu-item').first().tap(); await page.waitForTimeout(500);
 check(await ev(() => !window.__midas.screen.paused), 'reprise');
 if (P.width < 1000) {
+  await ev(() => document.fullscreenElement && document.exitFullscreen()); await page.waitForTimeout(400);
   await page.setViewportSize({ width: P.height, height: P.width }); await page.waitForTimeout(600); await shot('19-debout');
   check(await page.locator('.tc-rotate').isVisible() && await ev(() => window.__midas.screen.paused), 'téléphone debout : consigne et pause');
   await page.setViewportSize({ width: P.width, height: P.height }); await page.waitForTimeout(500); await ev(() => window.__midas.screen.closePause());

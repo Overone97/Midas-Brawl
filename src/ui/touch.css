@@ -158,3 +158,6 @@ body.touch .slot-card .sc-skin { justify-content: space-between; margin-top: 8px
   body.touch .main-menu .mm-panel { gap: 4px; padding-top: calc(var(--st) + 5px); padding-bottom: calc(var(--sb) + 5px); } body.touch .mm-panel .logo.small .logo-word { font-size: 25px; } body.touch .mm-panel .logo { margin: 0; }
   body.touch .mm-panel .menu { gap: 5px; } body.touch .mm-panel .menu-item, body.touch .mm-panel .menu-item.big { font-size: 16px; min-height: 39px; padding: 5px 13px; }
 }
+body.touch:has(.podium-ui) .gtoast { top: auto; bottom: calc(var(--sb) + 10px); }
+body.touch .coins { font-size: 10.5px; }
+@media (min-height: 561px) { body.touch .select.solo .roster-strip { top: 92px; } }

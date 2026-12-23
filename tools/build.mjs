@@ -19,9 +19,26 @@ const nativeRandomForThree = {
     }));
   },
 };
+// Bruitages : tous les MP3 de assets/sfx/ sont intégrés au fichier du jeu, donc
+// ils marchent partout (site, installeur, hors ligne) sans copie à prévoir.
+const sfxFiles = {
+  name: 'sfx-files',
+  setup(b) {
+    b.onResolve({ filter: /^virtual:sfx$/ }, () => ({ path: 'sfx', namespace: 'sfx' }));
+    b.onLoad({ filter: /.*/, namespace: 'sfx' }, () => {
+      const dir = join(root, 'assets/sfx');
+      const names = readdirSync(dir).filter((f) => f.endsWith('.mp3'));
+      return {
+        contents: names.map((f, i) => `import f${i} from ${JSON.stringify('./' + f)};`).join('\n') + `\nexport default {${names.map((f, i) => `${JSON.stringify(f.slice(0, -4))}: f${i}`).join(',')}};`,
+        resolveDir: dir,
+      };
+    });
+  },
+};
 const res = await build({
   entryPoints: [join(root, 'src/main.js')],
-  plugins: [nativeRandomForThree],
+  plugins: [nativeRandomForThree, sfxFiles],
+  loader: { '.mp3': 'binary' },
   bundle: true, minify: !dev, format: 'iife', target: ['es2020'], write: false, legalComments: 'none',
 });
 const js = res.outputFiles[0].text;

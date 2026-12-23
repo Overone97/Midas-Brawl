@@ -19,8 +19,9 @@ import { keysLine } from './select.js';
 import { presence } from './contacts.js';
 import { shareLink } from '../meta/social.js';
 import { isTouch } from '../engine/device.js';
+import { publicUrl } from '../engine/pc.js';
 
-const inviteLink = (code) => location.origin + location.pathname + '?salon=' + code;
+const inviteLink = (code) => publicUrl() + '?salon=' + code;
 
 export class OnlineMenu {
   constructor(opts = {}) { this.opts = opts; }

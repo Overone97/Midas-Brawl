@@ -40,6 +40,16 @@ Pause : Échap ou Start. Sur l'écran de sélection, chaque joueur rejoint en ap
 - **Classement en ligne** : vrais joueurs du mode Classé (base Supabase partagée avec Orbiluce, objets `midas_*`, migration `orbiluce/supabase/migrations/008_midas_brawl.sql`) ; points calculés par le serveur.
 - **Boutique** : tenues en pièces d'or gagnées en jouant ; 2 tenues premium en gemmes (achat de gemmes pas encore ouvert).
 
+## Version PC (Windows)
+
+Installeur : https://github.com/overone97/Midas-Brawl/releases/latest/download/Midas-Brawl-Setup.exe
+
+- `pc/` : application Electron. Un petit lanceur vérifie les nouveautés, puis le jeu s'ouvre dans sa fenêtre (F11 : plein écran). Le jeu est livré avec l'installeur, donc jouable sans Internet.
+- **Mise à jour du jeu** : `npm run publish` écrit `docs/version.json` ; dès que le site est en ligne, l'application télécharge les fichiers changés au lancement. Rien d'autre à faire. Après une fusion de branches, relancer `npm run publish`.
+- **Mise à jour du programme** (seulement si `pc/` change) : augmenter `version` dans `pc/package.json` et pousser sur `main` ; `.github/workflows/pc.yml` construit, teste sur Windows et publie.
+- Dans le code du jeu, `src/engine/pc.js` : `PC` (null dans un navigateur) et `publicUrl()` pour tout lien à partager.
+- Connexion Google : navigateur du joueur, puis `docs/connexion-pc.html` rappelle l'application (`midasbrawl://`). Tests : `node tools/cloud-pc.mjs`, `cd pc && npm test`.
+
 ## Développement
 
 ```sh
@@ -58,7 +68,7 @@ Tests (Chromium via Playwright) : `node tools/flow.mjs` (combat de bots complet 
 - `src/minigames/` : un fichier par mini-jeu, plus le socle commun `base.js`
 - `src/modes/` : modes de jeu (Combat libre)
 - `src/ui/` : interface (menus, sélection, HUD, styles)
-- `src/audio/` : musique et bruitages générés (Web Audio API)
+- `src/audio/` : musique et bruitages (Web Audio API) ; les bruitages sont dans `assets/sfx/` (CC0), préparés par `tools/sfx-prep.mjs` et intégrés au build
 
 ## Feuille de route
 
@@ -81,3 +91,6 @@ Modèles des persos dans assets/models/ID.bin (python3 tools/glb2bin.py in.glb a
 - `tools/rig.py entrée.bin sortie.bin tools/rigs/ID.json` décolle les bras et pose le squelette (originaux dans `assets/models-src/`).
 - `src/characters/rigpose.js` = moteur de poses, `src/characters/moves.js` = gestes de chacun, `src/characters/clips-data.js` = animations de base de Quaternius (quaternius.com, CC0 1.0), converties par `tools/bake-anims.mjs`.
 - Vérifier à l'œil : `node tools/poses.mjs ID sortie.jpg`, `node tools/closeup.mjs sortie.jpg gorgo:win@1,orso:run@1`.
+
+## Version mobile
+Sur téléphone et tablette (pointeur principal tactile, `src/engine/device.js`), le même lien ouvre une interface adaptée : joystick flottant, boutons A et B, écrans compacts à l'horizontale (`src/ui/touch.js`, `src/ui/touch.css`), rendu allégé (textures 512, moins de persos au menu). `?tactile=1` la force sur PC, `?tactile=0` la coupe. Installation sur l'écran d'accueil : `src/ui/install.js`, `src/pwa/` (manifeste et service worker), icônes par `tools/icons.mjs`. Tests : `node tools/mobile.mjs [captures] [iphone|petit|android|ipad] [menus|combat]` et `node tools/mobile-online.mjs`.

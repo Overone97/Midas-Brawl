@@ -1,0 +1,20 @@
+{
+  "id": "./",
+  "name": "Midas Brawl",
+  "short_name": "Midas Brawl",
+  "description": "Party game de 1 à 4 joueurs : des mini-jeux nerveux pour la couronne d'or.",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "background_color": "#2b1b5e",
+  "theme_color": "#2b1b5e",
+  "categories": ["games"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

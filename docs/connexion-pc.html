@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Retour vers Midas Brawl</title>
+<style>
+body { margin: 0; min-height: 100vh; display: grid; place-content: center; justify-items: center; gap: 18px; padding: 24px; box-sizing: border-box; text-align: center; background: radial-gradient(circle at 50% 40%, #4a2a8e, #1a0e3a); color: #fff; font: 18px/1.5 system-ui, sans-serif; }
+h1 { margin: 0; color: #ffcf3a; font-size: 32px; }
+p { margin: 0; max-width: 420px; }
+a { padding: 14px 28px; border-radius: 14px; background: #ffcf3a; color: #2b1b5e; font-weight: 700; text-decoration: none; }
+</style>
+</head>
+<body>
+<h1 id="t">C'est presque fini !</h1>
+<p id="p">Si ton navigateur le demande, accepte d'ouvrir Midas Brawl. Tu pourras ensuite fermer cette page.</p>
+<a id="a" href="#">Revenir dans Midas Brawl</a>
+<script>
+// Fin de la connexion Google de la version PC : on rend la main à l'application.
+const q = new URLSearchParams(location.search), f = new URLSearchParams(location.hash.slice(1));
+const get = (k) => q.get(k) || f.get(k);
+const code = get('code'), error = get('error_code') || get('error');
+const url = 'midasbrawl://connexion?' + (code ? 'code=' + encodeURIComponent(code) : 'error=' + encodeURIComponent(error || 'inconnue'));
+history.replaceState(null, '', location.pathname);
+document.getElementById('a').href = url;
+if (!code && error !== 'identity_already_exists') {
+  document.getElementById('t').textContent = 'Connexion interrompue';
+  document.getElementById('p').textContent = 'Reviens dans Midas Brawl et réessaie depuis ton profil.';
+}
+location.href = url;
+</script>
+</body>
+</html>
