@@ -1,0 +1,68 @@
+// Pseudo : crayon du Classé, du Classement et du Profil, jusqu'au serveur.
+// node tools/pseudo.mjs [sortie]
+import { createRequire } from 'node:module';
+import { startApiMock } from './api-mock.mjs';
+const { chromium, devices } = createRequire(import.meta.url)('playwright');
+const out = process.argv[2] || '/tmp/mb-pseudo';
+const api = startApiMock(4021);
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--allow-file-access-from-files'] });
+const errors = [];
+const check = (ok, what) => { console.log((ok ? 'ok   ' : 'RATÉ ') + what); if (!ok) errors.push(what); };
+const open = async (opts) => {
+  const page = await (await browser.newContext(opts)).newPage();
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(() => localStorage.setItem('midas.onboarded', 'true'));
+  await page.goto('file://' + process.cwd() + '/dist/index.html?nomodels=1&api=http://127.0.0.1:4021');
+  await page.waitForFunction(() => window.__midas && window.__midas.screen, null, { timeout: 60000 });
+  return page;
+};
+const go = (page, s) => page.evaluate((s) => { const a = window.__midas; a.go(a.screens[s]()); }, s);
+const mine = () => [...api.players.entries()].filter(([k]) => k.length > 10).map(([, p]) => p);
+try {
+  const page = await open({ viewport: { width: 1280, height: 720 } });
+  await go(page, 'ranked');
+  await page.waitForFunction(() => document.querySelector('.rk-online').textContent.startsWith('En ligne'));
+  check((await page.textContent('.nt-name')) === 'Choisis ton pseudo', 'sans pseudo, le jeu invite à en choisir un');
+  await page.click('.nt-btn');
+  await page.keyboard.type('Zed s Été<b>');
+  check(await page.evaluate(() => window.__midas.screen.constructor === window.__midas.screens.ranked().constructor), 'taper ne déclenche pas les touches du jeu');
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(600);
+  check((await page.textContent('.nt-name')) === 'Zed s Étéb', 'pseudo nettoyé et affiché');
+  check(mine().length === 1 && mine()[0].name === 'Zed s Étéb', 'pseudo reçu par le serveur');
+  await page.screenshot({ path: out + '-classe.jpg', type: 'jpeg', quality: 80 });
+  mine()[0].played = 2; mine()[0].pts = 120;
+  await page.click('text=Classement');
+  await page.waitForSelector('.lb-row.me .nt-btn');
+  await page.click('.lb-row.me .nt-btn');
+  await page.keyboard.press('Control+A'); await page.keyboard.type('Midas99');
+  await page.click('.lb-row.me .ol-copy');
+  await page.waitForTimeout(800);
+  check((await page.textContent('.lb-row.me .nt-name')) === 'Midas99' && mine()[0].name === 'Midas99', 'changé depuis le classement');
+  check((await page.locator('.lb-row').count()) === 3, 'classement complet après le changement');
+  await page.screenshot({ path: out + '-classement.jpg', type: 'jpeg', quality: 80 });
+  await go(page, 'profile');
+  await page.click('.nt-btn'); await page.keyboard.press('Control+A'); await page.keyboard.type('Non'); await page.keyboard.press('Escape');
+  check((await page.textContent('.nt-name')) === 'Midas99', 'Échap annule');
+  await page.click('.nt-btn'); await page.keyboard.press('Control+A'); await page.keyboard.press('Delete'); await page.keyboard.press('Enter');
+  check((await page.textContent('.nt-name')) === 'Midas99', 'champ vide : ancien pseudo gardé');
+  await page.click('.nt-btn'); await page.keyboard.press('Control+A'); await page.keyboard.type('Alba'); await page.keyboard.press('Enter');
+  await page.waitForTimeout(600);
+  check(mine()[0].name === 'Alba', 'changé depuis le profil');
+  await page.screenshot({ path: out + '-profil.jpg', type: 'jpeg', quality: 80 });
+  const tel = await open({ ...devices['iPhone 13 landscape'] });
+  await go(tel, 'ranked');
+  await tel.waitForTimeout(800);
+  await tel.tap('.nt-btn');
+  check(await tel.evaluate(() => document.activeElement.tagName === 'INPUT'), 'téléphone : le crayon ouvre le clavier');
+  await tel.keyboard.type('Telma');
+  await tel.screenshot({ path: out + '-tel-saisie.jpg', type: 'jpeg', quality: 80 });
+  await tel.tap('.nt .ol-copy');
+  await tel.waitForTimeout(600);
+  check(mine().some((p) => p.name === 'Telma'), 'téléphone : pseudo reçu par le serveur');
+  await tel.screenshot({ path: out + '-tel.jpg', type: 'jpeg', quality: 80 });
+} catch (e) { errors.push(e.message); }
+console.log('erreurs', errors.length ? errors : 'aucune');
+await browser.close();
+api.close();
+process.exit(errors.length ? 1 : 0);

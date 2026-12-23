@@ -545,3 +545,16 @@ body.phone-mode #gl, body.phone-mode #ui { display: none; }
 /* Au doigt, le bouton retour commun suffit ; le panneau évite l'encoche. */
 body.touch .sh-back { display: none; }
 body.touch .shop2 .sh-panel { left: max(12px, var(--sl)); }
+
+/* Pseudo et crayon (Classé, Classement, Profil) */
+.rk-title { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.nt { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; vertical-align: middle; }
+.nt-btn { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; padding: 4px 6px 4px 10px; border: 2px solid #ffffff40; border-radius: 10px; background: #0003; color: inherit; font: 20px var(--font); cursor: pointer; }
+.nt-btn:hover, .nt-btn:focus-visible { border-color: #ffcf3a; }
+.nt-btn.todo { border-color: #ffcf3a; color: #ffe27a; }
+.nt-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nt-pen { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: #ffcf3a; color: var(--ink); }
+.nt-pen svg { width: 18px; height: 18px; }
+.nt .ct-input { width: 190px; }
+.lb-row .nt-btn { font-size: 18px; padding: 0 3px 0 6px; } .lb-row .nt-pen { width: 24px; height: 24px; }
+.lb-row .nt .ct-input { width: 150px; padding: 2px 8px; font-size: 18px; }
