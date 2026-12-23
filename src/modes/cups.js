@@ -7,7 +7,7 @@ export const CUPS = [
   { id: 'pousse', name: 'Coupe des Bousculades', color: '#ff6b4a', games: ['dalles', 'ring', 'banquise', 'trone'], desc: 'Quatre arènes où il faut pousser les autres dans le vide.' },
   { id: 'reflexes', name: 'Coupe des Réflexes', color: '#c77dff', games: ['reflexe', 'memoire', 'compte', 'traineau'], desc: 'Coup d\'œil, mémoire et sang-froid.' },
   { id: 'tresor', name: 'Coupe du Trésor', color: '#3ee07a', games: ['pluie', 'course', 'taupes', 'peinture'], desc: 'Ramasse plus vite que tout le monde.' },
-  { id: 'survie', name: 'Coupe des Survivants', color: '#3ad1ff', games: ['statues', 'balai', 'bombes', 'pomme'], desc: 'Le dernier debout l\'emporte.' },
+  { id: 'survie', name: 'Coupe des Survivants', color: '#3ad1ff', games: ['cavale', 'balai', 'bombes', 'pomme'], desc: 'Le dernier debout l\'emporte.' },
   { id: 'jardin', name: 'Coupe du Jardin Royal', color: '#7cd05a', games: ['poules', 'tondeuse', 'sculpture', 'encheres'], desc: 'Les nouveautés du roi : poules, tondeuse, statue et enchères.' },
   { id: 'royale', name: 'Coupe Royale', color: '#ffd23f', games: ['caisses', 'coffres', 'balles', 'grimpe'], desc: 'Tirs, buts et escalade : la coupe des touche-à-tout.' },
 ];

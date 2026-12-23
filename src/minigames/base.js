@@ -57,6 +57,7 @@ export class MiniGame {
   hudInfo() { return null; }
   rankScore(f) { return f.score; }
   speedMul() { return 1; }
+  animSpeed(f, sp) { return sp; } // allure des jambes (piste qui défile)
   grip() { return 13; }
   kbDecay() { return 4.2; }
   canJump() { return true; }
@@ -446,7 +447,7 @@ export class MiniGame {
       if (f.victory != null) f.victory += dt;
       const sp = Math.hypot(f.vx + f.kx * 0.3, f.vz + f.kz * 0.3) / BASE_SPEED;
       m.update(dt, {
-        speed: f.alive ? clamp(sp, 0, 1.2) : 0,
+        speed: f.alive ? clamp(this.animSpeed(f, sp), 0, 1.2) : 0,
         air: !f.onGround,
         stun: f.alive && f.stun > 0.12,
         dash: f.dashT > 0,
