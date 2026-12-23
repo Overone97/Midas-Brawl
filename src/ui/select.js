@@ -229,7 +229,7 @@ export class SelectScreen {
     this.slots.forEach((s, i) => {
       const want = s.dev ? s.char : -1;
       if (s.shownChar !== want || (s.model && s.shownSkin !== s.skin)) {
-        if (s.model) { this.pedestals[i].remove(s.model.root); s.model.mats.forEach((m) => m.dispose()); s.model = null; }
+        if (s.model) { this.pedestals[i].remove(s.model.root); s.model.dispose(); s.model = null; }
         if (want >= 0) {
           s.model = new CharacterModel(ROSTER[want], s.skin);
           s.model.root.position.y = 0.04;
@@ -258,6 +258,6 @@ export class SelectScreen {
 
   exit() { this.offPhones && this.offPhones();
     this.el.remove();
-    for (const s of this.slots) if (s.model) s.model.mats.forEach((m) => m.dispose());
+    for (const s of this.slots) if (s.model) s.model.dispose();
   }
 }

@@ -1,6 +1,7 @@
 // Porte-monnaie et tenues (skins). Les pièces d'or se gagnent en jouant ; les
 // gemmes sont la monnaie payante, dont l'achat n'est pas encore ouvert.
 import { store } from '../engine/util.js';
+import { CHAR_SKINS } from '../characters/looks.js';
 
 export const SKINS = [
   { id: 'base', name: 'Tenue d\'origine', price: 0, cur: 'or' },
@@ -15,8 +16,13 @@ export const SKINS = [
   { id: 'orrose', name: 'Or rose', price: 0, cur: 'or', exclusive: 'Parrainage : un ami venu par ton lien joue 3 parties', hue: 0.02, sat: 0.45, light: 1.05, metal: 0.75, rough: 0.25 },
   { id: 'diamant', name: 'Diamant', price: 300, cur: 'gemmes', premium: true, hue: 0.54, sat: 0.45, light: 1.3, metal: 0.55, rough: 0.05, emissive: '#bfefff', ei: 0.4 },
   { id: 'lave', name: 'Lave royale', price: 300, cur: 'gemmes', premium: true, hue: 0.03, sat: 0.9, light: 0.42, rough: 0.6, emissive: '#ff4a00', ei: 0.75 },
+  // Couleurs propres à un seul aventurier (char) : src/characters/looks.js.
+  ...CHAR_SKINS,
 ];
-export const skinById = (id) => SKINS.find((s) => s.id === id) || SKINS[0];
+export const skinById = (id) => { const k = String(id || 'base').split('+')[0]; return SKINS.find((s) => s.id === k) || SKINS[0]; };
+// Une tenue complète s'écrit « couleur+chapeau » ; sans chapeau, « couleur ».
+export const splitOutfit = (o) => { const [skin = 'base', hat = ''] = String(o || 'base').split('+'); return { skin: skin || 'base', hat }; };
+export const joinOutfit = (skin, hat) => (skin || 'base') + (hat ? '+' + hat : '');
 
 // Pièces gagnées selon la place dans une manche (joueurs humains de cet appareil).
 export const ROUND_COINS = [25, 15, 10, 5];

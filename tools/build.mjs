@@ -34,6 +34,9 @@ writeFileSync(join(root, 'dist/index.html'), html);
 // Modèles 3D des persos : fichiers à part, chargés au démarrage.
 mkdirSync(join(root, 'dist/models'), { recursive: true });
 for (const f of readdirSync(join(root, 'assets/models'))) copyFileSync(join(root, 'assets/models', f), join(root, 'dist/models', f));
+// Zones de couleur des tenues : chargées seulement quand une tenue est portée.
+mkdirSync(join(root, 'dist/masks'), { recursive: true });
+for (const f of readdirSync(join(root, 'assets/masks'))) copyFileSync(join(root, 'assets/masks', f), join(root, 'dist/masks', f));
 mkdirSync(join(root, 'dist/music'), { recursive: true });
 for (const f of readdirSync(join(root, 'assets/music'))) copyFileSync(join(root, 'assets/music', f), join(root, 'dist/music', f));
 console.log('dist/index.html', (html.length / 1024).toFixed(0) + ' Ko');

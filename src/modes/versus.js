@@ -726,7 +726,7 @@ export class MatchScreen {
     if (this.bannerEl) this.bannerEl.remove();
     if (this.podiumEl) this.podiumEl.remove();
     this.cleanupRound();
-    for (const f of this.fighters) f.model.mats.forEach((m) => m.dispose());
+    for (const f of this.fighters) f.model.dispose();
   }
 }
 

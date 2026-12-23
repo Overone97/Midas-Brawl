@@ -499,7 +499,7 @@ export class MiniGame {
   attachCrown(f) {
     const c = this.crownObj;
     f.model.head.add(c);
-    c.position.set(0, (f.model.headTop ?? 0.36) + 0.02, 0);
+    c.position.set(f.model.headOff.x, (f.model.headTop ?? 0.36) + 0.02, f.model.headOff.z);
     c.rotation.set(0, 0, 0);
     c.scale.setScalar(1 / Math.max(0.01, f.model.head.getWorldScale(this._ws || (this._ws = new THREE.Vector3())).x / f.model.root.scale.x));
     if (this.crownFly && this.crownFly.sky) {

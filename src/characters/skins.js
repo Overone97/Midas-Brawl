@@ -12,7 +12,7 @@ function canvasTex(key, draw, size = 256) {
   draw(c.getContext('2d'), size);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = key.endsWith(':e') ? THREE.SRGBColorSpace : THREE.SRGBColorSpace;
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; // pas de couture visible
   t.anisotropy = 4;
   t.userData.shared = true;
   texCache.set(key, t);
@@ -127,7 +127,131 @@ const TEX = {
     lavaCracks(g, s, '#ff6a1a');
   }),
   laveE: () => canvasTex('lave:e', (g, s) => { g.fillStyle = '#000'; g.fillRect(0, 0, s, s); lavaCracks(g, s, '#ffb040'); }),
+  // --- Motifs en clair-obscur : blanc = couleur du motif (pc dans looks.js) ---
+  uni: () => canvasTex('uni', (g, s) => { g.fillStyle = '#fff'; g.fillRect(0, 0, s, s); }, 4),
+  tigre: () => mask('tigre', (g, s) => {
+    for (let j = 0; j < 5; j++) for (let i = 0; i < 3; i++) {
+      const y = (j + 0.5) * s / 5, x = (i + (j % 2) * 0.5) * s / 2.5, L = s * (0.16 + R() * 0.08), t = s * (0.045 + R() * 0.02);
+      g.beginPath(); g.moveTo(x - L, y - 8); g.quadraticCurveTo(x, y + 16 - t, x + L, y - 12); g.quadraticCurveTo(x, y + 16 + t * 2.2, x - L, y - 8); g.fill();
+    }
+  }),
+  zebre: () => mask('zebre', (g, s) => {
+    for (let j = 0; j < 6; j++) {
+      const y = (j + 0.5) * s / 6;
+      g.beginPath(); g.moveTo(0, y - 8);
+      for (let x = 0; x <= s; x += 8) g.lineTo(x, y - 9 + Math.sin(x * 0.05 + j) * 9);
+      for (let x = s; x >= 0; x -= 8) g.lineTo(x, y + 5 + Math.sin(x * 0.05 + j + 0.5) * 9);
+      g.fill();
+    }
+  }),
+  taches: () => mask('taches', (g, s) => { for (const [x, y] of grid(5, s, 0.5)) blob(g, x, y, s * (0.05 + R() * 0.035)); }),
+  rosettes: () => mask('rosettes', (g, s) => {
+    for (const [x, y] of grid(5, s, 0.4)) {
+      const r = s * (0.055 + R() * 0.02), a0 = R() * 6;
+      g.strokeStyle = '#fff'; g.lineCap = 'round'; g.lineWidth = s * 0.026;
+      for (let k = 0; k < 3; k++) { g.beginPath(); g.arc(x, y, r, a0 + k * 2.1, a0 + k * 2.1 + 1.35); g.stroke(); }
+    }
+  }),
+  pois: () => mask('pois', (g, s) => { for (const [x, y] of grid(4, s, 0)) { g.beginPath(); g.arc(x, y, s * 0.055, 0, 7); g.fill(); } }),
+  etoiles: () => mask('etoiles', (g, s) => { for (const [x, y] of grid(4, s, 0.5)) star5(g, x, y, s * (0.035 + R() * 0.03), R() * 6); }),
+  vagues: () => mask('vagues', (g, s) => {
+    g.strokeStyle = '#fff'; g.lineWidth = s * 0.018;
+    const n = 4, c = s / n;
+    for (let j = -1; j <= n * 2; j++) for (let i = -1; i <= n; i++) {
+      const x = (i + (j % 2 ? 0.5 : 0)) * c + c / 2, y = j * c / 2 + c;
+      for (const k of [0.46, 0.3, 0.14]) { g.beginPath(); g.arc(x, y, c * k, Math.PI * 1.08, Math.PI * 1.92); g.stroke(); }
+    }
+  }),
+  circuit: () => mask('circuit', (g, s) => {
+    g.strokeStyle = '#fff'; g.lineWidth = s * 0.014;
+    const u = s / 16;
+    for (let i = 0; i < 15; i++) {
+      let x = Math.round(R() * 16) * u, y = Math.round(R() * 16) * u;
+      g.beginPath(); g.arc(x, y, s * 0.014, 0, 7); g.fill();
+      g.beginPath(); g.moveTo(x, y);
+      for (let k = 0; k < 4; k++) { const d = (1 + Math.floor(R() * 3)) * u * (R() < 0.5 ? -1 : 1); if (k % 2) x += d; else y += d; g.lineTo(x, y); }
+      g.stroke(); g.beginPath(); g.arc(x, y, s * 0.02, 0, 7); g.fill();
+    }
+  }),
+  eclairs: () => mask('eclairs', (g, s) => {
+    for (const [x, y] of grid(3, s, 0.35)) {
+      const k = s * 0.0011 * (0.8 + R() * 0.4);
+      g.save(); g.translate(x, y); g.rotate((R() - 0.5) * 0.9); g.scale(k * 100, k * 100);
+      g.beginPath(); [[0.1, -1], [-0.45, 0.12], [-0.05, 0.12], [-0.2, 1], [0.45, -0.2], [0.05, -0.2], [0.35, -1]].forEach(([a, b], i) => (i ? g.lineTo(a, b) : g.moveTo(a, b))); g.fill(); g.restore();
+    }
+  }),
+  // --- Motifs en couleurs ---
+  camo: () => canvasTex('camo', (g, s) => {
+    g.fillStyle = '#7f9450'; g.fillRect(0, 0, s, s);
+    for (const [col, n] of [['#4c6432', 5], ['#c2b478', 4], ['#33402a', 4]]) { g.fillStyle = col; for (const [x, y] of grid(n, s, 0.9)) if (R() < 0.62) { blob(g, x, y, s * (0.07 + R() * 0.05)); blob(g, x + s * 0.07, y + (R() - 0.5) * s * 0.08, s * 0.055); } }
+  }),
+  losange: () => canvasTex('losange', (g, s) => {
+    const cols = ['#e8384a', '#ffcf3a', '#2f8af0', '#28b070'], n = 4, w = s / n, hh = s / 3;
+    for (let j = -1; j < 7; j++) for (let i = -1; i <= n; i++) {
+      const x = (i + (j % 2 ? 0.5 : 0)) * w + w / 2, y = j * hh / 2 + hh / 2;
+      g.fillStyle = cols[(((i + j * 2) % 4) + 4) % 4]; g.beginPath(); g.moveTo(x, y - hh / 2); g.lineTo(x + w / 2, y); g.lineTo(x, y + hh / 2); g.lineTo(x - w / 2, y); g.closePath(); g.fill();
+      g.strokeStyle = '#fff2c8'; g.lineWidth = 3; g.stroke();
+    }
+  }),
+  facettes: () => canvasTex('facettes', (g, s) => {
+    const n = 14, c = s / n;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const l = 55 + R() * 42; g.fillStyle = R() < 0.22 ? `hsl(${R() * 360}, 90%, 75%)` : `hsl(230, 18%, ${l}%)`; g.fillRect(i * c + 1, j * c + 1, c - 2, c - 2); }
+  }),
+  arc: () => canvasTex('arc', (g, s) => {
+    // Bandes du rouge (bas) au bleu (haut), comme des plumes d'ara.
+    const cols = ['#e8283a', '#ff7a1e', '#ffd02e', '#3cc45a', '#1fa8e8', '#3a4ae0'], n = cols.length;
+    const gr = g.createLinearGradient(0, s, 0, 0);
+    cols.forEach((c, i) => { gr.addColorStop(i / n, c); gr.addColorStop((i + 0.8) / n, c); });
+    g.fillStyle = gr; g.fillRect(0, 0, s, s);
+  }),
+  pasteque: () => canvasTex('pasteque', (g, s) => {
+    g.fillStyle = '#5cc85a'; g.fillRect(0, 0, s, s);
+    g.fillStyle = '#15713a';
+    for (let i = 0; i < 6; i++) {
+      const x = (i + 0.5) * s / 6;
+      g.beginPath(); g.moveTo(x - 9, 0);
+      for (let y = 0; y <= s; y += 8) g.lineTo(x - 9 + Math.sin(y * 0.16 + i) * 5 + (R() - 0.5) * 4, y);
+      for (let y = s; y >= 0; y -= 8) g.lineTo(x + 9 + Math.sin(y * 0.16 + i + 1) * 5 + (R() - 0.5) * 4, y);
+      g.fill();
+    }
+  }),
+  confettis: () => canvasTex('confettis', (g, s) => {
+    g.fillStyle = '#ff9ccc'; g.fillRect(0, 0, s, s);
+    const cols = ['#ff3a6a', '#3aa0ff', '#ffcf2e', '#3ac86a', '#9a4ae0', '#ffffff'];
+    g.lineCap = 'round'; g.lineWidth = s * 0.022;
+    for (const [x, y] of grid(8, s, 0.7)) { const a = R() * 6.3, L = s * 0.02; g.strokeStyle = cols[Math.floor(R() * 6)]; g.beginPath(); g.moveTo(x - Math.cos(a) * L, y - Math.sin(a) * L); g.lineTo(x + Math.cos(a) * L, y + Math.sin(a) * L); g.stroke(); }
+  }),
+  fleurs: () => canvasTex('fleurs', (g, s) => {
+    g.fillStyle = '#1aa8b8'; g.fillRect(0, 0, s, s);
+    g.fillStyle = '#0f7f86';
+    for (const [x, y] of grid(4, s, 0.6)) for (let k = 0; k < 5; k++) { g.save(); g.translate(x + 26, y + 20); g.rotate(k * 0.5 - 1); g.beginPath(); g.ellipse(0, -16, 4, 16, 0, 0, 7); g.fill(); g.restore(); }
+    for (const [x, y] of grid(3, s, 0.35)) {
+      const r = s * 0.055, c = R() < 0.5 ? '#ff5a7a' : '#fff4e0';
+      g.fillStyle = c; for (let k = 0; k < 5; k++) { const a = k * 1.2566 + 0.3; g.beginPath(); g.ellipse(x + Math.cos(a) * r, y + Math.sin(a) * r, r * 0.85, r * 0.6, a, 0, 7); g.fill(); }
+      g.fillStyle = '#ffcf3a'; g.beginPath(); g.arc(x, y, r * 0.45, 0, 7); g.fill();
+    }
+  }),
 };
+
+// Aides de dessin : fond noir, dessin blanc ; grille décalée au hasard ; tache molle ; étoile.
+function mask(key, draw) { return canvasTex(key, (g, s) => { g.fillStyle = '#000'; g.fillRect(0, 0, s, s); g.fillStyle = '#fff'; draw(g, s); }); }
+function grid(n, s, j) {
+  const out = [];
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) out.push([(x + 0.5 + (y % 2 ? 0.25 : -0.25) + (R() - 0.5) * j) * s / n, (y + 0.5 + (R() - 0.5) * j) * s / n]);
+  return out;
+}
+function blob(g, x, y, r) {
+  const n = 7, p = [];
+  for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2, k = r * (0.75 + R() * 0.55); p.push([x + Math.cos(a) * k, y + Math.sin(a) * k]); }
+  g.beginPath();
+  for (let i = 0; i < n; i++) { const a = p[i], b = p[(i + 1) % n], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; if (!i) { const z = p[n - 1]; g.moveTo((z[0] + a[0]) / 2, (z[1] + a[1]) / 2); } g.quadraticCurveTo(a[0], a[1], m[0], m[1]); }
+  g.fill();
+}
+function star5(g, x, y, r, rot) {
+  g.beginPath();
+  for (let i = 0; i < 10; i++) { const a = rot + i * Math.PI / 5, k = i % 2 ? r * 0.45 : r; g.lineTo(x + Math.cos(a) * k, y + Math.sin(a) * k); }
+  g.closePath(); g.fill();
+}
 
 // Mêmes fissures pour la couleur et la lueur : graine fixe.
 function lavaCracks(g, s, color) {

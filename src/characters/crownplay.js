@@ -124,7 +124,7 @@ export class CrownPlay {
     return this.group.worldToLocal(out);
   }
 
-  headSpot(f, out) { return this.group.worldToLocal(f.model.head.localToWorld(out.set(0, (f.model.headTop ?? 0.36) + 0.04, 0))); }
+  headSpot(f, out) { return this.group.worldToLocal(f.model.head.localToWorld(out.set(f.model.headOff.x, (f.model.headTop ?? 0.36) + 0.04, f.model.headOff.z))); }
 
   // À appeler après la pose des personnages.
   update(dt) {

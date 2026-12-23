@@ -4,9 +4,13 @@
 import { poseRig } from './rigpose.js';
 import * as THREE from 'three';
 import { TAU, damp, lerp, clamp, nativeRandom } from '../engine/util.js';
-import { skinById } from '../meta/shop.js';
+import { skinById, splitOutfit } from '../meta/shop.js';
 import { SKIN_LOOKS, getTex, buildAccessory } from './skins.js';
 import { MODELS } from './assets.js';
+import { paintAsset } from './paint.js';
+import { lookOf } from './looks.js';
+import { HatModel, hatById } from './hats.js';
+import { HEADS, headGeometry } from './heads.js';
 
 const GOLD = new THREE.Color('#ffc83d');
 const outlineMat = new THREE.MeshBasicMaterial({ color: 0x2a1530, side: THREE.BackSide });
@@ -299,6 +303,35 @@ function skinnedOutlineMat(color = null) {
   m.userData.shared = true;
   return m;
 }
+// Même contour pour un chapeau (maillage sans squelette, à l'échelle de la tête).
+const hatOutlines = {};
+function hatOutlineMat(color, scale) {
+  const key = (color || 'dark') + scale.toFixed(3);
+  if (hatOutlines[key]) return hatOutlines[key];
+  const m = (hatOutlines[key] = new THREE.MeshBasicMaterial({ color: color || 0x2a1530, side: THREE.BackSide, toneMapped: !color }));
+  const w = ((color ? 0.042 : 0.018) / scale).toFixed(4);
+  m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n  transformed += normalize(normal) * ${w};`);
+    if (color) sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+  mvPosition.xyz *= 1.0 + 0.7 / max(1.0, length(mvPosition.xyz));
+  gl_Position = projectionMatrix * mvPosition;`);
+  };
+  m.customProgramCacheKey = () => 'hat-outline' + w + !!color;
+  m.userData.shared = true;
+  return m;
+}
+// Crâne ajouté sous un chapeau quand celui d'origine est retiré : lisse, ou en mèches.
+const capGeometry = (hair) => geo(hair ? 'capHair' : 'capSkin', () => {
+  const g = new THREE.SphereGeometry(1, hair ? 72 : 28, 18, 0, TAU, 0, Math.PI * 0.62);
+  if (!hair) return g;
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(x, z) + y * 0.9, r = Math.hypot(x, z);
+    const k = 1 + (Math.pow(Math.abs(Math.sin(a * 6)), 0.6) - 0.6) * 0.085 * r;
+    p.setXYZ(i, x * k, y - (y < 0 ? Math.abs(Math.sin(a * 6)) * 0.12 : 0), z * k);
+  }
+  g.computeVertexNormals();
+  return g;
+});
 // Couleurs plus vives : les textures d'origine sont relevées dans les ombres et
 // un peu plus saturées, sans changer leurs teintes.
 function vivid(sh) {
@@ -326,6 +359,7 @@ function buildAsset(b, id, { rough = 0.72 } = {}) {
   const mat = b.mat('#ffffff', { rough, role: 'skin' });
   mat.map = A.tex; mat.userData.baseMap = A.tex;
   mat.onBeforeCompile = vivid;
+  m.bodyMat = mat;
   const bone = (parent, v) => { const o = new THREE.Bone(); o.position.copy(v); parent.add(o); return o; };
   const pv = A.pivots;
   let root, head, armL, armR, legL, legR, list, headAt = pv.head;
@@ -913,6 +947,8 @@ export class CharacterModel {
     this.root.updateMatrixWorld(true);
     const hb = new THREE.Box3().setFromObject(this.head);
     this.headTop = Math.min(0.9, hb.max.y - this.head.getWorldPosition(new THREE.Vector3()).y - 0.05);
+    this.headTop0 = this.headTop;
+    this.headOff = new THREE.Vector3();
     if (skin && skin !== 'base') this.setSkin(skin);
   }
 
@@ -921,22 +957,86 @@ export class CharacterModel {
     if (this.ring) this.ring.removeFromParent();
     this.ring = groundRing(color, human);
     this.root.add(this.ring);
-    if (this.outline) this.outline.material = skinnedOutlineMat(human ? color : null);
+    this.lineColor = human ? color : null;
+    if (this.outline) this.outline.material = skinnedOutlineMat(this.lineColor);
+    if (this.hat) this.hat.setOutline(hatOutlineMat(this.lineColor, this.hat.scale));
   }
 
   // Vu de près (podium) : contour sombre d'origine, sans anneau.
   clearPlayer() {
     if (this.ring) { this.ring.removeFromParent(); this.ring = null; }
+    this.lineColor = null;
     if (this.outline) this.outline.material = skinnedOutlineMat();
+    if (this.hat) this.hat.setOutline(hatOutlineMat(null, this.hat.scale));
+  }
+
+  // Chapeau (hats.js) : suit l'os de la tête, donc toutes les animations.
+  setHat(id) {
+    const def = hatById(id);
+    if ((this.hat ? this.hat.def.id : '') === (def ? def.id : '')) return;
+    if (this.hat) { this.hat.dispose(); this.hat = null; }
+    if (this.cap) { this.cap.removeFromParent(); this.cap.material.dispose(); this.cap = null; }
+    const A = this.asset ? assetCache[this.def.id] : null, meshes = A ? [this.assetMesh, this.outline] : [];
+    this.headTop = this.headTop0; this.headOff.set(0, 0, 0);
+    if (!def) { for (const m of meshes) m.geometry = A.g; return; }
+    const H = A && A.bones && HEADS[this.def.id];
+    // Formes simples (modèles pas chargés) : posé au sommet de la tête.
+    const perch = def.pose === 'pose' || !H;
+    const c = H ? (perch ? [H.c[0], H.top, H.c[2]] : H.c) : [0, this.headTop0 - 0.2, 0];
+    const s = (H ? (perch ? H.tk : H.r) : 0.36) * (def.k || 1);
+    const hat = (this.hat = new HatModel(def.id, s, hatOutlineMat(this.lineColor || null, s)));
+    hat.y = c[1]; hat.tilt = H && !perch ? H.t : 0;
+    hat.group.position.set(c[0], c[1], c[2]); hat.group.rotation.x = hat.tilt; hat.group.scale.setScalar(s);
+    this.head.add(hat.group);
+    this.headTop = c[1] + def.top * s; this.headOff.set(c[0], 0, c[2] + Math.sin(hat.tilt) * def.top * s);
+    if (H) {
+      const g = headGeometry(this.def.id, A.g, A.bones[2].p, def, this.headTop);
+      for (const m of meshes) m.geometry = g;
+      if (H.cap && (!perch || H.bare)) {
+        const k = H.r * 0.97 * (perch || def.open ? H.cap.k || 1 : 1);
+        this.cap = new THREE.Mesh(capGeometry(!!H.cap.hair), new THREE.MeshStandardMaterial({ roughness: 0.8 }));
+        this.cap.position.set(H.c[0], H.c[1] + (perch || def.open ? H.cap.y || 0 : 0), H.c[2]); this.cap.rotation.x = H.t; this.cap.scale.set(k, k * 0.9, k);
+        const line = new THREE.Mesh(this.cap.geometry, hatOutlineMat(null, k)); line.userData.sharedMat = true; this.cap.add(line);
+        this.cap.castShadow = true;
+        this.head.add(this.cap);
+      }
+    }
+    this.tintCap();
+    this._applyGold();
+  }
+
+  tintCap() {
+    if (!this.cap) return;
+    const H = HEADS[this.def.id].cap, look = lookOf(this.skin), z = look && H.zone && look[H.zone];
+    this.capColor = new THREE.Color(z ? (z.c || z) : H.c);
+  }
+
+  dispose() {
+    this.mats.forEach((m) => m.dispose());
+    if (this.hat) this.hat.dispose();
+    if (this.cap) this.cap.material.dispose();
   }
 
   // Tenue : vraie matière (texture, reflets, lueur) sur les tissus et
   // accessoires, peau teintée, et un accessoire qui change la silhouette.
   // Les yeux et la ceinture d'or ne changent pas.
-  setSkin(id) {
-    const sk = skinById(id);
-    const look = SKIN_LOOKS[sk.id];
+  // outfit : « couleur » ou « couleur+chapeau ».
+  setSkin(outfit) {
+    const id = splitOutfit(outfit);
+    this.outfit = outfit;
+    this._setColor(id.skin);
+    this.setHat(id.hat);
+    this.tintCap();
+    this._applyGold();
+  }
+
+  _setColor(id) {
+    let sk = skinById(id);
+    if (sk.char && sk.char !== this.def.id) sk = skinById('base'); // couleur d'un autre perso
     this.skin = sk.id;
+    // Vrais modèles : couleurs, matières et motifs par zones (looks.js).
+    if (this.bodyMat) { paintAsset(this.bodyMat, this.def.id, lookOf(sk.id), vivid); return; }
+    const look = SKIN_LOOKS[sk.id] || (sk.look && { tint: sk.look });
     if (this.skinAcc) { this.head.remove(this.skinAcc.group); this.skinAcc.group.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); this.skinAcc = null; }
     const hsl = {};
     this.mats.forEach((m, i) => {
@@ -949,6 +1049,7 @@ export class CharacterModel {
       if (!look || role === 'eye' || role === 'gold') return;
       o.color.getHSL(hsl);
       if (hsl.l < 0.09) return; // détails très sombres (bouche, nez)
+      if (look.tint) { const z = look.tint[role === 'skin' ? 'A' : 'B']; if (z) u.color.set(z.c || z); return; }
       if (role === 'skin') {
         u.color.set(look.face);
         u.metal = look.faceMetal ?? 0.05; u.rough = 0.5;
@@ -981,6 +1082,9 @@ export class CharacterModel {
   _applyGold() {
     const k = this.gold;
     const f = this.flash;
+    if (this.bodyMat && this.bodyMat.userData.paint) this.bodyMat.userData.paint.uFade.value = 1 - Math.min(1, k * 2);
+    if (this.hat) this.hat.setGold(k, f);
+    if (this.cap && this.capColor) { this.cap.material.color.copy(this.capColor).lerp(GOLD, k); this.cap.material.metalness = k; this.cap.material.emissive.setRGB(f, f, f); }
     for (const m of this.mats) {
       const o = m.userData.orig;
       m.color.copy(o.color).lerp(GOLD, k);
@@ -1014,7 +1118,10 @@ export class CharacterModel {
       if (a.bob) a.o.position.y += Math.sin(this.t * 3) * a.bob * dt * 3;
       if (a.flick) a.o.children.forEach((c, i) => { c.scale.y = 0.8 + 0.35 * Math.abs(Math.sin(this.t * 9 + i * 1.7)); });
     }
+    const pu = this.bodyMat && this.bodyMat.userData.look && this.bodyMat.userData.look.pulse;
+    if (pu) this.bodyMat.userData.paint.uPulse.value = 0.8 + 0.3 * Math.sin(this.t * 3);
     if (this.skin === 'lave' && this.gold < 0.5) for (const m of this.mats) if (m.userData.pulse) m.emissiveIntensity = m.userData.orig.ei * (0.75 + 0.35 * Math.sin(this.t * 3));
+    if (this.hat) this.hat.update(dt, { frozen: s.statue, speed: s.speed || 0 });
     // Ressort de squash & stretch
     this.squashV += (-this.squash * 220 - this.squashV * 14) * dt;
     this.squash += this.squashV * dt;
@@ -1084,7 +1191,8 @@ export class CharacterModel {
       const hy = this.head.position.y + (this.headBase || 0) + 0.55;
       this.stars.children.forEach((st, i) => {
         const a = this.t * 7 + (i / 3) * TAU;
-        st.position.set(Math.cos(a) * 0.38, hy + Math.sin(this.t * 5 + i) * 0.05, Math.sin(a) * 0.38);
+        const sr = this.hat ? 0.6 : 0.38; // plus large autour d'un chapeau
+        st.position.set(Math.cos(a) * sr, hy + Math.sin(this.t * 5 + i) * 0.05, Math.sin(a) * sr);
         st.rotation.y = a;
       });
       body.rotation.z = Math.sin(this.t * 14) * 0.12;
@@ -1290,7 +1398,7 @@ export function renderPortraits(defs, size = 192) {
     r.render(scene, cam);
     out[def.id] = canvas.toDataURL('image/png');
     scene.remove(m.root);
-    m.mats.forEach((x) => x.dispose());
+    m.dispose();
   }
   r.dispose();
   r.forceContextLoss?.();
@@ -1355,7 +1463,7 @@ export function renderClip(renderer, env, def, state, dt, w, h, ang = 0.35, fres
     const sun = new THREE.DirectionalLight(0xfff0d8, 2.6); sun.position.set(-4, 8, 6); scene.add(sun);
     const floor = new THREE.Mesh(new THREE.CircleGeometry(0.9, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x4a2e78 })); scene.add(floor);
     const cam = new THREE.PerspectiveCamera(30, w / h, 0.1, 100); cam.position.set(0, 1.5, 5.4); cam.lookAt(0, 1.05, 0);
-    const m = new CharacterModel(def); scene.add(m.root);
+    const m = new CharacterModel(def, state.outfit); scene.add(m.root);
     clip = { scene, cam, m };
     if (renderer) { renderer.setPixelRatio(1); renderer.setSize(w, h, false); }
   }
@@ -1365,5 +1473,27 @@ export function renderClip(renderer, env, def, state, dt, w, h, ang = 0.35, fres
   if (!renderer) return;
   if (fresh || renderer.domElement.width !== w) { renderer.setPixelRatio(1); renderer.setSize(w, h, false); }
   renderer.render(clip.scene, clip.cam);
+}
+
+// Cabine d'essayage (outil) : planche de persos habillés, [[id, tenue, angle], ...].
+export function renderWardrobe(renderer, env, defs, list, { cols = 5, w = 300, h = 360, y = 0.95, dist = 4.1, warm = 0.4 } = {}) {
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color('#5a3a8e');
+  scene.environment = env; scene.environmentIntensity = 0.8;
+  scene.add(new THREE.HemisphereLight(0xfff0d0, 0x6b4a8e, 1.1));
+  const sun = new THREE.DirectionalLight(0xfff0d8, 2.6); sun.position.set(-4, 8, 6); scene.add(sun);
+  const rows = Math.ceil(list.length / cols), cam = new THREE.PerspectiveCamera(30, w / h, 0.1, 100);
+  renderer.setPixelRatio(1); renderer.setSize(w * cols, h * rows, false); renderer.setScissorTest(true);
+  list.forEach(([id, outfit, ang = 0.35], i) => {
+    const m = new CharacterModel(defs.find((d) => d.id === id), outfit);
+    for (let t = 0; t < warm; t += 0.0166) m.update(0.0166, {});
+    m.root.rotation.y = ang; scene.add(m.root);
+    const k = MODELS[id] ? MODELS[id].height / 1.65 : 1;
+    cam.position.set(0, (y + 0.15) * k, dist); cam.lookAt(0, y * k, 0);
+    const X = (i % cols) * w, Y = (rows - 1 - Math.floor(i / cols)) * h;
+    renderer.setViewport(X, Y, w, h); renderer.setScissor(X, Y, w, h); renderer.render(scene, cam);
+    scene.remove(m.root);
+  });
+  renderer.setScissorTest(false);
 }
 export const clipModel = () => clip && clip.m;

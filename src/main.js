@@ -5,8 +5,11 @@ import { FX } from './engine/fx.js';
 import { input } from './input/input.js';
 import { unlockAudio, music, audioState, applyVolumes } from './audio/audio.js';
 import { settings } from './engine/settings.js';
+import { SKINS } from './meta/shop.js';
+import { HATS } from './characters/hats.js';
+import { masksReady } from './characters/paint.js';
 import { ROSTER } from './characters/roster.js';
-import { renderPortraits, renderTurnaround, renderPoses, renderClip, clipModel } from './characters/model.js';
+import { renderPortraits, renderTurnaround, renderPoses, renderClip, renderWardrobe, clipModel } from './characters/model.js';
 import { preloadModels } from './characters/assets.js';
 import { onboarding, quickPlay, startOnboarding } from './ui/onboarding.js';
 import { TitleScreen, MainMenu } from './ui/screens.js';
@@ -71,7 +74,7 @@ const app = {
 };
 window.__midas = app;
 // Outils de test (galerie des personnages).
-app.dev = { renderTurnaround, renderPoses, renderClip, clipModel, ROSTER, music, audioState, applyVolumes, settings };
+app.dev = { renderTurnaround, renderPoses, renderClip, clipModel, renderWardrobe, masksReady, ROSTER, SKINS, HATS, music, audioState, applyVolumes, settings };
 // Avance rapide sans rendu (tests automatiques).
 app.ff = (sec, ev) => {
   for (let i = 0; i < sec * 60; i++) {
