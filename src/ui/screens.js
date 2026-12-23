@@ -101,7 +101,7 @@ export class MainMenu {
         { label: 'Coupes de Midas', sub: '6 coupes de 4 manches, un trophée à gagner', onSelect: () => { app.session.versus = Object.assign(app.session.versus || {}, { cup: app.session.versus?.cup || 1 }); app.go(app.screens.select({ next: 'versus' })); } },
         { label: 'Classé', sub: 'De Bronze à Challenger, contre des bots de niveau 1 à 20', onSelect: () => app.go(app.screens.ranked()) },
         { label: 'Profil et badges', sub: 'Ton niveau, tes badges et la sauvegarde avec Google', onSelect: () => app.go(app.screens.profile()) },
-        { label: 'Boutique', sub: 'Des tenues à acheter avec tes pièces d\'or', onSelect: () => app.go(app.screens.shop()), badge: '● ' + wallet.or },
+        { label: 'Boutique', sub: 'Couleurs et chapeaux pour chaque aventurier', onSelect: () => app.go(app.screens.shop()), badge: '● ' + wallet.or },
         { label: 'Retour', onSelect: back },
       ],
     }[level].filter(Boolean);

@@ -1,7 +1,8 @@
-// Porte-monnaie et tenues (skins). Les pièces d'or se gagnent en jouant ; les
-// gemmes sont la monnaie payante, dont l'achat n'est pas encore ouvert.
+// Porte-monnaie, tenues et chapeaux. Les pièces d'or se gagnent en jouant, les
+// couronnes en remportant des combats ; les gemmes sont la monnaie payante, dont l'achat n'est pas encore ouvert.
 import { store } from '../engine/util.js';
 import { CHAR_SKINS } from '../characters/looks.js';
+import { HATS, hatById } from '../characters/hats.js';
 
 export const SKINS = [
   { id: 'base', name: 'Tenue d\'origine', price: 0, cur: 'or' },
@@ -28,11 +29,22 @@ export const joinOutfit = (skin, hat) => (skin || 'base') + (hat ? '+' + hat : '
 export const ROUND_COINS = [25, 15, 10, 5];
 export const PODIUM_BONUS = 40;
 
+// Couronnes : gagnées en remportant un combat, jamais achetées. Un combat plus
+// long, le classé ou une coupe en rapportent plus.
+export const crownsFor = ({ rounds = 1, ranked = false, cup = false, tutorial = false } = {}) => (tutorial ? 0 : cup ? 4 : ranked ? 3 : rounds >= 3 ? 2 : 1);
+
+// Chapeaux rangés avec les tenues sous « h:ID » (même sauvegarde en ligne).
+export const hatKey = (id) => 'h:' + id;
+const FREE = ['base', ...HATS.filter((x) => !x.price).map((x) => hatKey(x.id))];
+const blank = { or: 0, gemmes: 0 };
+
 export const wallet = {
-  get or() { return store.get('wallet', { or: 0, gemmes: 0 }).or; },
-  get gemmes() { return store.get('wallet', { or: 0, gemmes: 0 }).gemmes; },
+  get or() { return store.get('wallet', blank).or; },
+  get gemmes() { return store.get('wallet', blank).gemmes; },
+  // Première fois : les victoires déjà remportées rapportent chacune une couronne (20 au plus).
+  get cr() { const w = store.get('wallet', blank); return w.cr ?? Math.min(20, (store.get('account', {}) || {}).wins | 0); },
   add(cur, n) {
-    const w = store.get('wallet', { or: 0, gemmes: 0 });
+    const w = { ...store.get('wallet', blank), cr: this.cr };
     w[cur] = Math.max(0, (w[cur] || 0) + n);
     store.set('wallet', w);
     return w[cur];
@@ -43,22 +55,37 @@ export const wallet = {
     store.set('skins', [...store.get('skins', []), id]);
     return true;
   },
-  owned() { return ['base', ...store.get('skins', [])]; },
-  owns(id) { return id === 'base' || store.get('skins', []).includes(id); },
-  buy(skin) {
-    if (this.owns(skin.id)) return 'owned';
-    if (skin.exclusive) return 'exclusive';
-    if (skin.premium) return 'premium';
-    if (this.or < skin.price) return 'poor';
-    this.add('or', -skin.price);
-    store.set('skins', [...store.get('skins', []), skin.id]);
+  owned() { return [...FREE, ...store.get('skins', [])]; },
+  owns(id) { return FREE.includes(id) || store.get('skins', []).includes(id); },
+  // it : tenue ou chapeau ; key : son nom dans la liste des objets possédés.
+  buy(it, key = it.id) {
+    if (this.owns(key)) return 'owned';
+    if (it.exclusive) return 'exclusive';
+    if (it.premium || it.cur === 'gemmes') return 'premium';
+    if (this[it.cur] < it.price) return 'poor';
+    this.add(it.cur, -it.price);
+    store.set('skins', [...store.get('skins', []), key]);
     return 'ok';
   },
+  // Tenue préférée de chaque aventurier : { orso: 'orso-tigre+viking', ... }.
+  outfits() { return store.get('outfits', {}); },
+  outfit(char) { return fitOutfit(this.outfits()[char], this.owned(), char); },
+  wear(char, outfit) { store.set('outfits', { ...this.outfits(), [char]: outfit }); },
 };
 
-// Tenue suivante (ou précédente) parmi une liste possédée.
-export function cycleSkin(current, owned, d) {
-  const list = SKINS.filter((s) => owned.includes(s.id)).map((s) => s.id);
-  const i = Math.max(0, list.indexOf(current || 'base'));
-  return list[(i + d + list.length) % list.length];
+// Couleurs qu'un perso peut porter parmi une liste possédée.
+export const skinsFor = (char) => SKINS.filter((s) => !s.char || s.char === char);
+// Ne garde d'une tenue que ce qui est possédé et va à ce perso.
+export function fitOutfit(outfit, owned, char) {
+  const o = splitOutfit(outfit), sk = SKINS.find((s) => s.id === o.skin);
+  const skin = sk && owned.includes(sk.id) && (!sk.char || sk.char === char) ? sk.id : 'base';
+  return joinOutfit(skin, hatById(o.hat) && owned.includes(hatKey(o.hat)) ? o.hat : '');
 }
+// Couleur suivante ('skin') ou chapeau suivant ('hat') parmi les objets possédés.
+export function cycleOutfit(outfit, owned, char, what) {
+  const o = splitOutfit(fitOutfit(outfit, owned, char));
+  const list = what === 'hat' ? ['', ...HATS.filter((x) => owned.includes(hatKey(x.id))).map((x) => x.id)] : skinsFor(char).filter((s) => owned.includes(s.id)).map((s) => s.id);
+  const cur = what === 'hat' ? o.hat : o.skin, next = list[(list.indexOf(cur) + 1) % list.length];
+  return what === 'hat' ? joinOutfit(o.skin, next) : joinOutfit(next, o.hat);
+}
+export const hatName = (outfit) => (hatById(splitOutfit(outfit).hat) || { name: 'Sans chapeau' }).name;

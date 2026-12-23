@@ -26,3 +26,6 @@ export function clear(el) {
   while (el.firstChild) el.removeChild(el.firstChild);
   return el;
 }
+
+// Petite couronne : la monnaie des vainqueurs.
+export const crownIcon = () => h('i', { class: 'ic-cr', title: 'couronnes' });

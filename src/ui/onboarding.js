@@ -2,6 +2,7 @@
 // entraînement en trois gestes, première vraie partie, récompense.
 // Puis « Jouer » lance directement une partie rapide contre des bots.
 import { h } from './dom.js';
+import { wallet } from '../meta/shop.js';
 import { store } from '../engine/util.js';
 import { ROSTER } from '../characters/roster.js';
 import { TEAM_MODES } from './setup.js';
@@ -22,7 +23,7 @@ function quickPlayers(app, bots = 3) {
   const last = store.get('lastChar', null);
   const me = last && ROSTER.some((r) => r.id === last.charId) ? last : { charId: ROSTER[0].id, skin: 'base' };
   const others = ROSTER.map((r) => r.id).filter((id) => id !== me.charId).sort(() => Math.random() - 0.5);
-  app.session.players = [{ slot: 0, dev: input.lastDevice || 'kb1', charId: me.charId, skin: me.skin || 'base' },
+  app.session.players = [{ slot: 0, dev: input.lastDevice || 'kb1', charId: me.charId, skin: wallet.outfit(me.charId) },
     ...Array.from({ length: bots }, (_, i) => ({ slot: i + 1, dev: null, charId: others[i], skin: 'base' }))];
 }
 

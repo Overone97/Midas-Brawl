@@ -1,7 +1,7 @@
 // Mode Combat libre : enchaîne les manches, compte les points par camp,
 // affiche les résultats et termine sur un podium animé.
 import * as THREE from 'three';
-import { h } from '../ui/dom.js';
+import { h, crownIcon } from '../ui/dom.js';
 import { MenuList } from '../ui/menu.js';
 import { Hud, introCard, countdown } from '../ui/hud.js';
 import { Fighter } from '../characters/fighter.js';
@@ -12,7 +12,7 @@ import { buildBackdrop } from '../engine/backdrop.js';
 import { decorCrown } from '../minigames/decor.js';
 import { music, sfx, cry, trackFor } from '../audio/audio.js';
 import { store, pick } from '../engine/util.js';
-import { wallet, ROUND_COINS, PODIUM_BONUS } from '../meta/shop.js';
+import { wallet, ROUND_COINS, PODIUM_BONUS, crownsFor } from '../meta/shop.js';
 import { ranked, rankOf } from '../meta/ranked.js';
 import { rankOnline } from '../net/rankonline.js';
 import { LOOT_VALUE } from '../minigames/base.js';
@@ -517,6 +517,9 @@ export class MatchScreen {
       if (!this.opts.tutorial && referral.played()) { setTimeout(() => { sfx.crown(); this.app.toast('Parrainage réussi : tenue Or rose débloquée, pour toi et ton parrain !'); }, 2000 + this.newBadges.length * 2700); presence.beat(); }
     }
     if (bonus) { wallet.add('or', bonus); setTimeout(() => sfx.coin(3), 1200); }
+    // Couronnes : la monnaie des vainqueurs, pour les plus belles tenues.
+    const crowns = bonus ? crownsFor({ rounds: this.opts.rounds, ranked: this.opts.ranked, cup: !!this.opts.cup, tutorial: this.opts.tutorial }) : 0;
+    if (crowns) wallet.add('cr', crowns);
     setTimeout(() => winners.forEach((f, i) => setTimeout(() => cry(f.def.cry), i * 500)), 900);
     for (const f of this.fighters) if (f.isBot) setTimeout(() => this.emotes && this.emotes.maybeBot(f, f.podiumStep === 0 ? 0.9 : 0.35), 2200);
     const topTeam = winners[0] ? winners[0].team : teams[0];
@@ -586,7 +589,7 @@ export class MatchScreen {
       h('span', {}, this.sideName(t)),
       h('b', {}, this.points.get(t) + ' pts'))));
     this.podiumEl = h('div', { class: 'podium-ui' },
-      h('div', { class: 'pod-title' + (title.length > 34 ? ' long' : '') }, h('small', {}, 'Fin du combat'), h('span', {}, title), bonus ? h('em', { class: 'pod-bonus' }, 'Bonus couronne : +' + bonus + ' pièces d\'or') : null,
+      h('div', { class: 'pod-title' + (title.length > 34 ? ' long' : '') }, h('small', {}, 'Fin du combat'), h('span', {}, title), bonus ? h('em', { class: 'pod-bonus' }, 'Victoire : +' + bonus + ' pièces d\'or', crowns ? ' et +' + crowns : null, crowns ? crownIcon() : null) : null,
         rk ? (this.rkEl = h('em', { class: 'rk-pod' }, this.rkText(rk))) : null),
       h('div', { class: 'pod-side' }, list, this.podiumMenu.el, this.emoteHint()));
     this.app.ui.appendChild(this.podiumEl);

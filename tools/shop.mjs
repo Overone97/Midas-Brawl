@@ -1,53 +1,81 @@
-// Boutique et tenues : pièces gagnées, achat, choix à la sélection, rendu en jeu.
+// Boutique : anciennes tenues gardées, achats en pièces et en couronnes, tenue
+// par perso, choix à la sélection, couronnes gagnées au podium. Captures.
 import { createRequire } from 'node:module';
+import assert from 'node:assert/strict';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const out = process.argv[2] || '/tmp/mb-shop';
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--allow-file-access-from-files'] });
-const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
-await page.addInitScript(() => { if (!localStorage.getItem('midas.onboarded')) localStorage.setItem('midas.onboarded', 'true'); });
 const errors = [];
-page.on('pageerror', (e) => errors.push(e.message));
 const url = 'file://' + process.cwd() + '/dist/index.html';
-// 1) Une manche de bots + humain : des pièces sont gagnées.
-await page.goto(url + '?demo=reflexe&bots=0&human=1');
-await page.waitForFunction(() => !window.__midas || window.__midas.screen, null, { timeout: 60000 }).catch(() => {}); // waitForModels
-await page.waitForTimeout(500);
-await page.evaluate(() => localStorage.clear());
-const coins = await page.evaluate(() => { const a = window.__midas; for (let k = 0; k < 40 && a.screen.phase !== 'results'; k++) a.ff(5); return JSON.parse(localStorage.getItem('midas.wallet') || '{}'); });
-console.log('pièces après une manche', JSON.stringify(coins));
-// 2) Boutique : on se donne de l'or, on achète Jade et on tente Diamant.
-await page.goto(url);
-await page.waitForFunction(() => !window.__midas || window.__midas.screen, null, { timeout: 60000 }).catch(() => {}); // waitForModels
-await page.waitForTimeout(400);
-await page.evaluate(() => { localStorage.setItem('midas.wallet', JSON.stringify({ or: 600, gemmes: 0 })); const a = window.__midas; a.go(a.screens.shop()); });
-await page.waitForTimeout(300);
-for (let i = 0; i < 2; i++) { await page.keyboard.press('KeyS'); await page.waitForTimeout(250); }
-await page.keyboard.press('Space'); await page.waitForTimeout(400);
-for (let i = 0; i < 4; i++) { await page.keyboard.press('KeyS'); await page.waitForTimeout(250); }
-await page.keyboard.press('Space'); await page.waitForTimeout(400);
-for (let i = 0; i < 5; i++) { await page.keyboard.press('KeyS'); await page.waitForTimeout(250); }
-await page.waitForTimeout(1200);
-await page.screenshot({ path: out + '-shop.jpg', type: 'jpeg', quality: 75 });
-console.log('après achats', await page.evaluate(() => localStorage.getItem('midas.wallet') + ' ' + localStorage.getItem('midas.skins')), '|', await page.evaluate(() => document.querySelector('.shop-status').textContent));
-// 3) Sélection à deux sur le même clavier, tenue choisie avec haut/bas.
-await page.evaluate(() => { const a = window.__midas; a.go(a.screens.select({ next: 'versus' })); });
+const open = async (viewport, save, opts = {}) => {
+  const ctx = await browser.newContext({ viewport, ...opts }), page = await ctx.newPage();
+  await page.addInitScript((s) => { if (!localStorage.getItem('midas.onboarded')) { localStorage.setItem('midas.onboarded', 'true'); for (const k in s) localStorage.setItem('midas.' + k, JSON.stringify(s[k])); } }, save);
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error' || /THREE/.test(m.text())) errors.push(m.text().slice(0, 600)); });
+  await page.goto(url);
+  await page.waitForFunction(() => window.__midas && window.__midas.screen, null, { timeout: 60000 });
+  return page;
+};
+const get = (page, k) => page.evaluate((k) => JSON.parse(localStorage.getItem('midas.' + k)), k);
+const key = async (page, ...ks) => { for (const k of ks) { await page.keyboard.press(k); await page.waitForTimeout(220); } };
+const shot = (page, n) => page.screenshot({ path: `${out}-${n}.jpg`, type: 'jpeg', quality: 82 });
+
+// Un joueur d'avant la mise à jour : pièces, « Jade » déjà achetée, 9 victoires.
+const old = { wallet: { or: 600, gemmes: 0 }, skins: ['jade'], account: { xp: 900, matches: 20, wins: 9 }, lastChar: { charId: 'orso', skin: 'jade' } };
+const page = await open({ width: 1280, height: 720 }, old);
+await page.evaluate(() => { const a = window.__midas; a.go(a.screens.shop()); });
+await page.waitForTimeout(700);
+const sel = (id) => page.evaluate((id) => { const s = window.__midas.screen; s.focus(s.list.findIndex((x) => x.id === id)); }, id);
+assert.match(await page.textContent('.shop-purse .cr'), /9/); // victoires passées
+await sel('jade'); await key(page, 'Space');
+assert.equal((await get(page, 'outfits')).orso, 'jade');
+await sel('orso-tigre'); await key(page, 'Space'); // 350 pièces
+assert.equal((await get(page, 'wallet')).or, 250);
+await page.waitForTimeout(500); await shot(page, 'couleurs');
+await sel('orso-polaire'); await key(page, 'Space'); // 180
+await sel('orso-myrtille'); await key(page, 'Space'); // trop cher
+assert.equal((await get(page, 'wallet')).or, 70);
+assert.ok(!(await get(page, 'skins')).includes('orso-myrtille'));
+await sel('lave'); await key(page, 'Space'); // premium : jamais achetable
+assert.ok(!(await get(page, 'skins')).includes('lave'));
+await page.evaluate(() => window.__midas.screen.setTab(1));
+await sel('spartiate'); await key(page, 'Space'); // 8 couronnes
+assert.equal((await get(page, 'wallet')).cr, 1);
+assert.equal((await get(page, 'outfits')).orso, 'orso-polaire+spartiate');
+await page.waitForTimeout(1200); await shot(page, 'chapeaux');
+console.log('achats ok', JSON.stringify(await get(page, 'skins')));
+// Navigation au clavier : grille, onglets, perso.
+await key(page, ...Array(8).fill('KeyW'), 'KeyD');
+assert.equal(await page.evaluate(() => window.__midas.screen.id), 'nixie');
+await key(page, 'KeyS', 'KeyA', 'KeyS', 'KeyD');
+assert.equal(await page.evaluate(() => window.__midas.screen.row + ':' + window.__midas.screen.tab), '2:0');
+// Sélection : la tenue du perso est déjà mise ; haut = couleur, bas = chapeau.
+await page.evaluate(() => { const a = window.__midas; a.session.players = []; a.go(a.screens.select({ next: 'versus' })); });
 await page.waitForTimeout(1500);
-await page.keyboard.press('Space'); await page.waitForTimeout(300);
-await page.keyboard.press('Enter'); await page.waitForTimeout(300);
-await page.keyboard.press('KeyS'); await page.waitForTimeout(300);
-await page.keyboard.press('ArrowDown'); await page.waitForTimeout(300);
-await page.keyboard.press('ArrowDown'); await page.waitForTimeout(1200);
-await page.screenshot({ path: out + '-select.jpg', type: 'jpeg', quality: 75 });
-await page.keyboard.press('Space'); await page.waitForTimeout(300);
-await page.keyboard.press('Enter'); await page.waitForTimeout(300);
-await page.keyboard.press('Space'); await page.waitForTimeout(600);
-console.log('joueurs', JSON.stringify(await page.evaluate(() => window.__midas.session.players.map((p) => p.dev + ':' + p.charId + ':' + p.skin))));
-// 4) Lancement : carte d'intro (clavier partagé), puis HUD en jeu.
-await page.evaluate(() => { const a = window.__midas; a.session.versus = { game: 5, variant: 0, rounds: 0, teams: 0, bots: 1 }; if (a.screen.launch) a.screen.launch(); });
-await page.waitForTimeout(1500);
-await page.screenshot({ path: out + '-intro.jpg', type: 'jpeg', quality: 75 });
-await page.evaluate(() => window.__midas.ff(6));
-await page.waitForTimeout(800);
-await page.screenshot({ path: out + '-play.jpg', type: 'jpeg', quality: 75 });
+await key(page, 'Space');
+assert.equal(await page.evaluate(() => window.__midas.screen.slots[0].dev + ' ' + window.__midas.screen.slots[0].skin), 'kb1 orso-polaire+spartiate');
+await page.waitForTimeout(500); await key(page, 'KeyW'); await page.waitForTimeout(400); const c1 = await page.evaluate(() => window.__midas.screen.slots[0].skin);
+await key(page, 'KeyS'); await page.waitForTimeout(400); const c2 = await page.evaluate(() => window.__midas.screen.slots[0].skin);
+assert.notEqual(c1, 'orso-polaire+spartiate'); assert.equal(c1.split('+')[0], c2.split('+')[0]); assert.notEqual(c1, c2);
+await page.waitForTimeout(500); await shot(page, 'selection');
+console.log('sélection ok', c1, c2);
+// Combat gagné : couronnes au podium.
+await page.evaluate(() => { const a = window.__midas; a.session.players = [{ slot: 0, dev: 'kb1', charId: 'orso', skin: 'orso-tigre+viking' }, { slot: 1, dev: null, charId: 'nixie', skin: 'nuit+canard' }, { slot: 2, dev: null, charId: 'krokus', skin: 'krokus-maudit+volcan' }, { slot: 3, dev: null, charId: 'seraphin', skin: 'seraphin-arcenciel+hautforme' }]; a.go(a.screens.match({ games: null, variant: 0, rounds: 3, teamMode: a.dev.TEAM_MODES ? a.dev.TEAM_MODES[0] : { id: 'ffa', name: 'x', teams: [0, 1, 2, 3] }, botLevel: 1 })); });
+await page.waitForTimeout(400); await page.evaluate(() => window.__midas.ff(7)); await page.waitForTimeout(500); await shot(page, 'partie');
+const before = (await get(page, 'wallet')).cr;
+await page.evaluate(() => { const s = window.__midas.screen; s.points.set(0, 99); s.roundNo = 3; s.startPodium(); });
+await page.waitForTimeout(300); await page.evaluate(() => window.__midas.ff(9)); await page.waitForTimeout(500);
+assert.equal((await get(page, 'wallet')).cr, before + 2);
+await shot(page, 'podium');
+console.log('couronnes ok', before, '->', before + 2);
+// Téléphones.
+for (const [n, vp] of [['tel-paysage', { width: 844, height: 390 }], ['tel-portrait', { width: 390, height: 844 }]]) {
+  const p = await open(vp, { ...old, outfits: { orso: 'jade+cowboy' } }, { hasTouch: true, isMobile: true });
+  await p.evaluate(() => { const a = window.__midas; a.go(a.screens.shop()); });
+  await p.waitForTimeout(600);
+  await p.locator('.sh-tile').nth(2).tap(); await p.waitForTimeout(700); // un premier appui essaie sans acheter
+  assert.equal((await get(p, 'wallet')).or, 600);
+  await shot(p, n);
+}
 console.log('ERRORS', errors.length ? errors.join('\n') : 'none');
 await browser.close();

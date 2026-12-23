@@ -8,7 +8,7 @@ import { skinById, splitOutfit } from '../meta/shop.js';
 import { SKIN_LOOKS, getTex, buildAccessory } from './skins.js';
 import { MODELS } from './assets.js';
 import { paintAsset } from './paint.js';
-import { lookOf } from './looks.js';
+import { lookOf, PAT_TONE } from './looks.js';
 import { HatModel, hatById } from './hats.js';
 import { HEADS, headGeometry } from './heads.js';
 
@@ -959,7 +959,7 @@ export class CharacterModel {
     this.root.add(this.ring);
     this.lineColor = human ? color : null;
     if (this.outline) this.outline.material = skinnedOutlineMat(this.lineColor);
-    if (this.hat) this.hat.setOutline(hatOutlineMat(this.lineColor, this.hat.scale));
+    if (this.headwear) this.headwear.setOutline(hatOutlineMat(this.lineColor, this.headwear.scale));
   }
 
   // Vu de près (podium) : contour sombre d'origine, sans anneau.
@@ -967,15 +967,15 @@ export class CharacterModel {
     if (this.ring) { this.ring.removeFromParent(); this.ring = null; }
     this.lineColor = null;
     if (this.outline) this.outline.material = skinnedOutlineMat();
-    if (this.hat) this.hat.setOutline(hatOutlineMat(null, this.hat.scale));
+    if (this.headwear) this.headwear.setOutline(hatOutlineMat(null, this.headwear.scale));
   }
 
   // Chapeau (hats.js) : suit l'os de la tête, donc toutes les animations.
   setHat(id) {
     const def = hatById(id);
-    if ((this.hat ? this.hat.def.id : '') === (def ? def.id : '')) return;
-    if (this.hat) { this.hat.dispose(); this.hat = null; }
-    if (this.cap) { this.cap.removeFromParent(); this.cap.material.dispose(); this.cap = null; }
+    if ((this.headwear ? this.headwear.def.id : '') === (def ? def.id : '')) return;
+    if (this.headwear) { this.headwear.dispose(); this.headwear = null; }
+    if (this.skull) { this.skull.removeFromParent(); this.skull.material.dispose(); this.skull = null; }
     const A = this.asset ? assetCache[this.def.id] : null, meshes = A ? [this.assetMesh, this.outline] : [];
     this.headTop = this.headTop0; this.headOff.set(0, 0, 0);
     if (!def) { for (const m of meshes) m.geometry = A.g; return; }
@@ -984,7 +984,7 @@ export class CharacterModel {
     const perch = def.pose === 'pose' || !H;
     const c = H ? (perch ? [H.c[0], H.top, H.c[2]] : H.c) : [0, this.headTop0 - 0.2, 0];
     const s = (H ? (perch ? H.tk : H.r) : 0.36) * (def.k || 1);
-    const hat = (this.hat = new HatModel(def.id, s, hatOutlineMat(this.lineColor || null, s)));
+    const hat = (this.headwear = new HatModel(def.id, s, hatOutlineMat(this.lineColor || null, s)));
     hat.y = c[1]; hat.tilt = H && !perch ? H.t : 0;
     hat.group.position.set(c[0], c[1], c[2]); hat.group.rotation.x = hat.tilt; hat.group.scale.setScalar(s);
     this.head.add(hat.group);
@@ -994,11 +994,11 @@ export class CharacterModel {
       for (const m of meshes) m.geometry = g;
       if (H.cap && (!perch || H.bare)) {
         const k = H.r * 0.97 * (perch || def.open ? H.cap.k || 1 : 1);
-        this.cap = new THREE.Mesh(capGeometry(!!H.cap.hair), new THREE.MeshStandardMaterial({ roughness: 0.8 }));
-        this.cap.position.set(H.c[0], H.c[1] + (perch || def.open ? H.cap.y || 0 : 0), H.c[2]); this.cap.rotation.x = H.t; this.cap.scale.set(k, k * 0.9, k);
-        const line = new THREE.Mesh(this.cap.geometry, hatOutlineMat(null, k)); line.userData.sharedMat = true; this.cap.add(line);
-        this.cap.castShadow = true;
-        this.head.add(this.cap);
+        this.skull = new THREE.Mesh(capGeometry(!!H.cap.hair), new THREE.MeshStandardMaterial({ roughness: 0.8 }));
+        this.skull.position.set(H.c[0], H.c[1] + (perch || def.open ? H.cap.y || 0 : 0), H.c[2]); this.skull.rotation.x = H.t; this.skull.scale.set(k, k * 0.9, k);
+        const line = new THREE.Mesh(this.skull.geometry, hatOutlineMat(null, k)); line.userData.sharedMat = true; this.skull.add(line);
+        this.skull.castShadow = true;
+        this.head.add(this.skull);
       }
     }
     this.tintCap();
@@ -1006,15 +1006,15 @@ export class CharacterModel {
   }
 
   tintCap() {
-    if (!this.cap) return;
+    if (!this.skull) return;
     const H = HEADS[this.def.id].cap, look = lookOf(this.skin), z = look && H.zone && look[H.zone];
-    this.capColor = new THREE.Color(z ? (z.c || z) : H.c);
+    this.capColor = new THREE.Color(z ? (z.p && !look.pc ? PAT_TONE[look.pat] : z.c || z) : H.c);
   }
 
   dispose() {
     this.mats.forEach((m) => m.dispose());
-    if (this.hat) this.hat.dispose();
-    if (this.cap) this.cap.material.dispose();
+    if (this.headwear) this.headwear.dispose();
+    if (this.skull) this.skull.material.dispose();
   }
 
   // Tenue : vraie matière (texture, reflets, lueur) sur les tissus et
@@ -1083,8 +1083,8 @@ export class CharacterModel {
     const k = this.gold;
     const f = this.flash;
     if (this.bodyMat && this.bodyMat.userData.paint) this.bodyMat.userData.paint.uFade.value = 1 - Math.min(1, k * 2);
-    if (this.hat) this.hat.setGold(k, f);
-    if (this.cap && this.capColor) { this.cap.material.color.copy(this.capColor).lerp(GOLD, k); this.cap.material.metalness = k; this.cap.material.emissive.setRGB(f, f, f); }
+    if (this.headwear) this.headwear.setGold(k, f);
+    if (this.skull && this.capColor) { this.skull.material.color.copy(this.capColor).lerp(GOLD, k); this.skull.material.metalness = k; this.skull.material.emissive.setRGB(f, f, f); }
     for (const m of this.mats) {
       const o = m.userData.orig;
       m.color.copy(o.color).lerp(GOLD, k);
@@ -1121,7 +1121,7 @@ export class CharacterModel {
     const pu = this.bodyMat && this.bodyMat.userData.look && this.bodyMat.userData.look.pulse;
     if (pu) this.bodyMat.userData.paint.uPulse.value = 0.8 + 0.3 * Math.sin(this.t * 3);
     if (this.skin === 'lave' && this.gold < 0.5) for (const m of this.mats) if (m.userData.pulse) m.emissiveIntensity = m.userData.orig.ei * (0.75 + 0.35 * Math.sin(this.t * 3));
-    if (this.hat) this.hat.update(dt, { frozen: s.statue, speed: s.speed || 0 });
+    if (this.headwear) this.headwear.update(dt, { frozen: s.statue, speed: s.speed || 0 });
     // Ressort de squash & stretch
     this.squashV += (-this.squash * 220 - this.squashV * 14) * dt;
     this.squash += this.squashV * dt;
@@ -1191,7 +1191,7 @@ export class CharacterModel {
       const hy = this.head.position.y + (this.headBase || 0) + 0.55;
       this.stars.children.forEach((st, i) => {
         const a = this.t * 7 + (i / 3) * TAU;
-        const sr = this.hat ? 0.6 : 0.38; // plus large autour d'un chapeau
+        const sr = this.headwear ? 0.6 : 0.38; // plus large autour d'un chapeau
         st.position.set(Math.cos(a) * sr, hy + Math.sin(this.t * 5 + i) * 0.05, Math.sin(a) * sr);
         st.rotation.y = a;
       });
@@ -1319,7 +1319,7 @@ export class CharacterModel {
         body.rotation.x = k * 0.7;
         this.armR.rotation.set(-0.5 - k * 1.2, 0, -0.6);
         this.armL.rotation.set(0.6, 0, 0.6);
-        if (this.hat) this.hat.position.y = 0.27 + k * 0.25;
+        if (this.headwear) this.headwear.position.y = 0.27 + k * 0.25;
         break;
       }
       case 'hop': // Sauts de joie : tout le corps rebondit et se balance
@@ -1344,7 +1344,7 @@ export class CharacterModel {
         body.position.y = bounce * 0.25;
         this.armR.rotation.set(-3.0, 0, -0.2 + Math.sin(t * 8) * 0.2);
         this.armL.rotation.set(0.3, 0, 0.9);
-        if (this.hat) this.hat.rotation.y = Math.sin(t * 4) * 0.3;
+        if (this.headwear) this.headwear.rotation.y = Math.sin(t * 4) * 0.3;
         break;
       case 'float':
         body.position.y = 0.5 + Math.sin(t * 3) * 0.15;
@@ -1402,6 +1402,35 @@ export function renderPortraits(defs, size = 192) {
   }
   r.dispose();
   r.forceContextLoss?.();
+  return out;
+}
+
+// Vignettes des chapeaux pour la boutique (une seule fois, une image par chapeau).
+export function renderHats(ids, size = 132) {
+  const out = {};
+  let r;
+  try { r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); } catch { return out; }
+  r.setSize(size, size, false);
+  r.toneMapping = THREE.ACESFilmicToneMapping;
+  const scene = new THREE.Scene();
+  scene.add(new THREE.HemisphereLight(0xfff4e6, 0x8a6a9a, 2.6));
+  const d = new THREE.DirectionalLight(0xffffff, 3); d.position.set(-2, 4, 5); scene.add(d);
+  // Petit ciel dégradé : sans reflets, l'or et l'acier seraient noirs.
+  const env = new THREE.Scene(); env.add(new THREE.Mesh(new THREE.SphereGeometry(10, 24, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, vertexShader: 'varying vec3 p; void main(){ p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying vec3 p; void main(){ float k = normalize(p).y; gl_FragColor = vec4(mix(vec3(.32,.2,.3), vec3(1.5,1.4,1.3), smoothstep(-.3,.7,k)), 1.0); }' })));
+  const pm = new THREE.PMREMGenerator(r), tex = pm.fromScene(env, 0.02); scene.environment = tex.texture;
+  const cam = new THREE.PerspectiveCamera(26, 1, 0.1, 50), box3 = new THREE.Box3(), c = new THREE.Vector3(), s = new THREE.Vector3();
+  for (const id of ids) {
+    const hat = new HatModel(id, 1, hatOutlineMat(null, 0.55)); hat.y = 0; hat.tilt = 0;
+    scene.add(hat.group);
+    hat.group.updateMatrixWorld(true);
+    box3.setFromObject(hat.group); box3.getCenter(c); box3.getSize(s);
+    const dist = Math.max(s.x, s.y, s.z * 0.8) / 2 / Math.tan((13 * Math.PI) / 180) * 1.12 + 0.4;
+    cam.position.set(c.x + dist * 0.36, c.y + dist * 0.2, c.z + dist * 0.9); cam.lookAt(c);
+    r.render(scene, cam);
+    out[id] = r.domElement.toDataURL('image/png');
+    hat.dispose();
+  }
+  tex.dispose(); pm.dispose(); r.dispose(); r.forceContextLoss?.();
   return out;
 }
 

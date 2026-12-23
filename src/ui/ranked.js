@@ -6,7 +6,8 @@ import { buildLobby } from './lobby3d.js';
 import { hints } from './screens.js';
 import { ROSTER } from '../characters/roster.js';
 import { TEAM_MODES } from './setup.js';
-import { SKINS, wallet } from '../meta/shop.js';
+import { HATS } from '../characters/hats.js';
+import { skinsFor, splitOutfit, joinOutfit, hatKey, wallet } from '../meta/shop.js';
 import { ranked, rankOf, botLevelFor, leaderboard, TIERS } from '../meta/ranked.js';
 import { profile } from '../meta/profile.js';
 import { rankOnline } from '../net/rankonline.js';
@@ -28,16 +29,23 @@ export class RankedScreen {
     if (!app.lobby) app.lobby = buildLobby(app);
     music.play('menu');
     const pref = store.get('rankedPick', { char: 0, skin: 'base' });
-    const owned = SKINS.filter((s) => wallet.owns(s.id));
-    this.pick = { char: Math.min(pref.char, ROSTER.length - 1), skin: Math.max(0, owned.findIndex((s) => s.id === pref.skin)) };
+    this.pick = { char: Math.min(pref.char, ROSTER.length - 1) };
+    // Couleurs et chapeaux possédés pour le perso choisi ; son choix est retenu.
+    const id = () => ROSTER[this.pick.char].id;
+    const hats = [{ id: '', name: 'Sans chapeau' }, ...HATS.filter((x) => wallet.owns(hatKey(x.id)))];
+    const skins = () => skinsFor(id()).filter((s) => wallet.owns(s.id));
+    const colorRow = { label: 'Couleur' }, hatRow = { label: 'Chapeau', options: hats.map((x) => x.name) };
+    const wear = () => wallet.wear(id(), joinOutfit(skins()[colorRow.value].id, hats[hatRow.value].id));
+    const dress = () => { const o = splitOutfit(wallet.outfit(id())); colorRow.options = skins().map((s) => s.name); colorRow.value = Math.max(0, skins().findIndex((s) => s.id === o.skin)); hatRow.value = Math.max(0, hats.findIndex((x) => x.id === o.hat)); };
+    colorRow.onChange = hatRow.onChange = wear;
+    dress();
     this.menu = new MenuList([
-      { label: 'Personnage', options: ROSTER.map((c) => c.name), value: this.pick.char, onChange: (v) => { this.pick.char = v; } },
-      { label: 'Tenue', options: owned.map((s) => s.name), value: this.pick.skin, onChange: (v) => { this.pick.skin = v; } },
+      { label: 'Personnage', options: ROSTER.map((c) => c.name), value: this.pick.char, onChange: (v) => { this.pick.char = v; dress(); } },
+      colorRow, hatRow,
       { label: 'Jouer en classé', sub: '3 manches contre 3 bots de ton niveau', big: true, onSelect: () => this.play() },
       { label: 'Classement', onSelect: () => app.go(new LeaderboardScreen()) },
       { label: 'Retour', onSelect: () => app.go(app.screens.mainMenu()) },
     ], { onBack: () => app.go(app.screens.mainMenu()) });
-    this.owned = owned;
     const last = this.opts.last;
     this.headEl = h('div', { class: 'rk-head' });
     this.onlineEl = h('p', { class: 'rk-online' }, 'Connexion au classement en ligne…');
@@ -78,7 +86,7 @@ export class RankedScreen {
     const dev = this.lastDev || 'kb1';
     const lvl = botLevelFor(ranked.pts);
     const me = ROSTER[this.pick.char];
-    const skin = this.owned[this.pick.skin] ? this.owned[this.pick.skin].id : 'base';
+    const skin = wallet.outfit(me.id);
     store.set('rankedPick', { char: this.pick.char, skin });
     const others = ROSTER.filter((c) => c.id !== me.id).sort(() => Math.random() - 0.5);
     app.session.players = [

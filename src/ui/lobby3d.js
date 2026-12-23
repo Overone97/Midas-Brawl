@@ -2,6 +2,7 @@
 // Colonnes de marbre, balustrade, fontaines d'or, braseros, grande couronne
 // flottante, et les 14 aventuriers qui posent en arc de cercle.
 import * as THREE from 'three';
+import { wallet } from '../meta/shop.js';
 import { buildBackdrop } from '../engine/backdrop.js';
 import { decorCrown } from '../minigames/decor.js';
 import { radialMaterial, stoneMaterial, rockMaterial } from '../engine/materials.js';
@@ -177,7 +178,7 @@ export function buildLobby(app) {
   }
   // Les aventuriers
   const models = ROSTER.map((def, i) => {
-    const m = new CharacterModel(def);
+    const m = new CharacterModel(def, wallet.outfit(def.id)); // habillé comme le joueur l'a choisi
     const sp = SPOTS[def.id] || [((i % 7) - 3) * 1.6, -2 - Math.floor(i / 7)];
     m.root.position.set(sp[0] * 0.86, 0, sp[1]);
     m.root.rotation.y = Math.atan2(-4 - sp[0], 17 - sp[1]) * 0.85;

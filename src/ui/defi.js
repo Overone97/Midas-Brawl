@@ -2,6 +2,7 @@
 // règle du chaos, rivaux). Tu joues la même, autant de fois que tu veux, et
 // tu peux renvoyer ton propre défi.
 import { h } from './dom.js';
+import { wallet } from '../meta/shop.js';
 import { MenuList } from './menu.js';
 import { buildLobby } from './lobby3d.js';
 import { hints } from './screens.js';
@@ -60,9 +61,9 @@ export class DefiScreen {
 
   play() {
     const app = this.app, d = this.d, me = ROSTER[this.char];
-    store.set('lastChar', { charId: me.id, skin: (store.get('lastChar', null) || {}).skin || 'base' });
+    store.set('lastChar', { charId: me.id, skin: wallet.outfit(me.id) });
     const rivals = d.rivals.map((id, i) => (id === me.id ? ROSTER[(ROSTER.indexOf(me) + 3 + i) % ROSTER.length].id : id));
-    app.session.players = [{ slot: 0, dev: this.lastDev || 'kb1', charId: me.id, skin: (store.get('lastChar', null) || {}).skin || 'base' },
+    app.session.players = [{ slot: 0, dev: this.lastDev || 'kb1', charId: me.id, skin: wallet.outfit(me.id) },
       ...rivals.map((id, i) => ({ slot: i + 1, dev: null, charId: id, skin: 'base' }))];
     app.go(app.screens.match({ games: [d.G], variant: 0, rounds: 1, teamMode: TEAM_MODES[0], botLevel: 2, chaos: d.mod ? 1 : 0, forceMod: d.mod ? d.mod.id : null, defi: { ...d, best: Math.max(this.opts.last || 0, this.opts.best || 0) } }));
   }

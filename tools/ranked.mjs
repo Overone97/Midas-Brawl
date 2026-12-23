@@ -20,8 +20,8 @@ await page.screenshot({ path: out + '-menu.jpg', type: 'jpeg', quality: 75 });
 await page.evaluate(() => { const a = window.__midas; a.go(a.screens.ranked()); });
 await page.waitForTimeout(1200);
 await page.screenshot({ path: out + '-screen.jpg', type: 'jpeg', quality: 75 });
-// Lancer : 3 manches.
-for (let i = 0; i < 2; i++) { await page.keyboard.press('KeyS'); await page.waitForTimeout(200); }
+// Lancer : 3 manches (sous Personnage, Couleur et Chapeau).
+for (let i = 0; i < 3; i++) { await page.keyboard.press('KeyS'); await page.waitForTimeout(200); }
 await page.keyboard.press('Space'); await page.waitForTimeout(800);
 const info = await page.evaluate(() => { const s = window.__midas.screen; return { ranked: s.opts.ranked, rounds: s.opts.rounds, labels: s.fighters.map((f) => f.label + ':' + f.botLevel) }; });
 console.log('partie', JSON.stringify(info));

@@ -11,7 +11,7 @@ import { buildBackdrop } from '../engine/backdrop.js';
 import { input } from '../input/input.js';
 import { sfx, cry, music } from '../audio/audio.js';
 import { hints } from './screens.js';
-import { wallet, skinById, cycleSkin } from '../meta/shop.js';
+import { wallet, skinById, cycleOutfit, fitOutfit, hatName } from '../meta/shop.js';
 
 const PX = [-4.5, -1.5, 1.5, 4.5];
 
@@ -59,9 +59,9 @@ export class SelectScreen {
     const prev = app.session.players || [];
     this.slots = [0, 1, 2, 3].map((i) => {
       const p = prev[i];
-      return { dev: p && p.dev && input.devices().includes(p.dev) ? p.dev : null, char: p ? ROSTER.findIndex((c) => c.id === p.charId) : i * 2, skin: p && p.skin && wallet.owns(p.skin) ? p.skin : 'base', ready: false, model: null, shownChar: -1, shownSkin: null, vt: 0 };
+      return { dev: p && p.dev && input.devices().includes(p.dev) ? p.dev : null, char: p ? ROSTER.findIndex((c) => c.id === p.charId) : i * 2, skin: p && p.dev && p.skin ? fitOutfit(p.skin, wallet.owned(), p.charId) : null, ready: false, model: null, shownChar: -1, shownSkin: null, vt: 0 };
     });
-    this.slots.forEach((s) => { if (s.char < 0) s.char = 0; });
+    this.slots.forEach((s) => { if (s.char < 0) s.char = 0; if (!s.skin) s.skin = wallet.outfit(ROSTER[s.char].id); });
 
     this.el = h('div', { class: 'screen select' });
     this.el.appendChild(h('h2', { class: 'sel-title' }, 'Choisissez vos aventuriers'));
@@ -76,7 +76,7 @@ export class SelectScreen {
     });
     this.banner = h('div', { class: 'sel-banner' });
     this.el.appendChild(this.banner);
-    this.el.appendChild(hints([['Espace / Entrée / A', 'Rejoindre et valider'], ['◀ ▶', 'Perso'], ['▲ ▼', 'Tenue'], ['Maj / B', 'Annuler']]));
+    this.el.appendChild(hints([['Espace / Entrée / A', 'Rejoindre et valider'], ['◀ ▶', 'Perso'], ['▲', 'Couleur'], ['▼', 'Chapeau'], ['Maj / B', 'Annuler']]));
     app.ui.appendChild(this.el);
     this.renderCards();
     // Pas assez de manettes ? Les téléphones des amis font l'affaire.
@@ -113,6 +113,7 @@ export class SelectScreen {
         free.dev = ev.dev;
         free.ready = false;
         while (this.takenBy(free.char, free)) free.char = (free.char + 1) % ROSTER.length;
+        free.skin = wallet.outfit(ROSTER[free.char].id);
         sfx.join();
         this.renderCards();
       } else if (ev.type === 'back' && !this.humans().length) {
@@ -121,11 +122,12 @@ export class SelectScreen {
       return;
     }
     if (ev.type === 'up' || ev.type === 'down') {
-      // Haut / bas : changer de tenue (skins achetés à la Boutique).
+      // Haut : couleur suivante ; bas : chapeau suivant (achetés à la Boutique).
       if (slot.ready) return;
-      const next = cycleSkin(slot.skin, wallet.owned(), ev.type === 'down' ? 1 : -1);
+      const char = ROSTER[slot.char].id, next = cycleOutfit(slot.skin, wallet.owned(), char, ev.type === 'down' ? 'hat' : 'skin');
       if (next === slot.skin) { sfx.locked(); return; }
       slot.skin = next;
+      wallet.wear(char, next);
       sfx.move();
       this.renderCards();
     } else if (ev.type === 'left' || ev.type === 'right') {
@@ -137,6 +139,7 @@ export class SelectScreen {
         if (!this.takenBy(c, slot)) break;
       }
       slot.char = c;
+      slot.skin = wallet.outfit(ROSTER[c].id);
       sfx.move();
       this.renderCards();
     } else if (ev.type === 'confirm') {
@@ -150,7 +153,7 @@ export class SelectScreen {
         this.app.fx.sparkBurst(x, 1, 0, 40, [1, 0.85, 0.4], 6, 0.8, 0.5);
         this.app.fx.coinBurst(x, 1.4, 0, 10, 6, 0);
         // Les autres non prêts sur ce perso se décalent
-        for (const o of this.slots) if (o !== slot && o.dev && !o.ready && o.char === slot.char) o.char = (o.char + 1) % ROSTER.length;
+        for (const o of this.slots) if (o !== slot && o.dev && !o.ready && o.char === slot.char) { o.char = (o.char + 1) % ROSTER.length; o.skin = wallet.outfit(ROSTER[o.char].id); }
         this.renderCards();
       } else if (this.allReady()) {
         this.proceed();
@@ -199,8 +202,8 @@ export class SelectScreen {
         card.appendChild(h('div', { class: 'sc-stats' },
           h('label', {}, 'Vitesse'), h('div', { class: 'bar' }, h('i', { style: { width: Math.round((c.speed - 0.75) / 0.45 * 100) + '%' } })),
           h('label', {}, 'Poids'), h('div', { class: 'bar' }, h('i', { style: { width: Math.round((c.weight - 0.7) / 0.7 * 100) + '%' } }))));
-        const nOwned = wallet.owned().length;
-        card.appendChild(h('div', { class: 'sc-skin' }, nOwned > 1 && !s.ready ? h('i', { class: 'arr' }, '▲') : null, 'Tenue : ' + skinById(s.skin).name, nOwned > 1 && !s.ready ? h('i', { class: 'arr' }, '▼') : null));
+        card.appendChild(h('div', { class: 'sc-skin' }, !s.ready ? h('i', { class: 'arr' }, '▲') : null, skinById(s.skin).name));
+        card.appendChild(h('div', { class: 'sc-skin' }, !s.ready ? h('i', { class: 'arr' }, '▼') : null, hatName(s.skin)));
         card.appendChild(keysLine(s.dev));
         card.appendChild(h('div', { class: 'sc-state' }, s.ready ? 'PRÊT !' : az(s.dev) + ' pour valider'));
       } else {

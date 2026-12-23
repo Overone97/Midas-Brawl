@@ -12,7 +12,7 @@ import { MatchScreen } from '../modes/versus.js';
 import { makeRng, withRng } from '../engine/util.js';
 import { sfx } from '../audio/audio.js';
 import { settings } from '../engine/settings.js';
-import { wallet, cycleSkin } from '../meta/shop.js';
+import { wallet, cycleOutfit, fitOutfit } from '../meta/shop.js';
 
 export const STEP = 1 / 60;
 const REPEAT_DELAY = 0.34, REPEAT_RATE = 0.105;
@@ -39,6 +39,7 @@ export class NetSession {
     this.hashes = new Map();
     this.desync = false;
     this.owned = new Map([[0, wallet.owned()]]);
+    this.outfits = new Map([[0, wallet.outfits()]]); // tenue préférée par perso, pour chaque appareil
   }
 
   get isHost() { return this.role === 'host'; }
@@ -47,6 +48,9 @@ export class NetSession {
 
   // ---------- Salon (hôte) ----------
   usedChars(except) { return new Set(this.lobby.slots.filter((s) => s && s !== except).map((s) => s.charId)); }
+
+  // Tenue habituelle de ce joueur pour ce perso (seulement ce qu'il possède).
+  outfitFor(owner, char) { return fitOutfit((this.outfits.get(owner) || {})[char], this.owned.get(owner) || ['base'], char); }
 
   devEvent(owner, dev, type) {
     const L = this.lobby;
@@ -58,7 +62,7 @@ export class NetSession {
       if (i < 0) return false;
       const used = this.usedChars();
       const c = ROSTER.find((r) => !used.has(r.id)) || ROSTER[0];
-      L.slots[i] = { owner, dev, charId: c.id, ready: false, skin: 'base' };
+      L.slots[i] = { owner, dev, charId: c.id, ready: false, skin: this.outfitFor(owner, c.id) };
       sfx.join();
     } else if (!s.ready) {
       if (type === 'left' || type === 'right') {
@@ -69,10 +73,13 @@ export class NetSession {
           if (!used.has(ROSTER[k].id)) break;
         }
         s.charId = ROSTER[k].id;
+        s.skin = this.outfitFor(owner, s.charId);
         sfx.move();
       } else if (type === 'up' || type === 'down') {
-        // Tenues achetées par le joueur sur son propre appareil.
-        s.skin = cycleSkin(s.skin, this.owned.get(owner) || ['base'], type === 'down' ? 1 : -1);
+        // Haut : couleur, bas : chapeau, achetés par le joueur sur son propre appareil.
+        s.skin = cycleOutfit(s.skin, this.owned.get(owner) || ['base'], s.charId, type === 'down' ? 'hat' : 'skin');
+        this.outfits.set(owner, { ...this.outfits.get(owner), [s.charId]: s.skin });
+        if (owner === 0) wallet.wear(s.charId, s.skin);
         sfx.move();
       } else if (type === 'confirm') { s.ready = true; sfx.confirm(); }
       else if (type === 'back') { L.slots[L.slots.indexOf(s)] = null; sfx.back(); }
@@ -124,13 +131,16 @@ export class NetSession {
     } else if (m.t === 'h') {
       const mine = this.hashes.get(m.n);
       if (mine != null && mine !== m.v && !this.desync) { this.desync = true; console.warn('Midas en ligne : désynchronisation à l\'image', m.n); }
-    } else if (m.t === 'own') this.owned.set(p.idx, Array.isArray(m.s) ? m.s.slice(0, 20) : ['base']);
+    } else if (m.t === 'own') {
+      this.owned.set(p.idx, Array.isArray(m.s) ? m.s.slice(0, 200).map(String) : ['base']);
+      if (m.o && typeof m.o === 'object' && !Array.isArray(m.o)) this.outfits.set(p.idx, m.o);
+    }
     else if (m.t === 'bye') this.link.drop(p);
   }
 
   onClientMessage(m) {
     if (m.t === 'lobby') { this.lobby = m.s; this.myIdx = m.you ?? this.myIdx; this.changed(); }
-    else if (m.t === 'you') { this.myIdx = m.idx; this.link.send({ t: 'own', s: wallet.owned() }); this.changed(); }
+    else if (m.t === 'you') { this.myIdx = m.idx; this.link.send({ t: 'own', s: wallet.owned(), o: wallet.outfits() }); this.changed(); }
     else if (m.t === 'start') this.startMatch(m);
     else if (m.t === 'f') { if (this.mode === 'match') this.queue.push(m); }
     else if (m.t === 'kick' || m.t === 'bye') this.hostGone(m.t === 'kick' ? 'L\'hôte t\'a retiré du salon' : 'L\'hôte a fermé le salon');

@@ -1,6 +1,7 @@
 // Écran du défi du jour : mini-jeu et règle du jour, essais restants, record,
 // et classement mondial du jour (vrais joueurs).
 import { h } from './dom.js';
+import { wallet } from '../meta/shop.js';
 import { MenuList } from './menu.js';
 import { buildLobby } from './lobby3d.js';
 import { hints } from './screens.js';
@@ -65,7 +66,7 @@ export class ChallengeScreen {
     store.set('rankedPick', { ...store.get('rankedPick', {}), char: this.char });
     challenge.startTry();
     const rivals = this.ch.rivals.map((id, i) => (id === me.id ? ROSTER[(ROSTER.indexOf(me) + 3 + i) % ROSTER.length].id : id));
-    app.session.players = [{ slot: 0, dev: this.lastDev || 'kb1', charId: me.id, skin: (store.get('rankedPick', {}).skin) || 'base' },
+    app.session.players = [{ slot: 0, dev: this.lastDev || 'kb1', charId: me.id, skin: wallet.outfit(me.id) },
       ...rivals.map((id, i) => ({ slot: i + 1, dev: null, charId: id, skin: 'base' }))];
     app.go(app.screens.match({ games: [this.ch.G], variant: 0, rounds: 1, teamMode: TEAM_MODES[0], botLevel: 2, chaos: 1, forceMod: this.ch.mod.id, challenge: true }));
   }

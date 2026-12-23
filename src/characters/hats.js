@@ -339,12 +339,12 @@ export const HATS = [
   { id: 'canard', name: 'Canard de bain', price: 400, cur: 'or', top: 1.9, pose: 'pose', k: 0.82 },
   { id: 'viking', name: 'Casque viking', price: 450, cur: 'or', top: 1.12 },
   { id: 'sorcier', name: 'Chapeau d\'enchanteur', price: 450, cur: 'or', top: 1.3 },
-  { id: 'gateau', name: 'Gâteau d\'anniversaire', price: 3, cur: 'cr', top: 1.55, pose: 'pose', k: 0.86 },
-  { id: 'laurier', name: 'Lauriers d\'or', price: 4, cur: 'cr', top: 0.62, open: true },
-  { id: 'spartiate', name: 'Casque de gladiateur', price: 5, cur: 'cr', top: 1.6 },
-  { id: 'poule', name: 'Poule aux œufs d\'or', price: 7, cur: 'cr', top: 1.75, pose: 'pose', k: 0.95 },
-  { id: 'nuage', name: 'Nuage d\'orage', price: 8, cur: 'cr', top: 1.65, pose: 'pose', k: 0.95 },
-  { id: 'volcan', name: 'Volcan en éruption', price: 10, cur: 'cr', top: 1.45 },
+  { id: 'gateau', name: 'Gâteau d\'anniversaire', price: 5, cur: 'cr', top: 1.55, pose: 'pose', k: 0.86 },
+  { id: 'laurier', name: 'Lauriers d\'or', price: 6, cur: 'cr', top: 0.62, open: true },
+  { id: 'spartiate', name: 'Casque de gladiateur', price: 8, cur: 'cr', top: 1.6 },
+  { id: 'poule', name: 'Poule aux œufs d\'or', price: 12, cur: 'cr', top: 1.75, pose: 'pose', k: 0.95 },
+  { id: 'nuage', name: 'Nuage d\'orage', price: 14, cur: 'cr', top: 1.65, pose: 'pose', k: 0.95 },
+  { id: 'volcan', name: 'Volcan en éruption', price: 18, cur: 'cr', top: 1.45 },
 ];
 export const hatById = (id) => HATS.find((h) => h.id === id) || null;
 

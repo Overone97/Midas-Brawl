@@ -8,7 +8,7 @@ import { rankOnline } from './rankonline.js';
 import { PC } from '../engine/pc.js';
 
 // Clés du stockage local qui voyagent avec le compte (pas les réglages de l'appareil).
-export const CLOUD_KEYS = ['account', 'wallet', 'skins', 'unlocks', 'profile', 'ranked', 'secret', 'friends', 'rivals', 'daily', 'badges', 'played', 'challenge', 'cups'];
+export const CLOUD_KEYS = ['account', 'wallet', 'skins', 'unlocks', 'profile', 'ranked', 'secret', 'friends', 'rivals', 'daily', 'badges', 'played', 'challenge', 'cups', 'outfits'];
 
 let cfgP = null;
 function config() {
