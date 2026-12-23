@@ -10,13 +10,14 @@ import { sfx } from '../audio/audio.js';
 import { rand, angleDiff, TAU } from '../engine/util.js';
 
 const RAD = 7;
+const ARM_POWER = 6, ARM_LIFT = 5, ARM_OUT = 0.4; // coup du bras : vitesse, envol, part vers l'extérieur
 
 export class Ring extends MiniGame {
   static meta = {
     id: 'ring', name: 'Ring Tournant', family: 'pousse', world: 'volcan', duration: 75, calmStart: 6,
     rule: 'Le ring tourne et un bras d\'or le balaie : saute par-dessus et pousse les autres dehors !',
     controls: { action: 'Pousser', jump: 'Sauter' },
-    tips: ['Saute quand le bras arrive', 'Le bras accélère avec le temps'],
+    tips: ['Le bras catapulte vers le vide : saute quand il arrive !', 'Le bras accélère avec le temps'],
   };
 
   build() {
@@ -119,15 +120,18 @@ export class Ring extends MiniGame {
       for (const arm of this.arms) {
         const ax = Math.cos(arm.a), az = Math.sin(arm.a);
         for (const f of this.fighters) {
-          if (!f.alive || f.falling || f.y > 0.48 || f.invul > 0) continue;
+          if (this.time < 1.5 || !f.alive || f.falling || f.y > 0.4 || f.invul > 0) continue;
           const along = f.x * ax + f.z * az;
           if (along < 0.6 || along > RAD + 0.4) continue;
           const perp = -f.x * az + f.z * ax;
           if (Math.abs(perp) < f.radius * 0.55 + 0.22) {
-            // Projeté dans le sens de rotation, un peu vers l'extérieur
-            const tx = -az, tz = ax;
-            this.knock(f, tx + ax * 0.15, tz + az * 0.15, 5.5 + w * 1.2, 0.35);
-            f.invul = 0.4;
+            // Catapulté dans le sens de rotation et vers l'extérieur : au milieu du
+            // ring on finit près du bord, plus loin (ou plus tard) on tombe.
+            const l = Math.hypot(1, ARM_OUT);
+            this.knock(f, (-az + ax * ARM_OUT) / l, (ax + az * ARM_OUT) / l, ARM_POWER + w * 2.4, 0.6);
+            f.vy = ARM_LIFT; f.onGround = false;
+            f.invul = 0.6;
+            this.stage.addShake(0.3);
             sfx.bonk();
           }
         }
@@ -150,20 +154,30 @@ export class Ring extends MiniGame {
 
   botThink(f, b, lvl) {
     b.face = null;
-    // Saut au passage du bras
     // Saut au passage du bras : décision une fois par passage, puis réflexion
     // plus fréquente à l'approche pour sauter au bon moment.
     const rr = Math.max(1, Math.hypot(f.x, f.z));
+    let meet = false, wait = false;
     this.arms.forEach((arm, k) => {
       const fa = Math.atan2(f.z, f.x);
       let d = fa - arm.a;
       d = ((d % TAU) + TAU) % TAU;
-      const te = (d - (f.radius * 0.55 + 0.22) / rr) / this.armSpeed();
+      // Vitesse à laquelle le bras rattrape vraiment le bot (il court aussi).
+      const own = (f.z * (f.vx + f.kx) - f.x * (f.vz + f.kz)) / (rr * rr);
+      const te = (d - (f.radius * 0.55 + 0.22) / rr) / Math.max(0.4, this.armSpeed() + own);
       const key = 'arm' + k;
-      if (te > 0.6) b.mem[key] = Math.random() < 0.45 + lvl.dodge * 0.55;
-      else if (te < 0.55) b.t = Math.min(b.t, 0.04);
-      if (b.mem[key] && te > 0.04 && te < 0.2 && f.onGround) b.jump = true;
+      // Se réveiller à temps, même pour un bot lent : le bras ne pardonne pas.
+      if (te > 0.6) { b.mem[key] = Math.random() < 0.88 + lvl.dodge * 0.12; b.t = Math.min(b.t, te - 0.4); } else {
+        b.t = Math.min(b.t, 0.04);
+        b.mem[key] ??= true;
+      }
+      if (b.mem[key] && te > 0.04 && te < 0.15 && f.onGround) b.jump = true;
+      // Au passage, aller à la rencontre du bras : le fuir, c'est retomber dessus.
+      if (b.mem[key] && te < 0.3) wait = true;
+      if (b.mem[key] && !f.onGround && (te < 0.15 || d > TAU - 0.6)) meet = true;
     });
+    if (meet) { b.mx = f.z / rr; b.mz = -f.x / rr; return; }
+    if (wait) { b.mx = b.mz = 0; return; }
     const r = Math.hypot(f.x, f.z);
     const ne = this.nearestEnemy(f);
     let gx, gz;
@@ -176,9 +190,9 @@ export class Ring extends MiniGame {
         if (Math.abs(angleDiff(f.facing, aim)) < 0.7 && Math.random() < lvl.aggr * (this.time < 8 ? 0.15 : 0.45)) b.act = true;
       }
     } else { gx = f.x; gz = f.z; }
-    // Rester dans la couronne sûre (rayon 2,5 à 5)
+    // Rester dans la couronne sûre (rayon 3,4 à 4,6)
     const gr = Math.hypot(gx, gz) || 1;
-    const cr = Math.min(5, Math.max(2.6, gr));
+    const cr = Math.min(4.6, Math.max(3.4, gr));
     gx = (gx / gr) * cr; gz = (gz / gr) * cr;
     if (r > 5.6) { gx = f.x * 0.5; gz = f.z * 0.5; }
     this.steer(b, f.x, f.z, gx, gz, 0.3);
