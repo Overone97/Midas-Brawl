@@ -13,6 +13,7 @@ import { skinsFor, splitOutfit, joinOutfit, hatKey, wallet } from '../meta/shop.
 import { ranked, rankOf, botLevelFor, leaderboard, TIERS } from '../meta/ranked.js';
 import { profile } from '../meta/profile.js';
 import { rankOnline } from '../net/rankonline.js';
+import { nameTag } from './nametag.js';
 import { music } from '../audio/audio.js';
 import { store } from '../engine/util.js';
 
@@ -49,15 +50,17 @@ export class RankedScreen {
       colorRow, hatRow,
       ...(isTouch ? [] : [play]),
       { label: 'Classement', onSelect: () => app.go(new LeaderboardScreen()) },
+      ...(isTouch ? [] : [{ label: 'Changer de pseudo', onSelect: () => this.tag.edit() }]),
       { label: 'Retour', onSelect: () => app.go(app.screens.mainMenu()) },
     ], { onBack: () => app.go(app.screens.mainMenu()) });
     const last = this.opts.last;
+    this.tag = nameTag();
     this.headEl = h('div', { class: 'rk-head' });
     this.onlineEl = h('p', { class: 'rk-online' }, 'Connexion au classement en ligne…');
     this.renderHead();
     this.el = h('div', { class: 'screen main-menu ranked' },
       h('div', { class: 'mm-left' }, h('div', { class: 'panel rk-panel' },
-        h('h2', {}, 'Classé'),
+        h('div', { class: 'rk-title' }, h('h2', {}, 'Classé'), this.tag.el),
         this.headEl,
         this.onlineEl,
         last ? h('div', { class: 'rk-last' + (last.delta >= 0 ? ' up' : ' down') }, (last.delta >= 0 ? '+' : '') + last.delta + ' PC', last.promoted ? h('em', {}, 'Promotion : ' + last.after.label + ' !') : last.demoted ? h('em', {}, 'Rétrogradé en ' + last.after.label) : null) : null,
@@ -102,7 +105,7 @@ export class RankedScreen {
   }
 
   update(dt) { this.app.lobby && this.app.lobby.update(dt); }
-  onEvent(ev) { if (ev.dev) this.lastDev = ev.dev; this.menu.handle(ev); }
+  onEvent(ev) { if (ev.dev) this.lastDev = ev.dev; if (!this.tag.editing) this.menu.handle(ev); }
   exit() { this.el.remove(); }
 }
 
@@ -121,8 +124,13 @@ export class LeaderboardScreen {
       h('div', { class: 'panel lb-panel' }, h('h2', {}, 'Classement'), this.tabsEl, this.note, this.list, this.foot),
       hints([['◀ ▶', 'Onglet'], ['▲ ▼', 'Défiler'], ['Retour', 'Classé']]));
     app.ui.appendChild(this.el);
+    this.tag = nameTag({ onClose: () => this.render(), onSaved: (sent) => sent.then(() => this.load()) });
     this.render();
-    rankOnline.join(ranked.pts).then((me) => {
+    this.load();
+  }
+
+  load() {
+    return rankOnline.join(ranked.pts).then((me) => {
       ranked.sync(me.pts);
       this.me = me;
       return rankOnline.top(50);
@@ -133,12 +141,13 @@ export class LeaderboardScreen {
     const r = rankOf(e.pts);
     return h('div', { class: 'lb-row' + (e.me ? ' me' : ''), style: { '--tc': r.tier.color } },
       h('span', { class: 'lb-pos' }, e.pos),
-      h('span', { class: 'lb-name' }, e.name, e.bot ? h('em', { class: 'bot-tag' }, 'BOT') : e.me ? h('em', { class: 'me-tag' }, 'TOI') : h('em', { class: 'real-tag' }, 'JOUEUR')),
+      h('span', { class: 'lb-name' }, e.me ? this.tag.el : e.name, e.bot ? h('em', { class: 'bot-tag' }, 'BOT') : e.me ? h('em', { class: 'me-tag' }, 'TOI') : h('em', { class: 'real-tag' }, 'JOUEUR')),
       h('span', { class: 'lb-rank' }, r.label),
       h('span', { class: 'lb-pts' }, e.pts + ' PC'));
   }
 
   render() {
+    if (this.tag.editing) return; // ne pas couper la saisie
     this.tabsEl.innerHTML = '';
     ['Vrais joueurs', 'Rivaux bots'].forEach((t, i) => {
       const b = h('button', { class: 'lb-tab' + (i === this.tab ? ' on' : ''), type: 'button' }, t);
@@ -154,7 +163,7 @@ export class LeaderboardScreen {
         return;
       }
       this.note.textContent = 'Les vrais joueurs du mode Classé. Les points sont calculés par le serveur à chaque partie.';
-      const myName = profile.name, mePts = this.me ? this.me.pts : null;
+      const myName = this.me ? this.me.name : null, mePts = this.me ? this.me.pts : null;
       let meShown = false;
       for (const e of this.online) {
         const me = !meShown && this.me && e.name === myName && e.pts === mePts;
@@ -174,6 +183,7 @@ export class LeaderboardScreen {
 
   update(dt) { this.app.lobby && this.app.lobby.update(dt); }
   onEvent(ev) {
+    if (this.tag.editing) return;
     if (ev.type === 'up') this.list.scrollTop -= 60;
     else if (ev.type === 'down') this.list.scrollTop += 60;
     else if (ev.type === 'left' || ev.type === 'right') { this.tab = 1 - this.tab; this.render(); }

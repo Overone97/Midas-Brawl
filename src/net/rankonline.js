@@ -38,7 +38,19 @@ async function rpc(fn, body) {
 export const rankOnline = {
   me: null, // { pts, pos, total, ... } côté serveur
   async available() { return !!(await apiConfig()); },
-  async join(localPts) {
+  joining: null,
+  // Une inscription à la fois : le dernier pseudo envoyé est toujours le bon.
+  join(localPts) {
+    const p = Promise.resolve(this.joining).catch(() => {}).then(() => this.joinNow(localPts));
+    this.joining = p;
+    return p;
+  },
+  // Nouveau pseudo : envoyé seulement si ce joueur est déjà connu du serveur.
+  async rename(localPts) {
+    if (!this.me && !store.get('secret', null)) return null;
+    return this.join(localPts).catch(() => null);
+  },
+  async joinNow(localPts) {
     for (let k = 0; k < 3; k++) {
       const r = await rpc('midas_join', { p_secret: secret(), p_code: profile.code, p_name: profile.name, p_pts: Math.round(localPts || 0) });
       if (r && r.error === 'code_pris') { profile.newCode(); continue; }

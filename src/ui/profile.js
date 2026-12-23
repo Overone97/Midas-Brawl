@@ -5,6 +5,7 @@ import { buildLobby } from './lobby3d.js';
 import { hints } from './screens.js';
 import { account, levelOf, levelReward } from '../meta/account.js';
 import { profile } from '../meta/profile.js';
+import { nameTag } from './nametag.js';
 import { cloud } from '../net/cloud.js';
 import { BADGES, badges } from '../meta/badges.js';
 import { daily } from '../meta/daily.js';
@@ -24,6 +25,7 @@ export class ProfileScreen {
     this.app = app;
     if (!app.lobby) app.lobby = buildLobby(app);
     music.play('menu');
+    this.tag = nameTag({ onClose: () => this.render() });
     this.info = h('div', { class: 'pf-info' });
     this.status = h('p', { class: 'ol-status' });
     this.menuWrap = h('div');
@@ -38,11 +40,13 @@ export class ProfileScreen {
   }
 
   render() {
+    if (this.tag.editing) return; // ne pas couper la saisie
+    this.tag.show();
     const a = account.get(), L = levelOf(a.xp);
     this.info.innerHTML = '';
     this.info.append(
       h('div', { class: 'pf-head' }, h('b', { class: 'pf-lvl' }, L.level), h('div', {},
-        h('div', { class: 'pf-name' }, profile.name),
+        h('div', { class: 'pf-name' }, this.tag.el),
         h('div', { class: 'pf-xp' }, h('span', { class: 'lv-bar big' }, h('i', { style: { width: Math.round(L.k * 100) + '%' } })), L.into + ' / ' + L.need + ' XP'),
         h('small', {}, 'Niveau ' + (L.level + 1) + ' : +' + levelReward(L.level + 1) + ' pièces d\'or'))),
       h('div', { class: 'pf-stats' },
@@ -91,6 +95,6 @@ export class ProfileScreen {
 
   say(t, err = false) { this.status.textContent = t; this.status.className = 'ol-status' + (err ? ' err' : ''); }
   update(dt) { this.app.lobby.update(dt); }
-  onEvent(ev) { this.menu.handle(ev); }
+  onEvent(ev) { if (!this.tag.editing) this.menu.handle(ev); }
   exit() { this.el.remove(); if (this.off) this.off(); }
 }
