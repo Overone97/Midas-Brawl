@@ -1,0 +1,77 @@
+# Installeur Windows : construit, installé et lancé pour de vrai à chaque
+# changement de pc/. Publié sur main quand la version de pc/package.json est nouvelle.
+name: Version PC
+on:
+  push:
+    branches: [main, 'claude/**']
+    paths: ['pc/**', '.github/workflows/pc.yml']
+permissions:
+  contents: read
+concurrency: { group: 'pc-${{ github.ref }}', cancel-in-progress: false }
+jobs:
+  installeur:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults: { run: { working-directory: pc, shell: pwsh } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm test
+      - run: npm run installeur
+      - name: Installer puis lancer le jeu
+        run: |
+          Start-Process -Wait sortie/Midas-Brawl-Setup.exe -ArgumentList '/S'
+          $exe = "$env:LOCALAPPDATA\Programs\midas-brawl-pc\Midas Brawl.exe"
+          if (!(Test-Path $exe)) { Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Depth 1; throw 'Programme absent' }
+          if (!(Test-Path "$([Environment]::GetFolderPath('Desktop'))\Midas Brawl.lnk")) { throw 'Raccourci absent' }
+          New-Item -ItemType Directory essai | Out-Null
+          $p = Start-Process -PassThru $exe -ArgumentList "--essai=$PWD\essai"
+          if (!$p.WaitForExit(180000)) { $p.Kill(); throw 'Le jeu ne répond pas' }
+          Get-Content essai/rapport.json
+          if ($p.ExitCode -ne 0) { throw 'Essai raté' }
+      - name: Lancement normal, lien de connexion et désinstallation
+        run: |
+          $dir = "$env:LOCALAPPDATA\Programs\midas-brawl-pc"
+          Start-Process "$dir\Midas Brawl.exe"
+          Start-Sleep 20
+          $cle = 'HKCU:\Software\Classes\midasbrawl\shell\open\command'
+          if (!(Test-Path $cle)) { throw 'Lien midasbrawl:// absent' }
+          $avant = @(Get-CimInstance Win32_Process -Filter "Name='Midas Brawl.exe'" | Where-Object CommandLine -NotMatch '--type=').Count
+          Start-Process 'midasbrawl://connexion?error=essai'
+          Start-Sleep 6
+          $apres = @(Get-CimInstance Win32_Process -Filter "Name='Midas Brawl.exe'" | Where-Object CommandLine -NotMatch '--type=').Count
+          "Programmes ouverts : $avant puis $apres"
+          if ($avant -ne 1 -or $apres -ne 1) { throw 'Le lien doit revenir dans le jeu déjà ouvert' }
+          Get-Process 'Midas Brawl' | Stop-Process -Force
+          Start-Sleep 2
+          Start-Process -Wait "$dir\Uninstall Midas Brawl.exe" -ArgumentList '/S'
+          for ($i = 0; $i -lt 20 -and (Test-Path $cle); $i++) { Start-Sleep 1 }
+          if (Test-Path $cle) { throw 'Lien midasbrawl:// resté après désinstallation' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: midas-brawl-pc
+          path: |
+            pc/sortie/Midas-Brawl-Setup.exe
+            pc/sortie/latest.yml
+            pc/sortie/*.blockmap
+            pc/essai/capture.png
+            pc/essai/rapport.json
+  publier:
+    needs: installeur
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: midas-brawl-pc, path: livraison }
+      - env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          tag="v$(node -p "require('./pc/package.json').version")"
+          if gh release view "$tag" >/dev/null 2>&1; then echo "$tag déjà publiée"; exit 0; fi
+          gh release create "$tag" livraison/sortie/* --target "$GITHUB_SHA" --title "Midas Brawl pour Windows ${tag#v}" \
+            --notes "Télécharge **Midas-Brawl-Setup.exe** et ouvre-le : le jeu s'installe et se lance tout seul. Il se met à jour à chaque lancement."

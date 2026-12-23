@@ -5,6 +5,7 @@
 import { store } from '../engine/util.js';
 import { levelOf } from '../meta/account.js';
 import { rankOnline } from './rankonline.js';
+import { PC } from '../engine/pc.js';
 
 // Clés du stockage local qui voyagent avec le compte (pas les réglages de l'appareil).
 export const CLOUD_KEYS = ['account', 'wallet', 'skins', 'unlocks', 'profile', 'ranked', 'secret', 'friends', 'rivals', 'daily', 'badges', 'played', 'challenge', 'cups'];
@@ -40,6 +41,7 @@ export const cloud = {
     const c = await config();
     if (!c) { this.state = 'unavailable'; this.changed(); return; }
     this.cfg = c;
+    if (PC) PC.surConnexion((r) => this.finishGoogle(r));
     if (this.enabled || oauthBack()) { store.set('cloud', 1); this.connect(); }
   },
 
@@ -61,7 +63,7 @@ export const cloud = {
       if (!this.sb) {
         await this.loadLib();
         this.sb = window.supabase.createClient(this.cfg.url, this.cfg.key, {
-          auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: 'midas.auth' },
+          auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: !PC, storageKey: 'midas.auth', ...(PC && { flowType: 'pkce' }) },
         });
         this.sb.auth.onAuthStateChange((ev, s) => {
           const prev = this.user && this.user.id;
@@ -135,13 +137,40 @@ export const cloud = {
   async linkGoogle() {
     if (!this.sb) return;
     await this.pushNow().catch(() => {});
+    if (PC) return this.googlePC(true);
     const { error } = await this.sb.auth.linkIdentity({ provider: 'google', options: { redirectTo: backUrl() } });
     if (error) return this.signInGoogle();
   },
   // Compte Google déjà utilisé ailleurs : on s'y connecte et on reprend sa progression.
   async signInGoogle() {
     if (!this.sb) return;
+    if (PC) return this.googlePC(false);
     await this.sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: backUrl() } });
+  },
+
+  // Version PC : Google refuse les fenêtres d'application. La connexion se fait
+  // dans le navigateur du joueur, puis connexion-pc.html rappelle l'application
+  // avec un code à usage unique (PKCE), inutilisable sans le secret gardé ici.
+  async googlePC(link) {
+    const auth = this.sb.auth;
+    const opts = { provider: 'google', options: { redirectTo: PC.site + 'connexion-pc.html', skipBrowserRedirect: true } };
+    let r = link ? await auth.linkIdentity(opts) : await auth.signInWithOAuth(opts);
+    if (r.error && link) r = await auth.signInWithOAuth(opts);
+    if (r.error || !r.data?.url) { this.app.toast('Connexion Google impossible pour le moment'); return; }
+    PC.ouvrir(r.data.url);
+    this.app.toast('Connecte-toi dans ton navigateur, puis reviens ici');
+  },
+  async finishGoogle({ code, error }) {
+    if (!this.enabled) return;
+    if (!this.sb || this.state === 'connecting') { await this.connect(); for (let i = 0; i < 40 && this.state === 'connecting'; i++) await new Promise((ok) => setTimeout(ok, 250)); }
+    if (!this.sb) return;
+    // Ce compte Google a déjà une progression Midas : on s'y connecte.
+    if (error === 'identity_already_exists') return this.googlePC(false);
+    const r = code ? await this.sb.auth.exchangeCodeForSession(code) : { error: true };
+    if (r.error) { this.app.toast('La connexion Google n\'a pas abouti'); return; }
+    this.user = r.data.user || this.user;
+    this.app.toast('Connecté avec Google !');
+    this.changed();
   },
 
   // Droit à l'effacement : sauvegarde en ligne et fiche du classement supprimées.

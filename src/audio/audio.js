@@ -314,7 +314,7 @@ const music = {
     bus.connect(musicBus);
     // Sur le site (même origine) le morceau passe par les réglages de volume ;
     // sinon (fichier local), on règle directement le volume du lecteur.
-    if (location.protocol.startsWith('http')) { try { ctx.createMediaElementSource(a).connect(bus); } catch { this.direct = true; } } else this.direct = true;
+    if (location.protocol !== 'file:') { try { ctx.createMediaElementSource(a).connect(bus); } catch { this.direct = true; } } else this.direct = true;
     applyVolumes();
     const fail = () => {
       if (this.audio !== a) return;
