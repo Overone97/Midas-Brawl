@@ -1,5 +1,5 @@
 {
- "date": "2026-12-23T14:01:31.023Z",
+ "date": "2026-12-23T19:52:24.277Z",
  "fichiers": {
   "confidentialite.html": {
    "sha256": "c852749cfdf4fa7dff1ce7d40cddaffc9fb5fcd580ea505d8f6a07ea3a95f023",
@@ -26,8 +26,8 @@
    "taille": 239262
   },
   "index.html": {
-   "sha256": "7bb55b0d0dec66682a7c05944cbfa5b7188cb6ed483fd4e6dab0da0206db8622",
-   "taille": 1761209
+   "sha256": "91afc65933bc4d5a58e7447bff5e46bc47ba0d3e3ab9027387dde999b26b58ff",
+   "taille": 1765331
   },
   "manifest.webmanifest": {
    "sha256": "495eb45d8e5f3f50d89dc3987642560ab1d9f50adae13532b97e15c1205844e9",

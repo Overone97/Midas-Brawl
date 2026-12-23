@@ -81,7 +81,7 @@ Tests (Chromium via Playwright) : `node tools/flow.mjs` (combat de bots complet 
 5 coupes de 4 manches à thème jouées dans l'ordre (src/modes/cups.js), trophée sur le podium, +100 pièces, badges Porteur de trophée et Collectionneur. Option « Coupe de Midas » dans Combat libre et le salon en ligne. Démo : `?demo=all&cup=2`. Égalité en tête : mort subite sur Peinture Dorée.
 
 ## Lot 5 : 5 nouveaux mini-jeux (25 au total)
-Poules d'Or (poules.js), Sculpture Vivante (sculpture.js), Patate Dorée (patate.js, plateau qui penche), Enchères de Midas (encheres.js), Tondeuse Royale (tondeuse.js). 6e coupe : Jardin Royal.
+Poules d'Or (poules.js), Sculpture Vivante (sculpture.js), Patate Dorée (patate.js, plateau qui penche ; toucher une patate expédie hors de l'arène, Action la frappe vers un rival), Enchères de Midas (encheres.js), Tondeuse Royale (tondeuse.js). 6e coupe : Jardin Royal.
 
 ## Vrais modèles 3D
 Modèles des persos dans assets/models/ID.bin (python3 tools/glb2bin.py in.glb assets/models/ID.bin [--rot 90] [--cut Y]), squelette par zones dans src/characters/assets.js (RIGS). Copiés dans dist/models et docs/models au build, chargés au démarrage ; sans fichier, le perso garde ses formes simples. Tests : ?nomodels=1 pour sauter le chargement.

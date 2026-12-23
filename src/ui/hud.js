@@ -108,7 +108,7 @@ export class Hud {
       const e = g.events.shift();
       if (e.type === 'msg') this.toast(e.text, e.color);
       else if (e.type === 'crown') this.toast(e.f.label + ' (' + e.f.def.name + ') vole la couronne de Midas ! +1 pt', '#ffc83d');
-      else if (e.type === 'elim') this.toast(e.f.def.name + (e.how === 'fall' ? ' tombe dans l\'or !' : ' est changé en or !'), e.f.color);
+      else if (e.type === 'elim') this.toast(e.f.def.name + (e.how === 'fall' ? ' tombe dans l\'or !' : e.how === 'launch' ? ' s\'envole hors de l\'arène !' : ' est changé en or !'), e.f.color);
     }
   }
 
