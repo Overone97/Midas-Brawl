@@ -559,3 +559,15 @@ body.touch .shop2 .sh-panel { left: max(12px, var(--sl)); }
 .sw.fx-galaxie { background: radial-gradient(circle at 30% 30%, #fff 0 4%, transparent 6%), radial-gradient(circle at 70% 62%, #fff 0 3%, transparent 5%), radial-gradient(circle at 60% 35%, #ff4aa8, transparent 45%), radial-gradient(circle at 35% 70%, #2ac8ff, transparent 45%), #22106a; }
 .sw.fx-prisme { background: conic-gradient(#ff8ad8, #ffe07a, #7affc8, #7ab8ff, #c88aff, #ff8ad8); }
 @media (max-height: 350px) { .sh-info .sh-luxe { display: none; } .sh-star { font-size: 10px; padding: 2px 4px; } .sh-goal { min-width: 0; } .sh-goal span { font-size: 11px; } }
+/* Pseudo et crayon (Classé, Classement, Profil) */
+.rk-title { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.nt { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; vertical-align: middle; }
+.nt-btn { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; padding: 4px 6px 4px 10px; border: 2px solid #ffffff40; border-radius: 10px; background: #0003; color: inherit; font: 20px var(--font); cursor: pointer; }
+.nt-btn:hover, .nt-btn:focus-visible { border-color: #ffcf3a; }
+.nt-btn.todo { border-color: #ffcf3a; color: #ffe27a; }
+.nt-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nt-pen { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: #ffcf3a; color: var(--ink); }
+.nt-pen svg { width: 18px; height: 18px; }
+.nt .ct-input { width: 190px; }
+.lb-row .nt-btn { font-size: 18px; padding: 0 3px 0 6px; } .lb-row .nt-pen { width: 24px; height: 24px; }
+.lb-row .nt .ct-input { width: 150px; padding: 2px 8px; font-size: 18px; }

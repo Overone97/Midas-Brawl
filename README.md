@@ -25,7 +25,7 @@ Pause : Échap ou Start. Sur l'écran de sélection, chaque joueur rejoint en ap
   - But : Gardiens du Coffre (anneau qui attrape les balles)
   - Course et collecte : Peinture Dorée, Pluie de Pièces, Course du Trésor, Mât de Cocagne, Tape-Taupes
   - Réflexes : Mémoire du Roi, Réflexe Doré, Traîneau au Bord, Compte les Trésors
-  - Survie : Pomme Maudite, Pluie de Statues, Balai du Roi
+  - Survie : Pomme Maudite, La Grande Cavale (course d'obstacles), Balai du Roi
 - Mode **Combat libre** : mini-jeu, nombre de manches, équipes (chacun pour soi, 2 contre 2, 1 contre 3), niveau des bots. Points par manche et podium animé.
 - **Couronne de Midas** : dès la 2e manche, le meneur porte une couronne qui brille. Un rival qui le frappe la lui vole et gagne +1 point ; les bots visent le porteur.
 - **Roue du chaos** (réglable : toutes les 3 manches, à chaque manche, désactivée ; jamais en classé) : Gravité lunaire, Sol savonné, Tous géants, Mini-format, Turbo, Pièces doubles.
@@ -35,6 +35,7 @@ Pause : Échap ou Start. Sur l'écran de sélection, chaque joueur rejoint en ap
 - **Emotes** (rire, clin d'œil, grimace, pièce) : touches 1-4 (clavier gauche), 7-0 (clavier droit), gâchettes LB/RB/LT/RT, boutons en haut du téléphone. Synchronisées en ligne.
 - **Jouer en ligne** : salon à code, lien d'invitation, partie synchronisée entre amis.
 - **Classé** : rangs Bronze, Argent, Or, Platine, Diamant (3 divisions), Maître, Grand Maître, Challenger. Adversaires bots de niveau 1 à 20 selon les points. Classement local : les rivaux sont des bots, toujours marqués BOT.
+- **Pseudo** : crayon dans Classé, dans le classement et dans le Profil (test : tools/pseudo.mjs).
 - **Amis** : pseudo et code ami, amis en ligne, invitation dans un salon (pas de discussion, rien enregistré sur un serveur).
 - **Téléphone-manette** : un QR code s'affiche à la sélection des persos ; chaque ami le scanne et son téléphone devient une manette (joystick, A, B), jusqu'à 4.
 - **Classement en ligne** : vrais joueurs du mode Classé (base Supabase partagée avec Orbiluce, objets `midas_*`, migration `orbiluce/supabase/migrations/008_midas_brawl.sql`) ; points calculés par le serveur.

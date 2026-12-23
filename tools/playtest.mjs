@@ -3,7 +3,7 @@
 // bots immobiles, places incohérentes. Usage : node tools/playtest.mjs [jeux] [variantes] [équipes]
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
-const all = 'dalles,ring,banquise,caisses,bombes,balles,coffres,peinture,pluie,course,memoire,reflexe,traineau,pomme,trone,grimpe,statues,taupes,balai,compte';
+const all = 'dalles,ring,banquise,caisses,bombes,balles,coffres,peinture,pluie,course,memoire,reflexe,traineau,pomme,trone,grimpe,cavale,taupes,balai,compte';
 const ids = (process.argv[2] || all).split(',');
 const variants = (process.argv[3] || '0,1').split(',').map(Number);
 const teams = (process.argv[4] || '0,1,2').split(',').map(Number);
@@ -51,7 +51,7 @@ for (const id of ids) for (const v of variants) for (const tm of teams) {
   const w = [...new Set(r.warn)].slice(0, 4);
   if (r.phase !== 'results') w.push('BLOQUÉ (phase ' + r.phase + ', t=' + r.t + ')');
   if (r.dur < 900 && r.t > r.dur + 5) w.push('dépasse la durée ' + r.t + '/' + r.dur);
-  if (r.end === 'time' && r.scores.every((x) => x === 0) && !['statues', 'balai', 'pomme', 'banquise', 'dalles', 'ring'].includes(id)) w.push('scores tous à 0');
+  if (r.end === 'time' && r.scores.every((x) => x === 0) && !['cavale', 'balai', 'pomme', 'banquise', 'dalles', 'ring'].includes(id)) w.push('scores tous à 0');
   if (errors.length) w.push('ERREUR ' + [...new Set(errors)].slice(0, 2).join(' / '));
   console.log(tag.padEnd(24), `t=${r.t} ${r.end} places=${r.places} scores=${r.scores.join('/')} dist=${r.dist.join('/')}`, w.length ? ' ⚠ ' + w.join(' ; ') : '');
   if (w.length) issues.push(tag + ' : ' + w.join(' ; '));

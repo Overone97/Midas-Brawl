@@ -165,7 +165,7 @@ export class ShopScreen {
     // Légendaire : le prix en euros est écrit, mais rien ne peut encore être payé.
     const euro = it.eur && !own ? h('small', { class: 'sh-eur' }, 'ou ' + it.eur, h('i', {}, 'bientôt')) : null;
     const won = Math.min(it.price, wallet.coupes);
-    this.info.replaceChildren(h('div', {}, h('b', {}, it.name), it.luxe ? h('p', { class: 'sh-luxe' }, it.luxe) : null, it.luxe && !own ? h('div', { class: 'sh-goal' }, h('i', { style: { width: (won / it.price) * 100 + '%' } }), h('span', {}, cupIcon(), won + ' / ' + it.price + ' Coupes de Midas gagnées')) : null,
+    this.info.replaceChildren(h('div', {}, h('b', {}, it.name), it.luxe ? h('p', { class: 'sh-luxe' }, it.luxe) : null, it.luxe && !own ? h('div', { class: 'sh-goal' }, h('i', { style: { width: (won / it.price) * 100 + '%' } }), h('span', {}, cupIcon(), won + ' / ' + it.price + ' coupes gagnées')) : null,
       it.luxe && !this.msg ? null : h('p', { class: 'shop-status' }, say)), euro || '',
       h('button', { type: 'button', class: 'sh-act' + (worn || poor || (!own && (it.exclusive || it.premium)) ? ' off' : ''), onClick: () => this.act() }, label, !own && !it.exclusive && !it.premium ? this.priceTag(it) : null));
   }
