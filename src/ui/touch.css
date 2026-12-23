@@ -54,8 +54,10 @@ body.touch .pcard .pc-status { justify-content: flex-start; min-height: 16px; ma
 body.touch .pc-status .heart { transform: scale(.62); margin: -4px -5px; } body.touch .pip { width: 11px; height: 11px; }
 body.touch .ko, body.touch .coins { font-size: 12px; line-height: 1; white-space: nowrap; } body.touch .pc-out { font-size: 17px; border-radius: 11px; }
 body.touch .pcard .pc-crown { left: 10px; right: auto; top: -7px; width: 26px; height: 16px; }
-body.touch .pcard.tl { left: calc(max(8px, var(--sl)) + 52px); } body.touch .pcard.bl { left: calc(max(8px, var(--sl)) + 170px); }
-body.touch .pcard.tr { right: calc(max(8px, var(--sr)) + 52px); } body.touch .pcard.br { right: calc(max(8px, var(--sr)) + 170px); }
+body.touch .pcard.tl { left: calc(max(8px, var(--sl)) + 52px); } body.touch .pcard.bl { left: calc(max(8px, var(--sl)) + 52px); }
+body.touch .pcard.tr { right: calc(max(8px, var(--sr)) + 52px); } body.touch .pcard.br { right: calc(max(8px, var(--sr)) + 52px); }
+/* Les cartes s'empilent de chaque côté : les coins du haut de l'arène restent dégagés. */
+body.touch .pcard.bl, body.touch .pcard.br { top: calc(var(--st) + 60px); }
 body.touch .hud-top { top: calc(var(--st) + 5px); } body.touch .hud-timer { font-size: 30px; -webkit-text-stroke-width: 2px; } body.touch .hud-game { font-size: 11px; white-space: nowrap; } body.touch .hud-round { font-size: 10px; }
 /* Consignes et annonces : une fine ligne sous le bandeau du haut, jamais au
    milieu de l'arène. Seul en piste (entraînement), elle monte dans le bandeau. */
@@ -169,7 +171,7 @@ body.touch .slot-card .sc-skin { justify-content: space-between; margin-top: 8px
 }
 /* Petits écrans (iPhone SE, barres de Safari affichées) */
 @media (max-width: 760px) and (max-height: 560px) {
-  body.touch .pcard { width: 92px; } body.touch .pcard.bl { left: calc(max(8px, var(--sl)) + 149px); } body.touch .pcard.br { right: calc(max(8px, var(--sr)) + 149px); } body.touch .pcard img { width: 28px; height: 28px; }
+  body.touch .pcard { width: 92px; } body.touch .pcard img { width: 28px; height: 28px; }
   body.touch .hud-game { display: none; } body.touch .ko, body.touch .coins { font-size: 10px; }
 }
 @media (max-height: 350px) {

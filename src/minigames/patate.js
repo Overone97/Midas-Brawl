@@ -12,7 +12,7 @@ import { radialMaterial } from '../engine/materials.js';
 
 const R = 6.6, MAXT = 0.2, SLIDE = 26;
 const POT_R = 0.38;    // rayon de contact d'une patate (un peu indulgent)
-const JUMP_OVER = 0.55; // hauteur de saut qui suffit pour passer au-dessus
+const JUMP_OVER = 0.3; // hauteur de saut qui suffit pour passer au-dessus
 const ROLL_MIN = 2.6, ROLL_MAX = 11, KICK = 12;
 // Le plateau perd son bord par étapes : rayons successifs et instants de chute.
 const RADII = [R, 5.6, 4.7, 3.8], SHRINK_AT = [14, 26, 38], WARN = 3, PARTS = 14;
@@ -244,8 +244,9 @@ export class Patate extends MiniGame {
         if (!f.alive || f.falling || f.y > JUMP_OVER) continue;
         if (p.by === f && p.safe > 0) continue;
         // « Tous géants » : même zone de contact, sinon impossible de sauter par-dessus.
+        // En l'air, contact plus indulgent : un saut un peu tardif passe quand même.
         const fr = this.mods.size > 1 ? f.radius / 1.3 : f.radius;
-        if (Math.hypot(f.x - p.x, f.z - p.z) < fr + POT_R) this.launch(f, p);
+        if (Math.hypot(f.x - p.x, f.z - p.z) < fr + POT_R - (f.onGround ? 0 : 0.25)) this.launch(f, p);
         if (this.state !== 'play') break;
       }
     }
@@ -284,6 +285,7 @@ export class Patate extends MiniGame {
       if (g.fall < 0) {
         const hot = k === this.ringI && this.warning() ? 0.45 + 0.4 * Math.sin(this.vt * 14) : 0;
         for (const m of g.mats) m.emissive.setRGB(hot, hot * 0.08, 0);
+        g.mats[0].color.setRGB(1, 1 - hot * 0.85, 1 - hot * 0.95);
         return;
       }
       g.fall += dt;
