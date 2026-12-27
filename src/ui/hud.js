@@ -18,7 +18,7 @@ export class Hud {
     this.el = h('div', { class: 'hud' + (game.fighters.length === 1 ? ' alone' : '') });
     this.timer = h('div', { class: 'hud-timer' });
     this.gname = h('div', { class: 'hud-game' }, game.meta.name + (game.variant ? ' · Corsée' : ''));
-    this.round = h('div', { class: 'hud-round' }, match.sudden ? 'Mort subite' : 'Manche ' + match.roundNo + ' / ' + match.opts.rounds);
+    this.round = h('div', { class: 'hud-round' }, match.sudden ? 'Finale' : 'Manche ' + match.roundNo + ' / ' + match.opts.rounds);
     this.el.appendChild(h('div', { class: 'hud-top' }, this.round, this.timer, this.gname));
     this.cards = game.fighters.map((f, i) => {
       const status = h('div', { class: 'pc-status' });
@@ -138,13 +138,13 @@ export function introCard(app, game, match, humans) {
       h('span', {}, h('kbd', {}, input.label(f.dev, 'actionLong')), m.controls.action),
       m.controls.jump !== '—' ? h('span', {}, h('kbd', {}, input.label(f.dev, 'jumpLong')), m.controls.jump) : null,
       h('em', { class: 'ic-ok' }, 'Prêt ?')); rows.set(f, row); return row; })
-    : [h('div', { class: 'ic-ctrl' }, 'Démonstration : 4 bots')];
+    : [h('div', { class: 'ic-ctrl' }, match.sudden ? 'Les ex æquo s\'affrontent, regarde le duel !' : 'Démonstration : 4 bots')];
   // Deux joueurs sur le même clavier : on rappelle qui est de quel côté.
   const devs = humans.map((f) => input.real(f.dev));
   const shared = devs.includes('kb1') && devs.includes('kb2');
   const bar = h('i');
   const el = h('div', { class: 'intro-card' },
-    h('div', { class: 'ic-top' }, h('span', { class: 'fam', style: { background: fam.color } }, fam.name), h('span', { class: 'ic-round' }, match.sudden ? 'Mort subite' : 'Manche ' + match.roundNo + ' / ' + match.opts.rounds)),
+    h('div', { class: 'ic-top' }, h('span', { class: 'fam', style: { background: fam.color } }, fam.name), h('span', { class: 'ic-round' }, match.sudden ? 'Finale' : 'Manche ' + match.roundNo + ' / ' + match.opts.rounds)),
     h('h1', {}, m.name),
     game.variant ? h('div', { class: 'ic-variant' }, 'Variante corsée') : null,
     h('p', { class: 'ic-rule' }, m.rule),

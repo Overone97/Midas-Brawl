@@ -36,6 +36,7 @@ const READY_MIN = 0.7, READY_WAIT = 20, READY_WAIT_ABSENT = 4, READY_WAIT_NET = 
 const PLACE_POINTS = [4, 2, 1, 0];
 const ORD = ['1er', '2e', '3e', '4e'];
 const SUDDEN_GAME = 'peinture';
+const FINALES_MAX = 3; // au-delà, la première place est partagée
 const CUP_BONUS = 100;
 
 export class MatchScreen {
@@ -96,15 +97,15 @@ export class MatchScreen {
     let G = pick(pool);
     if (pool.length > 1) while (G === this.lastGame) G = pick(pool);
     if (this.opts.sequence) G = pool[(this.roundNo - 1) % pool.length];
-    // Mort subite : manche courte et nerveuse pour départager le sommet.
+    // Finale : manche courte et nerveuse, jouée seulement par les ex æquo.
     if (this.sudden) G = GAMES.find((x) => x.meta.id === SUDDEN_GAME) || G;
     this.lastGame = G;
-    if (!this.sudden) this.compteur.start(G.meta.id); // la mort subite est imposée : pas comptée
+    if (!this.sudden) this.compteur.start(G.meta.id); // la finale est imposée : pas comptée
     // Roue du chaos toutes les N manches (jamais en classé).
     const every = this.opts.ranked || this.sudden ? 0 : this.opts.chaos ?? 3;
     this.chaos = every && this.roundNo % every === 0 ? (this.opts.forceMod && CHAOS_MODS.find((m) => m.id === this.opts.forceMod)) || pickChaos(G) : null;
     this.crowned = this.sudden ? null : this.crownFighter();
-    const game = (this.game = new G({ stage: this.app.stage, fx: this.app.fx, fighters: this.fighters, variant: this.opts.variant, teamMode: this.teamMode, mods: this.chaos ? this.chaos.mods : null, crown: this.crowned }));
+    const game = (this.game = new G({ stage: this.app.stage, fx: this.app.fx, fighters: this.sudden ? this.fighters.filter((f) => this.sudden.includes(f.team)) : this.fighters, variant: this.opts.variant, teamMode: this.teamMode, mods: this.chaos ? this.chaos.mods : null, crown: this.crowned }));
     game.setup();
     music.play(G.meta.world, trackFor(G.meta.family, !!this.sudden));
     this.hud = new Hud(this.app, game, this);
@@ -127,11 +128,11 @@ export class MatchScreen {
 
   beginIntro() {
     const game = this.game;
-    this.card = introCard(this.app, game, this, this.fighters.filter((f) => !f.isBot));
+    this.card = introCard(this.app, game, this, game.fighters.filter((f) => !f.isBot));
     const extra = [];
     const cup = this.opts.cup;
     if (cup && !this.sudden) extra.push(h('div', { class: 'ic-chaos', style: { '--mc': cup.color } }, cup.name + ' · manche ' + this.roundNo + ' sur ' + cup.games.length, h('small', {}, this.roundNo === 1 ? 'Le meilleur au total des 4 manches gagne le trophée.' : 'Prochaine : ' + (cup.games[this.roundNo] ? (GAMES.find((g) => g.meta.id === cup.games[this.roundNo]) || { meta: { name: '' } }).meta.name : 'le podium et le trophée !'))));
-    if (this.sudden) extra.push(h('div', { class: 'ic-chaos', style: { '--mc': '#ff5a5a' } }, 'Mort subite !', h('small', {}, 'Égalité entre ' + this.sudden.map((t) => this.sideName(t)).join(', ') + ' : le mieux classé de cette manche remporte le combat.')));
+    if (this.sudden) extra.push(h('div', { class: 'ic-chaos', style: { '--mc': '#ff5a5a' } }, 'Finale !', h('small', {}, 'Égalité entre ' + this.sudden.map((t) => this.sideName(t)).join(', ').replace(/, ([^,]*)$/, ' et $1') + ' : le vainqueur de cette manche remporte le combat.')));
     if (this.chaos) extra.push(h('div', { class: 'ic-chaos', style: { '--mc': this.chaos.color } }, 'Chaos : ' + this.chaos.name, h('small', {}, this.chaos.desc)));
     if (this.crowned) extra.push(h('div', { class: 'ic-crown' }, this.crowned.label + ' (' + this.crowned.def.name + ') porte la couronne de Midas', h('small', {}, 'Frappe-le pour la voler : +1 point !')));
     const bar = this.card.el.querySelector('.ic-bar');
@@ -147,7 +148,7 @@ export class MatchScreen {
   // l'un est prêt, les autres ont 20 s. Tout vient des commandes partagées :
   // en ligne, chacun démarre à la même image.
   introDone(dt) {
-    const humans = this.fighters.filter((f) => !f.isBot);
+    const humans = this.game.fighters.filter((f) => !f.isBot);
     if (!humans.length) {
       this.card.bar.style.width = Math.min(100, (this.phaseT / 3) * 100) + '%';
       return this.phaseT >= 3;
@@ -184,7 +185,7 @@ export class MatchScreen {
   }
 
   // Tests automatiques (avance rapide) : tout le monde est prêt.
-  readyAll() { if (this.phase === 'intro' && this.phaseT >= READY_MIN) for (const f of this.fighters) if (!f.isBot) this.setReady(f); }
+  readyAll() { if (this.phase === 'intro' && this.phaseT >= READY_MIN) for (const f of this.game.fighters) if (!f.isBot) this.setReady(f); }
 
   update(dt) {
     this.pauseFresh = false;
@@ -270,12 +271,11 @@ export class MatchScreen {
     const n = sides.length;
     this.lastGains = new Map();
     if (this.sudden) {
-      // Seul le camp à égalité le mieux placé marque, s'il est seul à cette place.
-      const tied = sides.filter((s) => this.sudden.includes(s.team));
-      const best = Math.min(...tied.map((s) => s.place));
-      const top = tied.filter((s) => s.place === best);
+      // Le vainqueur marque 1 point. Si plusieurs camps restent à égalité devant
+      // un autre, ils marquent tous : la finale suivante se joue entre eux.
+      const top = sides.filter((s) => s.place === 1);
       for (const s of sides) this.lastGains.set(s.team, 0);
-      if (top.length === 1) { this.points.set(top[0].team, this.points.get(top[0].team) + 1); this.lastGains.set(top[0].team, 1); }
+      if (top.length < sides.length) for (const s of top) { this.points.set(s.team, this.points.get(s.team) + 1); this.lastGains.set(s.team, 1); }
     } else for (const s of sides) {
       const pts = n === 2 ? (s.place === 1 ? 3 : 0) : PLACE_POINTS[s.place - 1] || 0;
       this.points.set(s.team, this.points.get(s.team) + pts);
@@ -299,7 +299,7 @@ export class MatchScreen {
     }
     // Pièces ramassées sur l'arène, et règle « Pièces doubles ».
     this.lastLoot = 0;
-    for (const f of this.fighters) if (this.isLocalHuman(f)) this.lastLoot += (f.loot || 0) * LOOT_VALUE;
+    for (const f of this.game.fighters) if (this.isLocalHuman(f)) this.lastLoot += (f.loot || 0) * LOOT_VALUE;
     this.lastCoins += this.lastLoot;
     // Niveau de compte : XP selon la meilleure place des joueurs de cet appareil.
     this.lastXp = null;
@@ -311,7 +311,7 @@ export class MatchScreen {
       const ms = this.mstats;
       ms.rounds++;
       if (best === 1) { ms.roundWins++; if (this.chaos) ms.chaosWins++; }
-      for (const f of this.fighters) if (this.isLocalHuman(f)) { ms.kos += f.rkos || 0; ms.elims += f.relim || 0; ms.steals += f.rsteal || 0; ms.loot += f.loot || 0; }
+      for (const f of this.game.fighters) if (this.isLocalHuman(f)) { ms.kos += f.rkos || 0; ms.elims += f.relim || 0; ms.steals += f.rsteal || 0; ms.loot += f.loot || 0; }
       badges.played(this.game.meta.id);
       this.levelUp(this.lastXp);
     }
@@ -360,12 +360,13 @@ export class MatchScreen {
     const order = [...this.points.keys()].sort((a, b) => this.points.get(b) - this.points.get(a));
     const max = Math.max(1, ...this.points.values());
     const last = this.roundNo >= this.opts.rounds;
+    const finale = !!this.finaleTie();
     const rows = order.map((team) => {
       const fs = this.fighters.filter((f) => f.team === team);
       const res = this.game.result.sides.find((s) => s.team === team);
       const gain = this.lastGains.get(team);
-      return h('div', { class: 'rr-row' + (res.place === 1 ? ' win' : ''), style: { '--tc': this.sideColor(team) } },
-        h('span', { class: 'rr-place' }, ORD[res.place - 1]),
+      return h('div', { class: 'rr-row' + (res && res.place === 1 ? ' win' : ''), style: { '--tc': this.sideColor(team) } },
+        h('span', { class: 'rr-place' }, res ? ORD[res.place - 1] : '–'),
         h('span', { class: 'rr-faces' }, fs.map((f) => h('img', { src: this.app.portraits[f.def.id] || '' }))),
         h('span', { class: 'rr-name' }, this.sideName(team), h('small', {}, fs.map((f) => f.label).join(' + '))),
         h('span', { class: 'rr-bar' }, h('i', { style: { width: (this.points.get(team) / max) * 100 + '%' } })),
@@ -373,12 +374,12 @@ export class MatchScreen {
         h('span', { class: 'rr-total' }, this.points.get(team)));
     });
     this.resultsEl = h('div', { class: 'results' },
-      h('h2', {}, this.sudden ? 'Mort subite' : 'Manche ' + this.roundNo + ' / ' + this.opts.rounds),
+      h('h2', {}, this.sudden ? 'Finale' : 'Manche ' + this.roundNo + ' / ' + this.opts.rounds),
       h('div', { class: 'rr-list' }, rows),
       this.lastCoins ? h('div', { class: 'rr-coins' }, '+' + this.lastCoins + ' pièces d\'or', h('small', {}, (this.lastLoot ? 'Dont ' + this.lastLoot + ' ramassées sur l\'arène · ' : '') + (this.chaos && this.chaos.mods.coins ? 'Pièces doubles ! · ' : '') + (this.duo ? 'Entre amis : ×2 · ' : '') + 'Total : ' + wallet.or + ' · à dépenser dans la Boutique')) : null,
       this.challengeScore ? (this.chEl = h('div', { class: 'rr-challenge' }, 'Score du défi : ' + this.challengeScore, h('small', {}, this.opts.defi ? (this.challengeScore > this.opts.defi.score ? 'Tu bats ' + this.opts.defi.name + ' (' + this.opts.defi.score + ') !' : 'À battre : ' + this.opts.defi.score) : 'Record du jour : ' + this.challengeBest))) : null,
       this.lastXp ? h('div', { class: 'rr-xp' }, '+' + this.lastXp.xp + ' XP · Niveau ' + this.lastXp.after + ' (' + Math.round(levelOf(account.xp).k * 100) + ' %)') : null,
-      h('div', { class: 'rr-next' }, (isTouch ? 'Touche' : 'Valider') + (last ? ' pour voir le podium' : ' pour la manche suivante')),
+      h('div', { class: 'rr-next' }, (isTouch ? 'Touche' : 'Valider') + (finale ? ' pour la finale entre ex æquo' : last ? ' pour voir le podium' : ' pour la manche suivante')),
       this.emoteHint());
     if (this.app.touch) this.resultsEl.addEventListener('click', () => this.app.touch.tap());
     this.app.ui.appendChild(this.resultsEl);
@@ -404,18 +405,18 @@ export class MatchScreen {
     if (this.phase !== 'results') return;
     sfx.confirm();
     if (this.roundNo >= this.opts.rounds) {
+      const tie = this.finaleTie();
       this.sudden = null;
-      const tie = this.topTie();
-      if (tie && !this.opts.challenge && (this.suddenN || 0) < 2) { this.suddenN = (this.suddenN || 0) + 1; this.sudden = tie; this.nextRound(); } else this.startPodium();
+      if (tie) { this.suddenN = (this.suddenN || 0) + 1; this.sudden = tie; this.nextRound(); } else this.startPodium();
     } else this.nextRound();
   }
 
-  // Camps à égalité parfaite (points puis manches gagnées) en tête, sinon null.
-  topTie() {
-    const ts = [...this.points.keys()];
-    const key = (t) => this.points.get(t) * 100 + this.wins.get(t);
-    const best = Math.max(...ts.map(key));
-    const top = ts.filter((t) => key(t) === best);
+  // Camps à départager par une finale (mêmes points en tête après la dernière
+  // manche), sinon null. Option « Finale si égalité » : active par défaut.
+  finaleTie() {
+    if (this.roundNo < this.opts.rounds || this.noFinale || this.opts.finale === false || this.opts.challenge || (this.suddenN || 0) >= FINALES_MAX) return null;
+    const best = Math.max(...this.points.values());
+    const top = [...this.points.keys()].filter((t) => this.points.get(t) === best);
     return top.length > 1 ? top : null;
   }
 
@@ -700,7 +701,7 @@ export class MatchScreen {
   // appliquée à la même image chez tout le monde). last : c'est la dernière.
   forceEnd(last) {
     this.compteur.end('passee');
-    if (last) this.opts.rounds = this.roundNo;
+    if (last) { this.opts.rounds = this.roundNo; this.noFinale = true; } // « Terminer le combat » mène droit au podium
     if (this.phase === 'results') { if (last) this.continue(); return; }
     if (this.phase === 'wheel') { if (this.wheel) this.wheel.remove(); this.wheel = null; this.phase = 'intro'; }
     if (this.phase === 'intro' || this.phase === 'count') {

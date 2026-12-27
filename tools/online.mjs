@@ -51,7 +51,7 @@ try {
   // L'hôte choisit Mémoire du Roi (court) puis lance avec le clavier.
   await host.evaluate((G) => { const s = window.__midas.net; s.lobby.cfg.game = 1 + G; s.lobby.cfg.rounds = 0; s.lobby.cfg.chaos = 1; s.pushLobby(); }, Number(process.env.JEU || 10)); // JEU : rang dans GAMES
   if (process.argv.includes('--trace')) for (const p of [host, guest]) await p.evaluate(() => { window.__rngTrace = []; });
-  for (let i = 0; i < 7; i++) { await host.keyboard.press('KeyS'); await host.waitForTimeout(400); }
+  for (let i = 0; i < 8; i++) { await host.keyboard.press('KeyS'); await host.waitForTimeout(400); }
   log('menu de l\'hôte sur :', await host.evaluate(() => window.__midas.screen.menu.current.label));
   await host.keyboard.press('Space');
   await wait(guest, () => window.__midas.net.mode === 'match' && window.__midas.screen.game, 'partie lancée chez l\'ami');
@@ -95,7 +95,16 @@ try {
   log('fin de manche hôte', JSON.stringify(hs), 'ami', JSON.stringify(gs));
   // Résultats -> podium -> retour au salon (validé par l'ami).
   await wait(guest, () => window.__midas.screen.phase === 'results' && window.__midas.screen.phaseT > 1, 'résultats', 20000).catch(() => {});
-  // Pas de mort subite dans ce test (égalité fréquente après une fin forcée).
+  // Égalité forcée en tête entre l'ami et un bot : finale à deux, l'hôte regarde.
+  for (const p of [host, guest]) await p.evaluate(() => { const s = window.__midas.screen; [...s.points.keys()].forEach((t, i) => s.points.set(t, [0, 9, 9, 1][i])); });
+  await guest.keyboard.press('Space');
+  for (const p of [host, guest]) await wait(p, () => window.__midas.screen.sudden && window.__midas.screen.phase === 'intro' && window.__midas.screen.phaseT > 1, 'annonce de la finale', 40000);
+  await guest.keyboard.press('Space');
+  for (const p of [host, guest]) await wait(p, () => window.__midas.screen.phase === 'results' && window.__midas.screen.phaseT > 1, 'fin de la finale', 120000);
+  const fin = (p) => p.evaluate(() => { const s = window.__midas.screen; return [s.game.fighters.map((f) => f.slot + ':' + s.game.rankScore(f)).join(' '), [...s.points.values()].join('/'), window.__midas.net.desync].join(' | '); });
+  const [fh, fg] = [await fin(host), await fin(guest)];
+  log('finale hôte', fh, 'ami', fg);
+  if (fh !== fg) throw new Error('finale désynchronisée');
   for (const p of [host, guest]) await p.evaluate(() => { window.__midas.screen.suddenN = 9; });
   await guest.keyboard.press('Space');
   await wait(guest, () => window.__midas.screen.phase === 'podium' && window.__midas.screen.phaseT > 2, 'podium', 70000);

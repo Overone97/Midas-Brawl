@@ -114,6 +114,7 @@ if (demo) {
     botLevel: Number(params.get('bots') || 2),
     chaos: Number(params.get('chaos') || 0),
     forceMod: params.get('mod'),
+    finale: params.get('finale') !== '0',
     crownFirst: !!params.get('crown'),
     ...(cupOpts(params.get('cup')) || {}),
   }));

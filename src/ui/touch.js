@@ -156,7 +156,7 @@ export class TouchUI {
     const app = this.app, s = app.screen;
     if (!s) return;
     const match = !!s.fighters;
-    const mine = match && s.fighters.some((f) => input.real(f.dev) === 'touch' && !f.isBot);
+    const mine = match && (s.game ? s.game.fighters : s.fighters).some((f) => input.real(f.dev) === 'touch' && !f.isBot);
     const play = mine && PLAY.has(s.phase) && !s.paused && !(app.net && app.net.overlay);
     if (match && !s.paused && this.portrait && s.openPause) s.openPause();
     if (play !== this.shown) {

@@ -80,7 +80,10 @@ Tests (Chromium via Playwright) : `node tools/flow.mjs` (combat de bots complet 
 4. Défis, classement en ligne, finitions et PWA
 
 ## Coupes de Midas
-5 coupes de 4 manches à thème jouées dans l'ordre (src/modes/cups.js), trophée sur le podium, +100 pièces, badges Porteur de trophée et Collectionneur. Option « Coupe de Midas » dans Combat libre et le salon en ligne. Démo : `?demo=all&cup=2`. Égalité en tête : mort subite sur Peinture Dorée.
+5 coupes de 4 manches à thème jouées dans l'ordre (src/modes/cups.js), trophée sur le podium, +100 pièces, badges Porteur de trophée et Collectionneur. Option « Coupe de Midas » dans Combat libre et le salon en ligne. Démo : `?demo=all&cup=2`. 
+
+## Finale en cas d'égalité
+Mêmes points en tête après la dernière manche : les ex æquo (et eux seuls) jouent une finale sur Peinture Dorée, le vainqueur prend 1 point. Encore à égalité : nouvelle finale entre ceux qui restent, 3 au plus. Option « Finale si égalité » dans Combat libre et le salon en ligne, toujours active ailleurs, jamais dans le défi du jour. Test : `node tools/finale.mjs`. Démo sans finale : `?finale=0`.
 
 ## Lot 5 : 5 nouveaux mini-jeux (25 au total)
 Poules d'Or (poules.js), Sculpture Vivante (sculpture.js), Patate Dorée (patate.js, plateau qui penche ; toucher une patate expédie hors de l'arène, Action la frappe vers un rival), Enchères de Midas (encheres.js), Tondeuse Royale (tondeuse.js). 6e coupe : Jardin Royal.

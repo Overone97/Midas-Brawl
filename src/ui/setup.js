@@ -30,6 +30,8 @@ export function cupCard(cup) {
 
 export const CHAOS_EVERY = [3, 1, 0];
 export const CHAOS_NAMES = ['Toutes les 3 manches', 'À chaque manche', 'Désactivée'];
+// Finale entre ex æquo après la dernière manche (cfg.finale : 0 = oui, 1 = non).
+export const FINALE_NAMES = ['Oui', 'Non'];
 
 export function isVariantUnlocked(gameId) {
   return !!store.get('unlocks', {})[gameId + ':hard'];
@@ -48,6 +50,7 @@ export class VersusSetup {
       { label: 'Manches', options: ROUNDS.map(String), value: cfg.rounds, onChange: (v) => { cfg.rounds = v; } },
       { label: 'Équipes', options: TEAM_MODES.map((t) => t.name), value: cfg.teams, onChange: (v) => { cfg.teams = v; this.refresh(); } },
       { label: 'Roue du chaos', options: CHAOS_NAMES, value: cfg.chaos | 0, onChange: (v) => { cfg.chaos = v; } },
+      { label: 'Finale si égalité', options: FINALE_NAMES, value: cfg.finale | 0, onChange: (v) => { cfg.finale = v; } },
       { label: 'Niveau des bots', options: BOT_LEVELS.map((b) => b.name), value: cfg.bots, onChange: (v) => { cfg.bots = v; settings.botLevel = v; saveSettings(); } },
       { label: 'Lancer le combat !', big: true, onSelect: () => this.launch() },
     ], { onBack: () => app.go(app.screens.select({})) });
@@ -123,6 +126,7 @@ export class VersusSetup {
       teamMode: TEAM_MODES[cfg.teams],
       botLevel: cfg.bots,
       chaos: CHAOS_EVERY[cfg.chaos | 0],
+      finale: !cfg.finale,
     }));
   }
 

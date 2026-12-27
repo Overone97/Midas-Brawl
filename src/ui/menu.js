@@ -54,7 +54,7 @@ export class MenuList {
       i = (i + d + n) % n;
       if (!this.items[i].hidden) break;
     }
-    if (i !== this.index) { this.index = i; sfx.move(); this.render(); }
+    if (i !== this.index) { this.index = i; sfx.move(); this.render(); if (this.el.closest('.ol-menu')) this.rows[i].scrollIntoView({ block: 'nearest' }); }
   }
 
   change(d) {
