@@ -84,7 +84,7 @@ export const phones = {
       }
       const c = charId ? ROSTER.find((r) => r.id === charId) : null;
       // Explications à l'écran : 1 = on attend ce joueur, 2 = il est prêt.
-      const me = scr && scr.phase === 'intro' && scr.ready ? scr.fighters.find((f) => f.dev === dev) : null;
+      const me = scr && scr.phase === 'intro' && scr.ready ? scr.game.fighters.find((f) => f.dev === dev) : null;
       this.link.send(p, { t: 'me', w: me ? (scr.ready.has(me) ? 2 : 1) : 0, slot, color: slot >= 0 ? SLOT_COLORS[slot] : null, name: c ? c.name : null, a: ctrl ? ctrl.action : null, j: ctrl ? ctrl.jump : null });
     }
   },

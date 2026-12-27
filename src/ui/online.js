@@ -7,7 +7,7 @@ import { hints, logo } from './screens.js';
 import { GAMES, FAMILIES } from '../minigames/index.js';
 import { ROSTER, SLOT_COLORS, TEAM_INFO } from '../characters/roster.js';
 import { BOT_LEVELS } from '../characters/fighter.js';
-import { TEAM_MODES, ROUNDS, CHAOS_NAMES, isVariantUnlocked, cupCard } from './setup.js';
+import { TEAM_MODES, ROUNDS, CHAOS_NAMES, FINALE_NAMES, isVariantUnlocked, cupCard } from './setup.js';
 import { CUP_NAMES, cupOpts } from '../modes/cups.js';
 import { input } from '../input/input.js';
 import { sfx, music } from '../audio/audio.js';
@@ -160,6 +160,7 @@ export class OnlineLobby {
         { label: 'Manches', options: ROUNDS.map(String), value: cfg.rounds, onChange: (v) => { cfg.rounds = v; s.pushLobby(); } },
         { label: 'Équipes', options: TEAM_MODES.map((t) => t.name), value: cfg.teams, onChange: (v) => { cfg.teams = v; s.pushLobby(); } },
         { label: 'Roue du chaos', options: CHAOS_NAMES, value: cfg.chaos | 0, onChange: (v) => { cfg.chaos = v; s.pushLobby(); } },
+        { label: 'Finale si égalité', options: FINALE_NAMES, value: cfg.finale | 0, onChange: (v) => { cfg.finale = v; s.pushLobby(); } },
         { label: 'Bots', options: BOT_LEVELS.map((b) => b.name), value: cfg.bots, onChange: (v) => { cfg.bots = v; s.pushLobby(); } },
         { label: 'Lancer la partie !', big: true, onSelect: () => this.launch() },
         { label: 'Inviter mes amis', sub: 'Envoie une invitation à tes amis en ligne', onSelect: () => { presence.beat(); const n = presence.inviteAll(); this.flash(n ? n + ' invitation' + (n > 1 ? 's' : '') + ' envoyée' + (n > 1 ? 's' : '') : 'Aucun ami en ligne pour l\'instant (menu Amis).'); } },
@@ -265,7 +266,7 @@ export class OnlineLobby {
       co ? null : h('span', { class: 'fam', style: { background: fam ? fam.color : '#c77dff' } }, fam ? fam.name : 'Surprise'),
       co ? null : h('h3', {}, g ? g.name : 'Au hasard'),
       co ? null : h('p', {}, g ? g.rule : 'Un mini-jeu différent à chaque manche, parmi les ' + GAMES.length + '.'),
-      h('p', { class: 'ol-cfg' }, (co ? '4 manches' : ROUNDS[cfg.rounds] + ' manche' + (ROUNDS[cfg.rounds] > 1 ? 's' : '')) + ' · ' + TEAM_MODES[cfg.teams].name + ' · bots ' + BOT_LEVELS[cfg.bots].name.toLowerCase()),
+      h('p', { class: 'ol-cfg' }, (co ? '4 manches' : ROUNDS[cfg.rounds] + ' manche' + (ROUNDS[cfg.rounds] > 1 ? 's' : '')) + ' · ' + TEAM_MODES[cfg.teams].name + ' · bots ' + BOT_LEVELS[cfg.bots].name.toLowerCase() + (cfg.finale ? ' · sans finale' : ' · finale si égalité')),
       cfg.teams ? h('p', { class: 'ol-cfg' }, TEAM_MODES[cfg.teams].teams.map((t, i) => 'J' + (i + 1) + ' ' + TEAM_INFO[t].name).join(' · ')) : null,
       !s.isHost ? h('p', { class: 'ol-wait' }, s.canLaunch() ? 'L\'hôte peut lancer la partie' : 'En attente des joueurs…') : null,
       s.desync ? h('p', { class: 'ol-wait err' }, 'Désynchronisation détectée pendant la dernière partie.') : null));

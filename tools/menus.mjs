@@ -31,7 +31,7 @@ await shot('3-select-ready');
 await key('Space', 1500);
 await shot('4-setup');
 await key('KeyS'); await key('ArrowRight'); await key('KeyS'); await key('KeyS'); await key('KeyS'); await key('KeyD'); // 2v2 (1re ligne : coupe)
-await key('KeyS'); await key('KeyS');
+await key('KeyS'); await key('KeyS'); await key('KeyS'); await key('KeyS');
 await shot('5-setup-2v2');
 await key('Space', 1800);
 await shot('6-intro');
