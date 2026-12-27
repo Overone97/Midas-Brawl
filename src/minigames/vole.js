@@ -39,7 +39,7 @@ export class Vole extends MiniGame {
     id: 'vole', name: 'L\'Objet Volé', family: 'reflexes', world: 'cour', duration: 999,
     rule: 'Retiens les trésors. Tout s\'éteint et l\'un d\'eux est volé : cours te placer sur son image !',
     controls: { action: 'Bousculer', jump: 'Sauter' },
-    tips: ['Bonne image : 2 points, et 1 de plus pour le premier arrivé', 'Attention aux copies d\'une autre couleur !'],
+    tips: ['Bonne image : 2 points, premier ou dernier arrivé', 'Attention aux copies d\'une autre couleur !'],
   };
 
   build() {
@@ -85,13 +85,12 @@ export class Vole extends MiniGame {
     this.shelfItems = [];
     this.plan = this.variant ? HARD : EASY;
     this.roundN = 0;
-    this.answerMax = this.plan.reduce((s, r) => s + r.time, 0);
     // L'étagère reste vide pendant les règles : personne ne prend d'avance.
     this.phase = 'wait'; this.phaseT = 0;
   }
 
   spawn() {
-    this.fighters.forEach((f, i) => { f.reset((i - (this.fighters.length - 1) / 2) * 2.4, -1.6, 0); f.score = 0; f.thinkT = 0; f.goldT = 0; f.pad = -1; f.padT = 0; f.done = true; });
+    this.fighters.forEach((f, i) => { f.reset((i - (this.fighters.length - 1) / 2) * 2.4, -1.6, 0); f.score = 0; f.goldT = 0; f.pad = -1; });
   }
 
   camera() { return { pos: new THREE.Vector3(0, 14.4, 15), look: new THREE.Vector3(0, 0.1, -1.7) }; }
@@ -196,7 +195,7 @@ export class Vole extends MiniGame {
         this.callout = { text: 'Quel trésor a été volé ?', color: '#ffd23f', key: 'ask' + this.roundN };
         sfx.go();
         for (const f of this.fighters) {
-          f.pad = -1; f.padT = this.cfg.time;
+          f.pad = -1;
           if (!f.isBot) continue;
           const span = SPAN[f.botLevel] * rand(0.85, 1.15);
           const knows = Math.random() < Math.min(0.97, span / this.cfg.n);
@@ -208,7 +207,7 @@ export class Vole extends MiniGame {
     } else if (this.phase === 'answer') {
       for (const f of this.fighters) {
         const p = this.padAt(f);
-        if (p !== f.pad) { f.pad = p; f.padT = this.phaseT; if (p >= 0) sfx.move(); }
+        if (p !== f.pad) { f.pad = p; if (p >= 0) sfx.move(); }
       }
       const sec = Math.ceil(this.cfg.time - this.phaseT);
       if (sec !== this.lastSec) { this.lastSec = sec; if (sec <= 3 && sec > 0) sfx.tick(); }
@@ -227,7 +226,6 @@ export class Vole extends MiniGame {
     this.pads.forEach((p, i) => { p.mat.color.set(i === this.good ? '#3ee07a' : '#ff6b5a'); p.mat.emissive.set(i === this.good ? 0x0a5a24 : 0x4a0a05); });
     const right = this.fighters.filter((f) => f.pad === this.good);
     for (const f of this.fighters) {
-      f.thinkT += f.pad === this.good ? f.padT : this.cfg.time;
       if (f.pad === this.good) {
         f.score += 2;
         this.fx.coinBurst(f.x, 2.2, f.z, 10, 5, 0.2);
@@ -239,16 +237,8 @@ export class Vole extends MiniGame {
       }
     }
     if (!right.length) { sfx.bonk(); return; }
-    const t = Math.min(...right.map((f) => f.padT));
-    const first = right.filter((f) => f.padT === t);
-    if (new Set(right.map((f) => f.team)).size > 1 && first.length === 1) {
-      first[0].score += 1;
-      // Dans le bandeau, pas en message flottant : il cacherait l'étagère du tour suivant.
-      this.callout.text += ' ' + first[0].def.name + ' premier, +1';
-      this.callout.key += 'b';
-    }
     sfx.goal();
-    cry(first[0].def.cry);
+    cry(right[0].def.cry);
   }
 
   updateVisuals(dt) {
@@ -267,8 +257,8 @@ export class Vole extends MiniGame {
     void dt;
   }
 
-  // Score du camp = son meilleur joueur ; à égalité, le plus rapide passe devant.
-  rankScore(f) { return f.score + 0.5 * (1 - clamp(f.thinkT / this.answerMax, 0, 1)); }
+  // Score du camp = son meilleur joueur ; la rapidité ne compte pas, l'égalité est réelle.
+  rankScore(f) { return f.score; }
   hudInfo(f) { return { kind: 'coins', value: f.score + (f.score > 1 ? ' pts' : ' pt') }; }
 
   botThink(f, b, lvl) {
