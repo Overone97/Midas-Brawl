@@ -3,7 +3,7 @@
 // bots immobiles, places incohérentes. Usage : node tools/playtest.mjs [jeux] [variantes] [équipes]
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
-const all = 'dalles,ring,banquise,caisses,bombes,balles,coffres,peinture,pluie,course,memoire,reflexe,traineau,pomme,trone,grimpe,cavale,taupes,balai,compte';
+const all = 'dalles,ring,banquise,caisses,bombes,balles,coffres,peinture,pluie,course,memoire,reflexe,traineau,pomme,trone,grimpe,cavale,taupes,balai,compte,poules,sculpture,patate,encheres,tondeuse,vole,danse,dragon';
 const ids = (process.argv[2] || all).split(',');
 const variants = (process.argv[3] || '0,1').split(',').map(Number);
 const teams = (process.argv[4] || '0,1,2').split(',').map(Number);
@@ -34,7 +34,7 @@ for (const id of ids) for (const v of variants) for (const tm of teams) {
         const d = Math.hypot(f.x - last[i][0], f.z - last[i][1]);
         dist[i] += d; last[i] = [f.x, f.z];
         idle[i] = f.alive && d < 0.05 ? idle[i] + 2 : 0;
-        if (idle[i] === 20) out.warn.push('J' + (i + 1) + ' immobile 20 s à t=' + g.time.toFixed(0));
+        if (idle[i] === 20 && !['danse', 'dragon'].includes(g0.meta.id)) out.warn.push('J' + (i + 1) + ' immobile 20 s à t=' + g.time.toFixed(0));
       });
       if (s.phase === 'results') break;
     }

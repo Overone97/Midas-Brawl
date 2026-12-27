@@ -24,9 +24,12 @@ import { Sculpture } from './sculpture.js';
 import { Patate } from './patate.js';
 import { Encheres } from './encheres.js';
 import { Tondeuse } from './tondeuse.js';
+import { Vole } from './vole.js';
+import { Danse } from './danse.js';
+import { Dragon } from './dragon.js';
 
 export const GAMES = [Dalles, Ring, Banquise, Caisses, Bombes, Balles, Coffres, Peinture, Pluie, Course, Memoire, Reflexe,
-  Traineau, Pomme, Trone, Grimpe, Cavale, Taupes, Balai, Compte, Poules, Sculpture, Patate, Encheres, Tondeuse];
+  Traineau, Pomme, Trone, Grimpe, Cavale, Taupes, Balai, Compte, Poules, Sculpture, Patate, Encheres, Tondeuse, Vole, Danse, Dragon];
 export const FAMILIES = {
   pousse: { name: 'Pousse-pousse', color: '#ff6b4a' },
   lancer: { name: 'Lancer', color: '#ffb02e' },

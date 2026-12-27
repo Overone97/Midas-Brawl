@@ -121,7 +121,7 @@ export function keyHints(game, f, short = false) {
   const out = [];
   let moves = 1;
   try { moves = game.speedMul(f); } catch (e) { moves = 1; }
-  if (moves !== 0) out.push([input.label(f.dev, 'move'), 'Bouger']);
+  if (moves !== 0 || m.controls.move) out.push([input.label(f.dev, 'move'), m.controls.move || 'Bouger']);
   if (m.controls.action && m.controls.action !== '—') out.push([input.label(f.dev, short ? 'action' : 'action'), m.controls.action]);
   if (m.controls.jump && m.controls.jump !== '—') out.push([input.label(f.dev, 'jump'), m.controls.jump]);
   return out;
@@ -134,7 +134,7 @@ export function introCard(app, game, match, humans) {
   const rows = new Map();
   const ctrl = humans.length
     ? humans.map((f) => { const row = h('div', { class: 'ic-ctrl', style: { '--pc': f.color } }, h('b', {}, f.label),
-      keyHints(game, f).some(([, v]) => v === 'Bouger') ? h('span', {}, h('kbd', {}, input.label(f.dev, 'move')), 'Bouger') : null,
+      keyHints(game, f).filter(([, v]) => v === 'Bouger' || v === m.controls.move).map(([k, v]) => h('span', {}, h('kbd', {}, k), v)),
       h('span', {}, h('kbd', {}, input.label(f.dev, 'actionLong')), m.controls.action),
       m.controls.jump !== '—' ? h('span', {}, h('kbd', {}, input.label(f.dev, 'jumpLong')), m.controls.jump) : null,
       h('em', { class: 'ic-ok' }, 'Prêt ?')); rows.set(f, row); return row; })

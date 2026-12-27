@@ -70,7 +70,7 @@ export const phones = {
     const app = this.app;
     if (!app || !this.link) return;
     const scr = app.screen;
-    const ctrl = scr && scr.game && scr.game.constructor.meta ? scr.game.constructor.meta.controls : null;
+    const ctrl = scr && scr.game && scr.game.meta ? scr.game.meta.controls : null;
     for (const [id, dev] of this.devs) {
       const p = this.link.peers.get(id);
       if (!p) continue;

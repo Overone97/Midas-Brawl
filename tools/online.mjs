@@ -5,7 +5,8 @@ import { createRequire } from 'node:module';
 import { startMock } from './rt-mock.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const relay = process.argv.includes('--relay');
-const mock = startMock(4010);
+const PORT = Number(process.env.PORT_RT || 4010);
+const mock = startMock(PORT);
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--allow-file-access-from-files', '--disable-features=WebRtcHideLocalIpsWithMdns', '--autoplay-policy=no-user-gesture-required'] });
 const errors = [];
 const mk = async (name) => {
@@ -17,7 +18,7 @@ const mk = async (name) => {
   if (relay) await page.addInitScript(() => { const R = window.RTCPeerConnection; window.RTCPeerConnection = class extends R { addIceCandidate() { return Promise.resolve(); } }; });
   return page;
 };
-const base = 'file://' + process.cwd() + '/dist/index.html?rt=ws://127.0.0.1:4010' + (process.env.MODELS ? '' : '&nomodels=1');
+const base = 'file://' + process.cwd() + '/dist/index.html?rt=ws://127.0.0.1:' + PORT + (process.env.MODELS ? '' : '&nomodels=1');
 const host = await mk('hôte');
 const guest = await mk('ami');
 const wait = async (page, fn, what, ms = 30000) => {
@@ -48,7 +49,7 @@ try {
   const slots = await guest.evaluate(() => window.__midas.net.lobby.slots.map((s) => s && s.owner + ':' + s.charId + (s.ready ? '✓' : '')).join(' '));
   log('salon vu par l\'ami :', slots);
   // L'hôte choisit Mémoire du Roi (court) puis lance avec le clavier.
-  await host.evaluate(() => { const s = window.__midas.net; s.lobby.cfg.game = 1 + 10; s.lobby.cfg.rounds = 0; s.lobby.cfg.chaos = 1; s.pushLobby(); });
+  await host.evaluate((G) => { const s = window.__midas.net; s.lobby.cfg.game = 1 + G; s.lobby.cfg.rounds = 0; s.lobby.cfg.chaos = 1; s.pushLobby(); }, Number(process.env.JEU || 10)); // JEU : rang dans GAMES
   if (process.argv.includes('--trace')) for (const p of [host, guest]) await p.evaluate(() => { window.__rngTrace = []; });
   for (let i = 0; i < 7; i++) { await host.keyboard.press('KeyS'); await host.waitForTimeout(400); }
   log('menu de l\'hôte sur :', await host.evaluate(() => window.__midas.screen.menu.current.label));
